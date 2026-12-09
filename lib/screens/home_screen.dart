@@ -49,7 +49,13 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        floatingActionButton: FloatingActionButton.extended(\n          onPressed: _openRooms,\n          backgroundColor: _purple,\n          icon: const Icon(Icons.mic_rounded),\n          label: const Text('الغرف الصوتية'),\n        ),\n        bottomNavigationBar: Container(
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _openRooms,
+          backgroundColor: _purple,
+          icon: const Icon(Icons.mic_rounded),
+          label: const Text('الغرف الصوتية'),
+        ),
+        bottomNavigationBar: Container(
           decoration: const BoxDecoration(
             color: Color(0xFF11182A),
             border: Border(top: BorderSide(color: Color(0xFF252F49))),
@@ -70,7 +76,11 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _openRooms() {\n    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RoomsScreen()));\n  }\n\n  Widget _home(String label) {
+  void _openRooms() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RoomsScreen()));
+  }
+
+  Widget _home(String label) {
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
