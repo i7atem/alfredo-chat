@@ -265,14 +265,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     Center(
                       child: TextButton(
                         onPressed: () => setState(() => _isRegistering = !_isRegistering),
-                        child: const Text.rich(
+                        child: Text.rich(
                           TextSpan(
                             text: _isRegistering ? 'عندك حساب؟ ' : 'ما عندك حساب؟ ',
-                            style: TextStyle(color: Color(0xFFAAB4C9)),
+                            style: const TextStyle(color: Color(0xFFAAB4C9)),
                             children: [
                               TextSpan(
                                 text: _isRegistering ? 'سجّل دخولك' : 'أنشئ حساب',
-                                style: TextStyle(color: Color(0xFFA895FF), fontWeight: FontWeight.bold),
+                                style: const TextStyle(color: Color(0xFFA895FF), fontWeight: FontWeight.bold),
                               ),
                             ],
                           ),
