@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'services/auth_service.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AuthService.initialize();
   runApp(const AlfredoChatApp());
 }
 
@@ -60,6 +63,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   final _passwordController = TextEditingController();
   bool _usePhone = true;
   bool _obscurePassword = true;
+  bool _isRegistering = false;
+  bool _busy = false;
 
   @override
   void dispose() {
@@ -68,13 +73,53 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     super.dispose();
   }
 
-  void _showNotice(String provider) {
+  void _showNotice(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('سيتم تفعيل تسجيل الدخول عبر $provider بعد ربط الخدمات.'),
-        behavior: SnackBarBehavior.floating,
-      ),
+      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
     );
+  }
+
+  Future<void> _submit() async {
+    final identity = _identityController.text.trim();
+    final password = _passwordController.text;
+    if (identity.isEmpty || password.length < 6) {
+      _showNotice('أدخل بيانات صحيحة وكلمة مرور من 6 أحرف على الأقل.');
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      if (_isRegistering) {
+        await AuthService.signUp(identity: identity, password: password, usePhone: _usePhone);
+        _showNotice('تم إرسال طلب إنشاء الحساب. أكمل التحقق إذا طُلب منك.');
+      } else {
+        await AuthService.signIn(identity: identity, password: password, usePhone: _usePhone);
+        if (mounted) {
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(builder: (_) => const HomeScreen()),
+          );
+        }
+      }
+    } on AuthException catch (error) {
+      _showNotice(error.message);
+    } catch (_) {
+      _showNotice('تعذّر إكمال العملية. تحقق من الإعدادات والاتصال.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _social(OAuthProvider provider, String name) async {
+    setState(() => _busy = true);
+    try {
+      await AuthService.signInWithProvider(provider);
+      _showNotice('تم بدء تسجيل الدخول عبر $name.');
+    } on AuthException catch (error) {
+      _showNotice(error.message);
+    } catch (_) {
+      _showNotice('تعذّر بدء تسجيل الدخول عبر $name.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -185,13 +230,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     SizedBox(
                       height: 54,
                       child: FilledButton(
-                        onPressed: () => _showNotice('تسجيل الدخول'),
+                        onPressed: _busy ? null : _submit,
                         style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFF8067F5),
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         ),
-                        child: const Text('تسجيل الدخول', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        child: _busy ? const CircularProgressIndicator() : Text(_isRegistering ? 'إنشاء الحساب' : 'تسجيل الدخول', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                       ),
                     ),
                     const SizedBox(height: 17),
@@ -208,24 +253,24 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     const SizedBox(height: 17),
                     Row(
                       children: [
-                        Expanded(child: _socialButton('Google', 'G', () => _showNotice('Google'))),
+                        Expanded(child: _socialButton('Google', 'G', () => _social(OAuthProvider.google, 'Google'))),
                         const SizedBox(width: 10),
-                        Expanded(child: _socialButton('Facebook', 'f', () => _showNotice('Facebook'))),
+                        Expanded(child: _socialButton('Facebook', 'f', () => _social(OAuthProvider.facebook, 'Facebook'))),
                         const SizedBox(width: 10),
-                        Expanded(child: _socialButton('Apple', '●', () => _showNotice('Apple'))),
+                        Expanded(child: _socialButton('Apple', '●', () => _social(OAuthProvider.apple, 'Apple'))),
                       ],
                     ),
                     const SizedBox(height: 24),
                     Center(
                       child: TextButton(
-                        onPressed: () => _showNotice('إنشاء حساب جديد'),
+                        onPressed: () => setState(() => _isRegistering = !_isRegistering),
                         child: const Text.rich(
                           TextSpan(
-                            text: 'ما عندك حساب؟ ',
+                            text: _isRegistering ? 'عندك حساب؟ ' : 'ما عندك حساب؟ ',
                             style: TextStyle(color: Color(0xFFAAB4C9)),
                             children: [
                               TextSpan(
-                                text: 'أنشئ حساب',
+                                text: _isRegistering ? 'سجّل دخولك' : 'أنشئ حساب',
                                 style: TextStyle(color: Color(0xFFA895FF), fontWeight: FontWeight.bold),
                               ),
                             ],
