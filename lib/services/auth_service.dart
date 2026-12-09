@@ -17,37 +17,28 @@ class AuthService {
 
   static get _auth => Supabase.instance.client.auth;
 
-  static Future<void> signIn({required String identity, required String password, required bool usePhone}) async {
-    if (!isConfigured) throw AuthException('Supabase is not configured yet.');
-    if (usePhone) {
-      await _auth.signInWithPassword(phone: identity, password: password);
-    } else {
-      await _auth.signInWithPassword(email: identity, password: password);
-    }
+  static Future<void> signIn({required String phone, required String password}) async {
+    if (!isConfigured) throw const AuthException('Supabase is not configured yet.');
+    await _auth.signInWithPassword(phone: phone, password: password);
   }
 
-  static Future<void> signUp({required String identity, required String password, required bool usePhone}) async {
+  static Future<AuthResponse> signUp({
+    required String phone,
+    required String password,
+    required DateTime dateOfBirth,
+    required String countryIso,
+    required String countryCallingCode,
+  }) async {
     if (!isConfigured) throw const AuthException('Supabase is not configured yet.');
-    if (usePhone) {
-      await _auth.signUp(phone: identity, password: password);
-    } else {
-      await _auth.signUp(email: identity, password: password);
-    }
-  }
-
-  static Future<void> sendPhoneCode(String phone) async {
-    if (!isConfigured) throw const AuthException('Supabase is not configured yet.');
-    await _auth.signInWithOtp(phone: phone);
-  }
-
-  static Future<void> verifyPhoneCode({required String phone, required String code}) async {
-    if (!isConfigured) throw const AuthException('Supabase is not configured yet.');
-    await _auth.verifyOTP(phone: phone, token: code, type: OtpType.sms);
-  }
-
-  static Future<void> resetPassword(String email) async {
-    if (!isConfigured) throw const AuthException('Supabase is not configured yet.');
-    await _auth.resetPasswordForEmail(email);
+    return _auth.signUp(
+      phone: phone,
+      password: password,
+      data: {
+        'date_of_birth': dateOfBirth.toIso8601String().split('T').first,
+        'country_iso': countryIso.toUpperCase(),
+        'country_calling_code': countryCallingCode,
+      },
+    );
   }
 
   static Future<void> signInWithProvider(OAuthProvider provider) async {
