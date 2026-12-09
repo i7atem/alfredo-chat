@@ -15,10 +15,10 @@ class AuthService {
     );
   }
 
-  static GoTrueClient get _auth => Supabase.instance.client.auth;
+  static get _auth => Supabase.instance.client.auth;
 
   static Future<void> signIn({required String identity, required String password, required bool usePhone}) async {
-    if (!isConfigured) throw const AuthException('Supabase is not configured yet.');
+    if (!isConfigured) throw AuthException('Supabase is not configured yet.');
     if (usePhone) {
       await _auth.signInWithPassword(phone: identity, password: password);
     } else {
