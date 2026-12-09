@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'rooms_screen.dart';
 
 const _bg = Color(0xFF0B1020);
 const _panel = Color(0xFF151D33);
@@ -48,7 +49,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
-        bottomNavigationBar: Container(
+        floatingActionButton: FloatingActionButton.extended(\n          onPressed: _openRooms,\n          backgroundColor: _purple,\n          icon: const Icon(Icons.mic_rounded),\n          label: const Text('الغرف الصوتية'),\n        ),\n        bottomNavigationBar: Container(
           decoration: const BoxDecoration(
             color: Color(0xFF11182A),
             border: Border(top: BorderSide(color: Color(0xFF252F49))),
@@ -69,7 +70,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _home(String label) {
+  void _openRooms() {\n    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RoomsScreen()));\n  }\n\n  Widget _home(String label) {
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
