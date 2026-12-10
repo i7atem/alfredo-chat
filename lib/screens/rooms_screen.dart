@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/app_data_service.dart';
 import '../services/voice_audio_service.dart';
@@ -121,6 +122,8 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   Future<void> manageSettings() async{
     final name=TextEditingController(text:widget.room['name']?.toString()??'');
     final description=TextEditingController(text:widget.room['description']?.toString()??'');
+    final welcome=TextEditingController(text:widget.room['welcome_message']?.toString()??'');
+    final announcement=TextEditingController(text:widget.room['announcement']?.toString()??'');
     int count=micCount; String backgroundKey=widget.room['background_key']?.toString()??'aurora'; bool isPublic=widget.room['is_public']!=false; String status=widget.room['status']?.toString()??'open';
     final saved=await showModalBottomSheet<bool>(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(ctx)=>StatefulBuilder(builder:(ctx,ss)=>Padding(
       padding:EdgeInsets.fromLTRB(20,20,20,MediaQuery.of(ctx).viewInsets.bottom+20),
@@ -128,6 +131,11 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         Text(tr('إعدادات الغرفة','Room settings'),style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
         TextField(controller:name,maxLength:50,decoration:InputDecoration(labelText:tr('اسم الغرفة','Room name'))),
         TextField(controller:description,maxLength:300,decoration:InputDecoration(labelText:tr('الوصف','Description'))),
+        TextField(controller:welcome,maxLength:180,decoration:InputDecoration(labelText:tr('رسالة الترحيب','Welcome message'))),
+        TextField(controller:announcement,maxLength:180,decoration:InputDecoration(labelText:tr('الإعلان المثبت','Pinned announcement'))),
+        ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.lock,color:_gold),title:Text(tr('رمز قفل الروم','Room access code')),subtitle:Text(widget.room['is_locked']==true?tr('القفل مفعل','Lock enabled'):tr('الروم مفتوح','Room is open')),onTap:()async{final code=TextEditingController();final ok=await showDialog<bool>(context:ctx,builder:(d)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تعيين رمز للروم','Set room code')),content:TextField(controller:code,obscureText:true,maxLength:12,decoration:InputDecoration(labelText:tr('4 إلى 12 خانة','4 to 12 characters'))),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(d,true),child:Text(tr('حفظ الرمز','Save code')))]));if(ok==true){try{await data.setRoomAccessCode(widget.room['id'],code.text);await refreshRoom();notice(tr('تم تفعيل قفل الروم.','Room lock enabled.'));}catch(e){notice(e.toString());}}code.dispose();}),
+        if(widget.room['is_locked']==true)TextButton.icon(onPressed:()async{try{await data.clearRoomAccessCode(widget.room['id']);await refreshRoom();notice(tr('تم إلغاء قفل الروم.','Room unlocked.'));}catch(e){notice(e.toString());}},icon:const Icon(Icons.lock_open),label:Text(tr('إلغاء القفل','Remove lock'))),
+        ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.image,color:_gold),title:Text(tr('صورة الروم المستقلة','Separate room image')),subtitle:Text(tr('اختر صورة من جهازك','Choose from your device')),onTap:()async{final image=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85);if(image!=null){try{await data.updateRoomCover(widget.room['id'],image.path);await refreshRoom();notice(tr('تم تحديث صورة الروم.','Room image updated.'));}catch(e){notice(e.toString());}}}),
         Text(tr('عدد المايكات: ','Microphone seats: ')+count.toString()),
         Slider(value:count.toDouble(),min:1,max:30,divisions:29,activeColor:_gold,onChanged:(v)=>ss(()=>count=v.round())),
 
@@ -158,8 +166,8 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ التغييرات','Save changes')))
       ]),
     )));
-    if(saved==true){try{await data.updateRoomDetails(widget.room['id'],name:name.text,description:description.text,micCount:count,isPublic:isPublic,status:status,backgroundKey:backgroundKey=='default'?'aurora':backgroundKey);await refreshRoom();if(mounted)setState((){});}catch(e){notice(e.toString());}}
-    name.dispose();description.dispose();
+    if(saved==true){try{await data.updateRoomDetails(widget.room['id'],name:name.text,description:description.text,micCount:count,isPublic:isPublic,status:status,backgroundKey:backgroundKey=='default'?'aurora':backgroundKey);await Supabase.instance.client.from('rooms').update({'welcome_message':welcome.text.trim(),'announcement':announcement.text.trim()}).eq('id',widget.room['id']).eq('owner_id',uid);await refreshRoom();if(mounted)setState((){});}catch(e){notice(e.toString());}}
+    name.dispose();description.dispose();welcome.dispose();announcement.dispose();
   }
   Future<void> manageMembers() async{
     await refreshRoom();
