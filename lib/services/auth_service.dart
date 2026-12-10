@@ -43,6 +43,9 @@ class AuthService {
 
   static Future<void> signInWithProvider(OAuthProvider provider) async {
     if (!isConfigured) throw const AuthException('Supabase is not configured yet.');
-    await _auth.signInWithOAuth(provider, redirectTo: 'com.alfredo.chat://login-callback/');
+    await Supabase.instance.client.auth.signInWithOAuth(
+      provider,
+      redirectTo: 'com.alfredo.chat://login-callback/',
+    );
   }
 }
