@@ -130,6 +130,24 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     catch(e){notice(tr('المقعد غير متاح أو محجوز.','Seat unavailable or already taken.'));}
     finally{if(mounted)setState(()=>busy=false);}
   }
+  Future<void> sendGift() async{
+    try{
+      final members=List<Map<String,dynamic>>.from(widget.room['members'] as List? ?? const []).where((m)=>m['user_id']!=uid).toList();
+      if(members.isEmpty){notice(tr('لا يوجد أعضاء آخرون في الغرفة حالياً.','No other room members yet.'));return;}
+      final gifts=await Supabase.instance.client.from('gifts').select('id,name,coin_price').eq('is_active',true).order('sort_order');
+      if(gifts.isEmpty){notice(tr('لا توجد هدايا متاحة حالياً.','No gifts are available.'));return;}
+      String recipient=members.first['user_id'].toString();
+      final chosen=await showModalBottomSheet<Map<String,dynamic>>(context:context,backgroundColor:_panel,isScrollControlled:true,builder:(ctx)=>StatefulBuilder(builder:(ctx,ss)=>SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(tr('إرسال هدية','Send a gift'),style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
+        DropdownButtonFormField<String>(value:recipient,decoration:InputDecoration(labelText:tr('المستلم','Recipient')),items:members.map((m){final p=m['profile'] as Map<String,dynamic>?;return DropdownMenuItem(value:m['user_id'].toString(),child:Text((p?['display_name']??'Member').toString()));}).toList(),onChanged:(v)=>ss(()=>recipient=v??recipient)),
+        const SizedBox(height:10),
+        ...List<Map<String,dynamic>>.from(gifts).map((g)=>ListTile(leading:const Icon(Icons.card_giftcard,color:_gold),title:Text(g['name'].toString()),trailing:Text(g['coin_price'].toString()+' coins',style:const TextStyle(color:_gold)),onTap:()=>Navigator.pop(ctx,{'recipient':recipient,'gift':g['id']}))),
+      ])))));
+      if(chosen==null)return;
+      await Supabase.instance.client.rpc('send_gift',params:{'p_recipient_id':chosen['recipient'],'p_gift_id':chosen['gift'],'p_quantity':1,'p_room_id':widget.room['id']});
+      notice(tr('تم إرسال الهدية.','Gift sent.'));
+    }catch(e){notice(e.toString());}
+  }
   Future<void> toggleMic() async{if(micOn){try{await VoiceAudioService.instance.setMicrophoneEnabled(false);if(mounted)setState(()=>micOn=false);}catch(e){notice(e.toString());}}else{await connectAudio(enableMic:true);if(audioError!=null)notice(audioError!);}}
   Future<void> leave() async{try{await VoiceAudioService.instance.disconnect();await data.leaveRoom(widget.room['id']);}catch(_){}if(mounted)Navigator.pop(context);}
   @override void dispose(){if(roomChannel!=null)Supabase.instance.client.removeChannel(roomChannel!);VoiceAudioService.instance.disconnect();super.dispose();}
@@ -142,7 +160,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         if(audioError!=null)Padding(padding:const EdgeInsets.fromLTRB(18,8,18,0),child:Row(children:[Expanded(child:Text(tr('الصوت غير متصل: ','Audio not connected: ')+audioError!,style:const TextStyle(color:Colors.orangeAccent,fontSize:11))),TextButton(onPressed:()=>connectAudio(),child:Text(tr('إعادة الاتصال','Retry')))])),
         Container(width:double.infinity,margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF40347E),Color(0xFF192B49)])),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(widget.room['description']??''),const SizedBox(height:10),Text(tr('مقاعد المايك: ','Microphone seats: ')+count.toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))])),
         Expanded(child:GridView.builder(padding:const EdgeInsets.all(18),itemCount:count,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4,crossAxisSpacing:12,mainAxisSpacing:16,childAspectRatio:.8),itemBuilder:(c,i){final no=i+1;final member=seats[no];final p=member?['profile'] as Map<String,dynamic>?;final name=p?['display_name']?.toString()??tr('مقعد فارغ','Empty seat');return InkWell(onTap:member==null?()=>takeSeat(no):null,child:Column(children:[Container(width:58,height:58,decoration:BoxDecoration(color:member==null?_panel:_purple.withOpacity(.25),borderRadius:BorderRadius.circular(18),border:Border.all(color:member==null?_purple:_gold)),child:Icon(member==null?Icons.add:Icons.person,color:member==null?_gold:Colors.white)),const SizedBox(height:6),Text(name, maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted,fontSize:10))]));})),
-        Padding(padding:const EdgeInsets.all(18),child:Row(children:[Expanded(child:FilledButton.icon(onPressed:audioReady&&hasSeat?toggleMic:null,icon:Icon(micOn?Icons.mic:Icons.mic_off),label:Text(micOn?tr('إيقاف المايك','Mute mic'):tr('تشغيل المايك','Turn on mic')))),const SizedBox(width:8),IconButton.filledTonal(onPressed:leave,icon:const Icon(Icons.call_end)),if(widget.isOwner)IconButton(onPressed:manageMembers,icon:const Icon(Icons.people_alt,color:_gold)),if(widget.isOwner)IconButton(onPressed:manageSettings,icon:const Icon(Icons.tune,color:_gold))]))
+        Padding(padding:const EdgeInsets.all(18),child:Row(children:[Expanded(child:FilledButton.icon(onPressed:audioReady&&hasSeat?toggleMic:null,icon:Icon(micOn?Icons.mic:Icons.mic_off),label:Text(micOn?tr('إيقاف المايك','Mute mic'):tr('تشغيل المايك','Turn on mic')))),IconButton(onPressed:sendGift,icon:const Icon(Icons.card_giftcard,color:_gold)),const SizedBox(width:4),IconButton.filledTonal(onPressed:leave,icon:const Icon(Icons.call_end)),if(widget.isOwner)IconButton(onPressed:manageMembers,icon:const Icon(Icons.people_alt,color:_gold)),if(widget.isOwner)IconButton(onPressed:manageSettings,icon:const Icon(Icons.tune,color:_gold))]))
       ])
     ));
   }
