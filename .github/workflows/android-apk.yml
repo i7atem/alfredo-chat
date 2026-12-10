@@ -1,5 +1,5 @@
 name: Build Android APK
-# Build premium bilingual UI and owner-configurable 1-30 mic seats.
+# Build bilingual authentication and voice room screens.
 
 on:
   workflow_dispatch:
