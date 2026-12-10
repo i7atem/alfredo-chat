@@ -465,7 +465,7 @@ class _VipScreenState extends State<VipScreen>{
  String tr(String a,String b)=>widget.english?b:a;
  static const gold=Color(0xFFFFD36E),black=Color(0xFF080304);
  @override void initState(){super.initState();load();}
- Future<void> load()async{try{final p=await AppDataService.instance.fetchMyProgress();if(mounted)setState(()=>{progress=p,selected=((p['vip_level']??1) as num).toInt().clamp(1,10)});}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
+ Future<void> load()async{try{final p=await AppDataService.instance.fetchMyProgress();if(mounted)setState(() { progress=p; selected=((p['vip_level']??1) as num).toInt().clamp(1,10); });}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
  List<Map<String,dynamic>> rewards()=>[
  {'icon':Icons.crop_free,'name':tr('إطار الصورة','Avatar frame'),'desc':tr('إطار شخصي حصري','Exclusive profile frame')},
  {'icon':Icons.verified,'name':tr('شعار بجانب الاسم','Name emblem'),'desc':tr('شارة تظهر في الرومات والدردشة','Badge in rooms and chat')},
