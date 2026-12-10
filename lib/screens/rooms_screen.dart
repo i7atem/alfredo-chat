@@ -433,25 +433,5 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       ),
     );
   }
-  Widget _bottomControl(IconData icon,String label,VoidCallback? action) {
-    return SizedBox(
-      width: 62,
-      child: InkWell(
-        onTap: action,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: action == null ? _muted : _gold, size: 20),
-              const SizedBox(height: 3),
-              Text(label, style: const TextStyle(fontSize: 9), maxLines: 1, overflow: TextOverflow.ellipsis),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
 }
