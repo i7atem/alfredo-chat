@@ -7,7 +7,7 @@ class AppDataService {
   String get userId => _db.auth.currentUser!.id;
 
   Future<List<Map<String, dynamic>>> fetchRooms() async {
-    final rows = await _db.from('rooms').select('id,owner_id,name,description,mic_count,status,created_at').eq('status', 'open').order('created_at', ascending: false);
+    final rows = await _db.from('rooms').select('id,owner_id,name,description,mic_count,status,created_at').or('status.eq.open,owner_id.eq.' + userId).order('created_at', ascending: false);
     final rooms = List<Map<String, dynamic>>.from(rows);
     if (rooms.isEmpty) return rooms;
     final ids = rooms.map((r) => r['id'] as String).toList();
@@ -40,6 +40,20 @@ class AppDataService {
   Future<void> updateRoomMicCount(String roomId, int count) async {
     if (count < 1 || count > 30) throw ArgumentError('Microphone count must be 1–30.');
     await _db.from('rooms').update({'mic_count': count}).eq('id', roomId).eq('owner_id', userId);
+  }
+
+  Future<void> updateRoomDetails(String roomId,{required String name,required String description,required int micCount,required bool isPublic,required String status}) async {
+    if(name.trim().length<2 || name.trim().length>50) throw ArgumentError('Room name must be 2–50 characters.');
+    if(micCount<1 || micCount>30) throw ArgumentError('Microphone count must be 1–30.');
+    await _db.from('rooms').update({'name':name.trim(),'description':description.trim(),'mic_count':micCount,'is_public':isPublic,'status':status,'updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',roomId).eq('owner_id',userId);
+  }
+
+  Future<void> updateRoomMember(String roomId,String memberId,{required String role,int? seatNumber}) async {
+    await _db.from('room_members').update({'member_role':role,'seat_number':seatNumber}).eq('room_id',roomId).eq('user_id',memberId);
+  }
+
+  Future<void> removeRoomMember(String roomId,String memberId) async {
+    await _db.from('room_members').delete().eq('room_id',roomId).eq('user_id',memberId);
   }
 
   Future<void> deleteRoom(String roomId) async {
