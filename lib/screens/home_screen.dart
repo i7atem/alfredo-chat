@@ -36,10 +36,10 @@ class _HomeScreenState extends State<HomeScreen>{
   Future<void> openConversation(Map<String,dynamic> conversation) async{
     final person=conversation['person'] as Map<String,dynamic>?;
     if(person==null)return;
-    Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(conversationId:conversation['id'] as String,person:person,english:en)));
+    await Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(conversationId:conversation['id'] as String,person:person,english:en)));await loadAll();
   }
   Future<void> startChat(Map<String,dynamic> person) async{
-    try{final id=await data.getOrCreateDirectConversation(person['user_id'] as String);if(!mounted)return;Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(conversationId:id,person:person,english:en)));}
+    try{final id=await data.getOrCreateDirectConversation(person['user_id'] as String);if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(conversationId:id,person:person,english:en)));await loadAll();}
     catch(e){notice(e.toString());}
   }
   Future<void> createPost() async{
