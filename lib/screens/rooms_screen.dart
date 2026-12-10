@@ -34,7 +34,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
 
   Future<void> _createRoom() async {
     if (_hasRoom) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('عندك غرفة حالياً. احذفها أولاً حتى تنشئ غرفة جديدة.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(tr('لديك غرفة حالياً. احذفها أولاً لإنشاء غرفة جديدة.','You already have a room. Delete it before creating another.'))));
       return;
     }
     final name = TextEditingController();
@@ -52,9 +52,9 @@ class _RoomsScreenState extends State<RoomsScreen> {
           const SizedBox(height: 8),
           Text(tr('غرفة خاصة بمجتمعك. يمكنك حذفها وإنشاء غرفة أخرى في أي وقت.','Your own room. Delete it and create another whenever you like.'), style: TextStyle(color: _roomMuted, fontSize: 13)),
           const SizedBox(height: 20),
-          TextField(controller: name, maxLength: 30, decoration: const InputDecoration(labelText: 'اسم الغرفة', prefixIcon: Icon(Icons.meeting_room_rounded))),
+          TextField(controller: name, maxLength: 30, decoration: const InputDecoration(labelText: tr('اسم الغرفة','Room name'), prefixIcon: Icon(Icons.meeting_room_rounded))),
           const SizedBox(height: 10),
-          TextField(controller: topic, maxLength: 80, decoration: const InputDecoration(labelText: 'وصف مختصر', prefixIcon: Icon(Icons.edit_note_rounded))),
+          TextField(controller: topic, maxLength: 80, decoration: const InputDecoration(labelText: tr('وصف مختصر','Short description'), prefixIcon: Icon(Icons.edit_note_rounded))),
           const SizedBox(height: 12),
           Text(tr('عدد المايكات: ','Microphone seats: ') + selectedMics.toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
           Slider(value: selectedMics.toDouble(), min: 1, max: 30, divisions: 29, activeColor: const Color(0xFFE7C77A), label: selectedMics.toString(), onChanged: (v) => setSheetState(() => selectedMics = v.round())),
@@ -62,13 +62,13 @@ class _RoomsScreenState extends State<RoomsScreen> {
           FilledButton(onPressed: () {
             if (name.text.trim().isEmpty) return;
             Navigator.pop(context, true);
-          }, child: const Text('إنشاء الغرفة')),
+          }, child: const Text(tr('إنشاء الغرفة','Create room'))),
         ]),
       )),
     );
     if (result == true && name.text.trim().isNotEmpty && mounted) {
-      setState(() => _rooms.insert(0, VoiceRoom(name: name.text.trim(), topic: topic.text.trim().isEmpty ? 'غرفتي الصوتية' : topic.text.trim(), owner: 'أنت', isMine: true, micCount: selectedMics)));
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم إنشاء الغرفة التجريبية بنجاح.')));
+      setState(() => _rooms.insert(0, VoiceRoom(name: name.text.trim(), topic: topic.text.trim().isEmpty ? tr('غرفتي الصوتية','My voice room') : topic.text.trim(), owner: 'أنت', isMine: true, micCount: selectedMics)));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(tr('تم إنشاء الغرفة التجريبية بنجاح.','Demo room created successfully.'))));
     }
     name.dispose();
     topic.dispose();
@@ -77,18 +77,18 @@ class _RoomsScreenState extends State<RoomsScreen> {
   Future<void> _deleteRoom(VoiceRoom room) async {
     final confirm = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
       backgroundColor: _roomPanel,
-      title: const Text('حذف الغرفة؟'),
-      content: const Text('راح تنحذف غرفتك الحالية، وتگدر بعدها تنشئ غرفة جديدة. حسابك ومعرّفك يبقون مثل ما هم.'),
+      title: Text(tr('حذف الغرفة؟','Delete room?')),
+      content: Text(tr('سيتم حذف غرفتك الحالية، وبعدها يمكنك إنشاء غرفة جديدة. سيبقى حسابك ومعرّفك كما هما.','Your current room will be deleted. You can then create another one. Your account and ID will remain unchanged.')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('حذف')),
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('إلغاء','Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('حذف','Delete'))),
       ],
     ));
     if (confirm == true && mounted) setState(() => _rooms.remove(room));
   }
 
   void _enterRoom(VoiceRoom room) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => VoiceRoomScreen(room: room, onDelete: room.isMine ? () => _deleteRoom(room) : null)));
+    Navigator.push(context, MaterialPageRoute(builder: (_) => VoiceRoomScreen(room: room, english: widget.english, onDelete: room.isMine ? () => _deleteRoom(room) : null)));
   }
 
   @override
@@ -167,23 +167,25 @@ class _RoomTile extends StatelessWidget {
 }
 
 class VoiceRoomScreen extends StatefulWidget {
-  const VoiceRoomScreen({super.key, required this.room, this.onDelete});
+  const VoiceRoomScreen({super.key, required this.room, this.onDelete, this.english = false});
   final VoiceRoom room;
+  final bool english;
   final VoidCallback? onDelete;
   @override
   State<VoiceRoomScreen> createState() => _VoiceRoomScreenState();
 }
 
 class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
+  String tr(String ar, String en) => widget.english ? en : ar;
   bool _micOn = false;
   Future<void> _roomSettings() async {
     int count = widget.room.micCount;
     await showModalBottomSheet(context: context, backgroundColor: _roomPanel, builder: (context) => StatefulBuilder(builder: (context, setSheetState) => Padding(padding: const EdgeInsets.all(22), child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Text('إعدادات الغرفة', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+      Text(tr('إعدادات الغرفة','Room settings'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
       const SizedBox(height: 16),
-      Text('عدد المايكات: ' + count.toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
+      Text(tr('عدد المايكات: ','Microphone seats: ') + count.toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
       Slider(value: count.toDouble(), min: 1, max: 30, divisions: 29, activeColor: const Color(0xFFE7C77A), onChanged: (v) => setSheetState(() => count = v.round())),
-      FilledButton(onPressed: () { setState(() => widget.room.micCount = count); Navigator.pop(context); }, child: const Text('حفظ التغييرات')),
+      FilledButton(onPressed: () { setState(() => widget.room.micCount = count); Navigator.pop(context); }, child: Text(tr('حفظ التغييرات','Save changes'))),
     ]))));
   }
   bool _onSeat = false;
@@ -191,24 +193,24 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
   Widget build(BuildContext context) {
     final room = widget.room;
     return Directionality(
-      textDirection: TextDirection.rtl,
+      textDirection: widget.english ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
         backgroundColor: _roomBg,
         appBar: AppBar(backgroundColor: _roomBg, title: Text(room.name), actions: [
-          if (room.isMine) IconButton(tooltip: 'إعدادات الغرفة', onPressed: () => _roomSettings(), icon: const Icon(Icons.settings_rounded)),
+          if (room.isMine) IconButton(tooltip: tr('إعدادات الغرفة','Room settings'), onPressed: () => _roomSettings(), icon: const Icon(Icons.settings_rounded)),
         ]),
         body: Column(children: [
           Container(
             margin: const EdgeInsets.all(18), padding: const EdgeInsets.all(20), width: double.infinity,
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), gradient: const LinearGradient(colors: [Color(0xFF40347E), Color(0xFF192B49)])),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [const Icon(Icons.circle, color: Color(0xFF39D98A), size: 9), const SizedBox(width: 7), const Text('غرفة مباشرة', style: TextStyle(color: Color(0xFFD4D0F5), fontSize: 12)), const Spacer(), Text('${room.members} متصل', style: const TextStyle(color: Colors.white70, fontSize: 12))]),
+              Row(children: [const Icon(Icons.circle, color: Color(0xFF39D98A), size: 9), const SizedBox(width: 7), Text(tr('غرفة مباشرة','Live room'), style: const TextStyle(color: Color(0xFFD4D0F5), fontSize: 12)), const Spacer(), Text('${room.members} متصل', style: const TextStyle(color: Colors.white70, fontSize: 12))]),
               const SizedBox(height: 15),
               Text(room.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               Text(room.topic, style: const TextStyle(color: Color(0xFFD4D0F5))),
               const SizedBox(height: 12),
-              Text('المنظّم: ${room.owner}', style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              Text(tr('المنظّم: ','Host: ') + room.owner, style: const TextStyle(color: Colors.white70, fontSize: 12)),
             ]),
           ),
           const Padding(padding: EdgeInsets.symmetric(horizontal: 20), child: Align(alignment: Alignment.centerRight, child: Text('مقاعد المايك', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)))),
@@ -222,7 +224,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
                 child: Column(children: [
                   Container(width: 58, height: 58, decoration: BoxDecoration(color: mine ? _roomPurple.withOpacity(.28) : _roomPanel, borderRadius: BorderRadius.circular(19), border: Border.all(color: mine ? _roomPurple : const Color(0xFF293653))), child: Icon(mine ? Icons.person_rounded : Icons.add_rounded, color: mine ? Colors.white : _roomMuted, size: 27)),
                   const SizedBox(height: 7),
-                  Text(mine ? 'أنت' : 'مقعد ${index + 1}', style: const TextStyle(color: _roomMuted, fontSize: 10)),
+                  Text(mine ? tr('أنت','You') : tr('مقعد ','Seat ') + '${index + 1}', style: const TextStyle(color: _roomMuted, fontSize: 10)),
                 ]),
               );
             },
@@ -231,12 +233,12 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
             padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
             decoration: const BoxDecoration(color: Color(0xFF11182A), border: Border(top: BorderSide(color: Color(0xFF252F49)))),
             child: Row(children: [
-              Expanded(child: FilledButton.icon(onPressed: () => setState(() => _micOn = !_micOn), icon: Icon(_micOn ? Icons.mic_rounded : Icons.mic_off_rounded), label: Text(_micOn ? 'إغلاق المايك' : 'تشغيل المايك'), style: FilledButton.styleFrom(backgroundColor: _micOn ? const Color(0xFF269B72) : _roomPurple))),
+              Expanded(child: FilledButton.icon(onPressed: () => setState(() => _micOn = !_micOn), icon: Icon(_micOn ? Icons.mic_rounded : Icons.mic_off_rounded), label: Text(_micOn ? tr('إغلاق المايك','Mute microphone') : tr('تشغيل المايك','Turn on microphone')), style: FilledButton.styleFrom(backgroundColor: _micOn ? const Color(0xFF269B72) : _roomPurple))),
               const SizedBox(width: 10),
-              IconButton.filledTonal(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.call_end_rounded), tooltip: 'مغادرة الغرفة'),
+              IconButton.filledTonal(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.call_end_rounded), tooltip: tr('مغادرة الغرفة','Leave room')),
             ]),
           ),
-          if (widget.onDelete != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: TextButton.icon(onPressed: widget.onDelete, icon: const Icon(Icons.delete_outline_rounded), label: const Text('حذف غرفتي'))),
+          if (widget.onDelete != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: TextButton.icon(onPressed: widget.onDelete, icon: const Icon(Icons.delete_outline_rounded), label: Text(tr('حذف غرفتي','Delete my room')))),
         ]),
       ),
     );
