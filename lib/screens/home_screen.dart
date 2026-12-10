@@ -29,7 +29,7 @@ class _HomeScreenState extends State<HomeScreen>{
       final directory=await data.fetchDirectory();
       final recentChats=await data.fetchConversations();
       final feed=await data.fetchPosts();
-      final ownProfile=await Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,country_iso,theme_mode,app_language,support_level,vip_level').eq('id',data.userId).single();
+      final ownProfile=await Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,cover_url,country_iso,date_of_birth,created_at,theme_mode,app_language,support_level,vip_level').eq('id',data.userId).single();
       final currentRole=await Supabase.instance.client.rpc('get_current_role');
       final ownProgress=await data.fetchMyProgress();
       if(mounted)setState(() { people=directory; conversations=recentChats; posts=feed; profile=Map<String,dynamic>.from(ownProfile); progress=ownProgress; role=currentRole.toString(); en=ownProfile['app_language']=='en'; appThemeMode.value=ownProfile['theme_mode']=='light'?ThemeMode.light:ownProfile['theme_mode']=='system'?ThemeMode.system:ThemeMode.dark; });
@@ -59,7 +59,7 @@ class _HomeScreenState extends State<HomeScreen>{
     final u=Supabase.instance.client.auth.currentUser;
     final account=(profile?['display_name'] as String?)?.trim().isNotEmpty==true?profile!['display_name']:((profile?['user_code']??u?.phone??'Member').toString());
     return Directionality(textDirection:en?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
-      backgroundColor:_bg,
+      backgroundColor:Theme.of(context).scaffoldBackgroundColor,
       body:SafeArea(child:accountRestriction!=null?accountBlocked():IndexedStack(index:tab,children:[trending(account.toString()),chats(),feed(),me(account.toString())])),
       bottomNavigationBar:NavigationBar(backgroundColor:const Color(0xFF11182A),indicatorColor:_gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:[
         NavigationDestination(icon:const Icon(Icons.local_fire_department_outlined),label:tr('الرائجة','Trending')),
@@ -135,7 +135,14 @@ class _HomeScreenState extends State<HomeScreen>{
   }
   Widget me(String account)=>ListView(children:[
     header(tr('ملفي الشخصي','My profile'),tr('حسابك وإعداداتك','Your account and settings')),
-    Container(margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),decoration:box(),child:Column(children:[avatar(profile?['avatar_url'] as String?,size:76),const SizedBox(height:10),Text(account,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text('ID: '+(profile?['user_code']??'').toString(),style:const TextStyle(color:_gold))])),
+    Container(margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(18),decoration:box(),child:Column(children:[
+      ClipRRect(borderRadius:BorderRadius.circular(16),child:profile?['cover_url']!=null?Image.network(profile!['cover_url'],height:92,width:double.infinity,fit:BoxFit.cover):Container(height:56,width:double.infinity,decoration:const BoxDecoration(gradient:LinearGradient(colors:[Color(0xFF55418D),Color(0xFF222B4A)]))),
+      const SizedBox(height:10),avatar(profile?['avatar_url'] as String?,size:82),const SizedBox(height:10),
+      Text(account,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
+      Text('ID: '+(profile?['user_code']??'').toString(),style:const TextStyle(color:_gold)),
+      if((profile?['bio']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:6),child:Text(profile!['bio'].toString(),textAlign:TextAlign.center)),
+      const SizedBox(height:8),Row(mainAxisAlignment:MainAxisAlignment.center,children:[Chip(label:Text('VIP ${progress['vip_level']??1}')),const SizedBox(width:6),Chip(label:Text('Support Lv.${progress['support_level']??1}'))])
+    ])),
     actionTile(Icons.edit,tr('تعديل الملف الشخصي','Edit profile'),tr('الصورة الشخصية والاسم والسيرة الذاتية','Profile photo, name and bio'),()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>EditProfileScreen(english:en)));await loadAll();}),
     Container(margin:const EdgeInsets.fromLTRB(18,0,18,12),padding:const EdgeInsets.all(16),decoration:box(),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[const Icon(Icons.workspace_premium,color:_gold),const SizedBox(width:8),Text('VIP ${progress['vip_level']??1}',style:const TextStyle(fontWeight:FontWeight.bold)),const Spacer(),Text('${progress['vip_points']??0} pts',style:const TextStyle(color:_gold,fontSize:11))]),
@@ -155,7 +162,7 @@ class _HomeScreenState extends State<HomeScreen>{
   ]);
   Widget section(String s)=>Padding(padding:const EdgeInsets.all(18),child:Text(s,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17)));
   Widget avatar(String? url,{double size=52})=>ClipRRect(borderRadius:BorderRadius.circular(50),child:url!=null&&url.isNotEmpty?Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>CircleAvatar(radius:size/2,child:const Icon(Icons.person))):CircleAvatar(radius:size/2,backgroundColor:_purple.withOpacity(.2),child:const Icon(Icons.person,color:_gold)));
-  BoxDecoration box()=>BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFF30334A)));
+  BoxDecoration box()=>BoxDecoration(color:Theme.of(context).brightness==Brightness.light?Colors.white:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).brightness==Brightness.light?const Color(0xFFE3DDF0):const Color(0xFF30334A)));
   Widget actionTile(IconData icon,String title,String sub,VoidCallback tap)=>Container(margin:const EdgeInsets.fromLTRB(18,0,18,10),decoration:box(),child:ListTile(leading:Icon(icon,color:_gold),title:Text(title),subtitle:Text(sub,style:const TextStyle(color:_muted,fontSize:11)),trailing:const Icon(Icons.chevron_right),onTap:tap));
 }
 
@@ -172,7 +179,7 @@ class _ChatScreenState extends State<ChatScreen>{
   Future<void> send()async{if(input.text.trim().isEmpty||sending)return;final text=input.text;input.clear();setState(()=>sending=true);try{await data.sendMessage(widget.conversationId,text);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>sending=false);}}
   @override Widget build(BuildContext context){
     final uid=Supabase.instance.client.auth.currentUser!.id;
-    return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text((widget.person['display_name']??'Member').toString()),actions:[IconButton(onPressed:reportUser,icon:const Icon(Icons.flag_outlined,color:_gold))]),body:Column(children:[
+    return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text((widget.person['display_name']??'Member').toString()),actions:[IconButton(onPressed:reportUser,icon:const Icon(Icons.flag_outlined,color:_gold))]),body:Column(children:[
       Expanded(child:StreamBuilder<List<Map<String,dynamic>>>(stream:data.messagesStream(widget.conversationId),builder:(context,snapshot){
         if(snapshot.hasError)return Center(child:Text(snapshot.error.toString()));
         if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());
