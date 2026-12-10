@@ -195,6 +195,6 @@ class _AssetsScreenState extends State<AssetsScreen>{
   ...gifts.map((g)=>ListTile(leading:const Icon(Icons.card_giftcard,color:_gold),title:Text(g['name'].toString()),trailing:Text(g['coin_price'].toString()+' coins',style:const TextStyle(color:_gold)))),
   const SizedBox(height:20),Text(tr('سجل العمليات','Transaction history'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
   if(transactions.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Text(tr('لا توجد عمليات حتى الآن.','No transactions yet.'),style:const TextStyle(color:_muted))),
-  ...transactions.map((t)=>ListTile(leading:Icon((t['amount'] as num)>0?Icons.south_west:Icons.north_east,color:(t['amount'] as num)>0?Colors.greenAccent:Colors.orangeAccent),title:Text((t['description']??t['transaction_type']).toString()),trailing:Text((t['amount'] as num)>0?'+':'')+Text((t['amount']??0).toString(),style:const TextStyle(color:_gold))))
+  ...transactions.map((t)=>ListTile(leading:Icon((t['amount'] as num)>0?Icons.south_west:Icons.north_east,color:(t['amount'] as num)>0?Colors.greenAccent:Colors.orangeAccent),title:Text((t['description']??t['transaction_type']).toString()),trailing:Row(mainAxisSize:MainAxisSize.min,children:[Text((t['amount'] as num)>0?'+':''),Text((t['amount']??0).toString(),style:const TextStyle(color:_gold))])))
  ])));
 }
