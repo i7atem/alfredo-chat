@@ -9,13 +9,15 @@ Flutter social voice-room and messaging application for Android and iOS.
 - Supabase-backed member profiles and a safe public member directory.
 - Persistent public rooms, one owned room per account, 1–30 microphone seats, room privacy/status, owner settings, participant roles, and room moderation.
 - Direct conversations, real-time message stream, community posts, likes, reports, notifications, and moderation queue.
-- Role-based administration: system owner, admins, support staff, and members.
+- Role-based administration: system owner, admins, support staff, and members, including member-role changes, room controls, report review, gift catalog, wallet adjustments, and account bans.
+- Supabase Storage buckets and ownership policies for avatars, covers, posts, room covers, and private chat media.
+- User notifications for new direct messages and gifts.
 - Wallet ledger, gift catalogue, and secure gift transfer RPC.
 - Arabic RTL and English LTR interface with dark purple and gold styling.
 
 ## Backend
 
-Supabase project migrations are stored under `supabase/migrations`. The app uses the public client key only. Row Level Security protects user data, conversations, room membership, posts, reports, wallets, and storage objects.
+The initial auth migration is committed under `supabase/migrations`. The active Supabase project also has the subsequent feature migrations recorded in its migration history. The app uses the public client key only. Row Level Security protects user data, conversations, room membership, posts, reports, wallets, and storage objects.
 
 The LiveKit token Edge Function is stored in `supabase/functions/livekit-token/index.ts` and deployed as `livekit-token`. It validates the user's Supabase session and room membership before issuing a short-lived LiveKit token. The LiveKit API secret must remain server-side.
 
