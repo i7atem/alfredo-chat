@@ -110,6 +110,14 @@ class _HomeScreenState extends State<HomeScreen>{
       const SizedBox(height:8),Row(mainAxisAlignment:MainAxisAlignment.center,children:[Chip(label:Text('VIP ${progress['vip_level']??1}')),const SizedBox(width:6),Chip(label:Text('Support Lv.${progress['support_level']??1}'))])
     ])),
     actionTile(Icons.edit,tr('تعديل الملف الشخصي','Edit profile'),tr('الصورة الشخصية والاسم والسيرة الذاتية','Profile photo, name and bio'),()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>EditProfileScreen(english:en)));await loadAll();}),
+    Padding(padding:const EdgeInsets.fromLTRB(18,2,18,14),child:GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:3,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.02,children:[
+      profileShortcut(Icons.workspace_premium,'VIP',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en)))),
+      profileShortcut(Icons.favorite_rounded,tr('الدعم','Support'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en,showSupport:true)))),
+      profileShortcut(Icons.inventory_2_rounded,tr('ممتلكاتي','Assets'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AssetsScreen(english:en)))),
+      profileShortcut(Icons.storefront_rounded,tr('المتجر','Store'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AssetsScreen(english:en)))),
+      profileShortcut(Icons.meeting_room_rounded,tr('رومي','My room'),()=>setState(()=>tab=2)),
+      profileShortcut(Icons.notifications_active_outlined,tr('الإشعارات','Alerts'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en)))),
+    ])),
     Container(margin:const EdgeInsets.fromLTRB(18,0,18,12),padding:const EdgeInsets.all(16),decoration:box(),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[const Icon(Icons.workspace_premium,color:_gold),const SizedBox(width:8),Text('VIP ${progress['vip_level']??1}',style:const TextStyle(fontWeight:FontWeight.bold)),const Spacer(),Text('${progress['vip_points']??0} pts',style:const TextStyle(color:_gold,fontSize:11))]),
       const SizedBox(height:8),LinearProgressIndicator(value:((progress['vip_points']??0) as num).toDouble()%10000/10000,color:_gold,backgroundColor:_muted.withOpacity(.2)),
@@ -129,6 +137,7 @@ class _HomeScreenState extends State<HomeScreen>{
   Widget section(String s)=>Padding(padding:const EdgeInsets.all(18),child:Text(s,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17)));
   Widget avatar(String? url,{double size=52})=>ClipRRect(borderRadius:BorderRadius.circular(50),child:url!=null&&url.isNotEmpty?Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>CircleAvatar(radius:size/2,child:const Icon(Icons.person))):CircleAvatar(radius:size/2,backgroundColor:_purple.withOpacity(.2),child:const Icon(Icons.person,color:_gold)));
   BoxDecoration box()=>BoxDecoration(color:Theme.of(context).brightness==Brightness.light?Colors.white:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).brightness==Brightness.light?const Color(0xFFE3DDF0):const Color(0xFF30334A)));
+  Widget profileShortcut(IconData icon,String label,VoidCallback tap)=>Material(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),child:InkWell(borderRadius:BorderRadius.circular(18),onTap:tap,child:Container(decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),border:Border.all(color:_purple.withOpacity(.20))),padding:const EdgeInsets.all(10),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Container(width:38,height:38,decoration:BoxDecoration(shape:BoxShape.circle,color:_purple.withOpacity(.16)),child:Icon(icon,color:_gold,size:21)),const SizedBox(height:8),Text(label,textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w600))]))));
   Widget actionTile(IconData icon,String title,String sub,VoidCallback tap)=>Container(margin:const EdgeInsets.fromLTRB(18,0,18,10),decoration:box(),child:ListTile(leading:Icon(icon,color:_gold),title:Text(title),subtitle:Text(sub,style:const TextStyle(color:_muted,fontSize:11)),trailing:const Icon(Icons.chevron_right),onTap:tap));
 }
 
