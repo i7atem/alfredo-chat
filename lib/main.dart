@@ -50,6 +50,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   bool _obscurePassword = true;
   bool _isRegistering = true;
   bool _busy = false;
+  bool _english = false;
+  String tr(String ar, String en) => _english ? en : ar;
   @override
   void initState() {
     super.initState();
@@ -93,18 +95,18 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       initialDate: DateTime(now.year - 18, now.month, now.day),
       firstDate: DateTime(1900),
       lastDate: now,
-      helpText: 'اختار تاريخ ميلادك',
-      cancelText: 'إلغاء',
-      confirmText: 'تأكيد',
+      helpText: tr('اختر تاريخ ميلادك', 'Select your date of birth'),
+      cancelText: tr('إلغاء', 'Cancel'),
+      confirmText: tr('تأكيد', 'Confirm'),
     );
     if (picked != null) setState(() => _birthDate = picked);
   }
   Future<void> _submit() async {
     final phone = _validatedPhone();
     final password = _passwordController.text;
-    if (phone == null) { _notice('رقم الهاتف غير صحيح أو لا يتطابق مع الدولة المختارة.'); return; }
-    if (password.length < 8) { _notice('كلمة المرور لازم تكون 8 أحرف أو أكثر.'); return; }
-    if (_isRegistering && _birthDate == null) { _notice('اختار تاريخ الميلاد أولاً.'); return; }
+    if (phone == null) { _notice(tr('رقم الهاتف غير صحيح أو لا يتطابق مع الدولة المختارة.','The phone number is invalid or does not match the selected country.')); return; }
+    if (password.length < 8) { _notice(tr('يجب أن تتكون كلمة المرور من 8 أحرف على الأقل.','Password must be at least 8 characters.')); return; }
+    if (_isRegistering && _birthDate == null) { _notice(tr('يرجى اختيار تاريخ الميلاد أولاً.','Please select your date of birth first.')); return; }
     setState(() => _busy = true);
     try {
       if (_isRegistering) {
@@ -118,7 +120,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         if (response.session != null) {
           _openHome();
         } else {
-          _notice('طلب التسجيل وصل، لكن Supabase ما أنشأ جلسة دخول. نحتاج إيقاف تأكيد الهاتف من إعدادات Auth.');
+          _notice(tr('تم إرسال طلب التسجيل، لكن لم يتم إنشاء جلسة دخول. تحقّق من إعدادات تأكيد الهاتف.','Sign-up was submitted, but no login session was created. Check phone confirmation settings.'));
         }
       } else {
         await AuthService.signIn(phone: phone, password: password);
@@ -127,7 +129,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     } on AuthException catch (e) {
       _notice(e.message);
     } catch (_) {
-      _notice('تعذّر إكمال العملية. تحقق من الاتصال وإعدادات الحساب.');
+      _notice(tr('تعذّر إكمال العملية. تحقق من الاتصال وإعدادات الحساب.','Could not complete the operation. Check your connection and account settings.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -148,7 +150,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
   @override
   Widget build(BuildContext context) => Directionality(
-    textDirection: TextDirection.rtl,
+    textDirection: _english ? TextDirection.ltr : TextDirection.rtl,
     child: Scaffold(
       body: SafeArea(
         child: Center(
@@ -157,7 +159,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 440),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                const SizedBox(height: 12),
+                Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: _busy ? null : () => setState(() => _english = !_english), icon: const Icon(Icons.language, color: Color(0xFFE7C77A)), label: Text(_english ? 'العربية' : 'English', style: const TextStyle(color: Color(0xFFE7C77A))))),
+                const SizedBox(height: 4),
                 Center(child: Container(
                   width: 86, height: 86,
                   decoration: BoxDecoration(
@@ -170,11 +173,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 const SizedBox(height: 20),
                 const Text('ALFREDO CHAT', textAlign: TextAlign.center, style: TextStyle(fontSize: 26, letterSpacing: 2, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
-                const Text('مساحتك، أصدقاؤك، وحكاياتك اليومية', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFFAAB4C9), fontSize: 14)),
+                Text(tr('مساحتك، أصدقاؤك، وحكاياتك اليومية','Your space, your friends, your daily stories'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFAAB4C9), fontSize: 14)),
                 const SizedBox(height: 34),
-                Text(_isRegistering ? 'أنشئ حسابك الجديد' : 'أهلاً بيك من جديد', textAlign: TextAlign.right, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
+                Text(_isRegistering ? tr('أنشئ حسابك الجديد','Create your account') : tr('مرحباً بعودتك','Welcome back'), textAlign: TextAlign.right, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
-                Text(_isRegistering ? 'اختار طريقة التسجيل وابدأ رحلتك.' : 'سجّل دخولك حتى ترجع لأصدقائك وغرفك.', textAlign: TextAlign.right, style: const TextStyle(color: Color(0xFF9AA6BE), fontSize: 14)),
+                Text(_isRegistering ? tr('اختر طريقة التسجيل وابدأ رحلتك.','Choose a sign-up method and start your journey.') : tr('سجّل الدخول للعودة إلى أصدقائك وغرفك.','Sign in to return to your friends and rooms.'), textAlign: TextAlign.right, style: const TextStyle(color: Color(0xFF9AA6BE), fontSize: 14)),
                 const SizedBox(height: 22),
                 InkWell(
                   onTap: _busy ? null : () => showCountryPicker(
@@ -192,7 +195,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   ),
                   borderRadius: BorderRadius.circular(16),
                   child: InputDecorator(
-                    decoration: const InputDecoration(labelText: 'الدولة / كود الاتصال', prefixIcon: Icon(Icons.public)),
+                    decoration: InputDecoration(labelText: tr('الدولة / رمز الاتصال','Country / Calling code'), prefixIcon: const Icon(Icons.public)),
                     child: Row(children: [
                       Text(_country.flagEmoji, style: const TextStyle(fontSize: 21)),
                       const SizedBox(width: 10),
@@ -209,14 +212,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   keyboardType: TextInputType.phone,
                   textDirection: TextDirection.ltr,
                   textAlign: TextAlign.left,
-                  decoration: const InputDecoration(labelText: 'رقم الهاتف', hintText: '07XXXXXXXXX', prefixIcon: Icon(Icons.phone_rounded)),
+                  decoration: InputDecoration(labelText: tr('رقم الهاتف','Phone number'), hintText: '07XXXXXXXXX', prefixIcon: const Icon(Icons.phone_rounded)),
                 ),
                 if (_isRegistering) ...[
                   const SizedBox(height: 14),
                   OutlinedButton.icon(
                     onPressed: _busy ? null : _pickBirthDate,
                     icon: const Icon(Icons.calendar_month_rounded),
-                    label: Text(_birthDate == null ? 'تاريخ الميلاد' : _birthDate!.day.toString() + '/' + _birthDate!.month.toString() + '/' + _birthDate!.year.toString()),
+                    label: Text(_birthDate == null ? tr('تاريخ الميلاد','Date of birth') : _birthDate!.day.toString() + '/' + _birthDate!.month.toString() + '/' + _birthDate!.year.toString()),
                     style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 17), foregroundColor: Colors.white, side: const BorderSide(color: Color(0xFF34415C)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
                   ),
                 ],
@@ -225,8 +228,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   controller: _passwordController,
                   obscureText: _obscurePassword,
                   decoration: InputDecoration(
-                    labelText: 'كلمة المرور',
-                    hintText: '8 أحرف أو أكثر',
+                    labelText: tr('كلمة المرور','Password'),
+                    hintText: tr('8 أحرف أو أكثر','8 characters or more'),
                     prefixIcon: const Icon(Icons.lock_outline_rounded),
                     suffixIcon: IconButton(onPressed: () => setState(() => _obscurePassword = !_obscurePassword), icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility)),
                   ),
@@ -235,7 +238,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 SizedBox(height: 54, child: FilledButton(
                   onPressed: _busy ? null : _submit,
                   style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8067F5), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-                  child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_isRegistering ? 'إنشاء الحساب' : 'تسجيل الدخول', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_isRegistering ? tr('إنشاء الحساب','Create account') : tr('تسجيل الدخول','Sign in'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                 )),
                 const SizedBox(height: 18),
                 Row(children: const [
@@ -255,13 +258,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 Center(child: TextButton(
                   onPressed: _busy ? null : () => setState(() => _isRegistering = !_isRegistering),
                   child: Text.rich(TextSpan(
-                    text: _isRegistering ? 'عندك حساب؟ ' : 'ما عندك حساب؟ ',
+                    text: _isRegistering ? tr('لديك حساب؟ ','Already have an account? ') : tr('ليس لديك حساب؟ ','Don’t have an account? '),
                     style: const TextStyle(color: Color(0xFFAAB4C9)),
-                    children: [TextSpan(text: _isRegistering ? 'سجّل دخولك' : 'أنشئ حساب', style: const TextStyle(color: Color(0xFFA895FF), fontWeight: FontWeight.bold))],
+                    children: [TextSpan(text: _isRegistering ? tr('سجّل دخولك','Sign in') : tr('أنشئ حساباً','Create account'), style: const TextStyle(color: Color(0xFFA895FF), fontWeight: FontWeight.bold))],
                   )),
                 )),
                 const SizedBox(height: 8),
-                const Text('بمتابعة استخدامك، أنت توافق على شروط الاستخدام وسياسة الخصوصية.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF69758D), fontSize: 11, height: 1.6)),
+                Text(tr('بمتابعة استخدامك، أنت توافق على شروط الاستخدام وسياسة الخصوصية.','By continuing, you agree to the Terms of Use and Privacy Policy.'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF69758D), fontSize: 11, height: 1.6)),
               ]),
             ),
           ),
