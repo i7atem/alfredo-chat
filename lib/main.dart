@@ -47,7 +47,7 @@ class WelcomeScreen extends StatefulWidget {
 class _WelcomeScreenState extends State<WelcomeScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
-  Country _country = CountryParser.parseCountryCode('IQ')!;
+  Country _country = CountryParser.parseCountryCode('IQ');
   DateTime? _birthDate;
   bool _obscurePassword = true;
   bool _isRegistering = true;
