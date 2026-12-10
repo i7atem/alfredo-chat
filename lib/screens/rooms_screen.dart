@@ -64,7 +64,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
             Navigator.pop(context, true);
           }, child: const Text('إنشاء الغرفة')),
         ]),
-      ),
+      )),
     );
     if (result == true && name.text.trim().isNotEmpty && mounted) {
       setState(() => _rooms.insert(0, VoiceRoom(name: name.text.trim(), topic: topic.text.trim().isEmpty ? 'غرفتي الصوتية' : topic.text.trim(), owner: 'أنت', isMine: true, micCount: selectedMics)));
