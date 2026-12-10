@@ -6,7 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/app_data_service.dart';
 import '../services/voice_audio_service.dart';
 
-const _bg = Color(0xFF0B1020), _panel = Color(0xFF151D33), _purple = Color(0xFF8872FF), _gold = Color(0xFFE7C77A), _muted = Color(0xFF98A4BE);
+const _bg = Color(0xFF050308), _panel = Color(0xFF100B18), _purple = Color(0xFFB65CFF), _gold = Color(0xFFFFD36E), _muted = Color(0xFFC6B9D3);
 
 
 const Map<String,String> _roomBackgrounds = {
