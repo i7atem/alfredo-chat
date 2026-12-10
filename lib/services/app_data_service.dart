@@ -128,7 +128,7 @@ class AppDataService {
   }
 
   Future<List<Map<String, dynamic>>> fetchDirectory() async {
-    final rows = await _db.from('member_directory').select('user_id,user_code,display_name,country_iso,bio,avatar_url,support_level').neq('user_id', userId).order('display_name');
+    final rows = await _db.from('member_directory').select('user_id,user_code,display_name,country_iso,bio,avatar_url,support_level,is_private').neq('user_id', userId).eq('is_private',false).order('display_name');
     return List<Map<String, dynamic>>.from(rows);
   }
 
