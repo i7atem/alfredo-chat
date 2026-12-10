@@ -147,10 +147,10 @@ class _MemberSearchPanelState extends State<MemberSearchPanel> {
   Future<void> search() async {
     final code=controller.text.trim();
     if(code.isEmpty){setState(()=>error=tr('اكتب ID العضو أولاً','Enter a member ID first'));return;}
-    setState(()=>{loading=true,error=null,result=null,searched=false});
+    setState(() { loading=true; error=null; result=null; searched=false; });
     try {
       final row=await Supabase.instance.client.from('member_directory').select('user_id,user_code,display_name,avatar_url,country_iso,bio,support_level').eq('user_code',code).maybeSingle();
-      if(mounted)setState(()=>{result=row==null?null:Map<String,dynamic>.from(row),searched=true});
+      if(mounted)setState(() { result=row==null?null:Map<String,dynamic>.from(row); searched=true; });
     } catch(e) { if(mounted)setState(()=>error=e.toString()); }
     finally { if(mounted)setState(()=>loading=false); }
   }
