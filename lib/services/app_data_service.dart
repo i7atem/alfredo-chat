@@ -12,7 +12,7 @@ class AppDataService {
     final rooms = List<Map<String, dynamic>>.from(rows);
     if (rooms.isEmpty) return rooms;
     final ids = rooms.map((r) => r['id'] as String).toList();
-    final members = await _db.from('room_members').select('room_id,user_id,member_role,seat_number').inFilter('room_id', ids);
+    final members = await _db.from('room_members').select('room_id,user_id,member_role,seat_number,is_muted,can_chat').inFilter('room_id', ids);
     final userIds = <String>{...rooms.map((r) => r['owner_id'] as String), ...members.map((m) => m['user_id'] as String)}.toList();
     final people = await _db.from('member_directory').select('user_id,display_name,avatar_url,user_code').inFilter('user_id', userIds);
     final byId = {for (final p in people) p['user_id'] as String: p};
@@ -106,7 +106,7 @@ class AppDataService {
     await _db.rpc('set_room_access_code',params:{'p_room_id':roomId,'p_code':code});
   }
 
-  Future<void> clearRoomAccessCode(String roomId) async {
+  Future<void> setRoomMicMuted(String roomId,bool muted) async {\n    await _db.rpc('set_my_room_mic_state',params:{'p_room_id':roomId,'p_muted':muted});\n  }\n\n  Future<void> clearRoomAccessCode(String roomId) async {
     await _db.rpc('clear_room_access_code',params:{'p_room_id':roomId});
   }
 
@@ -128,7 +128,7 @@ class AppDataService {
   }
 
   Future<List<Map<String, dynamic>>> fetchDirectory() async {
-    final rows = await _db.from('member_directory').select('user_id,user_code,display_name,country_iso,bio,avatar_url').neq('user_id', userId).order('display_name');
+    final rows = await _db.from('member_directory').select('user_id,user_code,display_name,country_iso,bio,avatar_url,support_level').neq('user_id', userId).order('display_name');
     return List<Map<String, dynamic>>.from(rows);
   }
 
