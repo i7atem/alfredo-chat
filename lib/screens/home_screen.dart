@@ -119,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen>{
   ]);
   Widget section(String s)=>Padding(padding:const EdgeInsets.all(18),child:Text(s,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17)));
   Widget avatar(String? url,{double size=52})=>ClipRRect(borderRadius:BorderRadius.circular(50),child:url!=null&&url.isNotEmpty?Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>CircleAvatar(radius:size/2,child:const Icon(Icons.person))):CircleAvatar(radius:size/2,backgroundColor:_purple.withOpacity(.2),child:const Icon(Icons.person,color:_gold)));
-  Widget box()=>BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFF30334A)));
+  BoxDecoration box()=>BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFF30334A)));
   Widget actionTile(IconData icon,String title,String sub,VoidCallback tap)=>Container(margin:const EdgeInsets.fromLTRB(18,0,18,10),decoration:box(),child:ListTile(leading:Icon(icon,color:_gold),title:Text(title),subtitle:Text(sub,style:const TextStyle(color:_muted,fontSize:11)),trailing:const Icon(Icons.chevron_right),onTap:tap));
 }
 
@@ -194,21 +194,142 @@ class _AdminScreenState extends State<AdminScreen>{
   if(ok==true){try{await Supabase.instance.client.rpc('admin_adjust_wallet',params:{'p_user_id':m['user_id'],'p_amount_delta':sign*int.parse(amount.text),'p_reason':reason.text.trim()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تعديل الرصيد.','Balance updated.'))));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
   amount.dispose();reason.dispose();
  }
- @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
-  backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(tr('لوحة الإدارة','Admin panel')),actions:[if(widget.role=='admin'||widget.role=='super_admin')IconButton(onPressed:addGift,icon:const Icon(Icons.card_giftcard)),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
-  body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(14),children:[
-   Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(16)),child:Text(tr('صلاحيتك: ','Your role: ')+widget.role,style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))),
-   const SizedBox(height:16),Text(tr('إدارة الأعضاء','Member management'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-   ...members.map((m)=>Card(color:_panel,child:ListTile(title:Text((m['display_name']??'Member').toString()),subtitle:Text('ID: '+(m['user_code']??'').toString()+' • '+(m['role']??'member').toString(),style:const TextStyle(color:_muted)),trailing:(widget.role=='admin'||widget.role=='super_admin')?PopupMenuButton<String>(onSelected:(v){if(v=='credit')adjustWallet(m,1);else if(v=='debit')adjustWallet(m,-1);else if(v=='ban'||v=='unban')toggleBan(m);else changeRole(m,v);},itemBuilder:(_)=>[if(widget.role=='admin'||widget.role=='super_admin')... [PopupMenuItem(value:'member',child:Text(tr('عضو','Member'))),PopupMenuItem(value:'support',child:Text(tr('دعم فني','Support')))],if(widget.role=='super_admin')const PopupMenuItem(value:'admin',child:Text('Admin')),if(widget.role=='super_admin')PopupMenuItem(value:'credit',child:Text(tr('إضافة رصيد','Credit wallet'))),if(widget.role=='super_admin')PopupMenuItem(value:'debit',child:Text(tr('خصم رصيد','Debit wallet'))),if(widget.role=='admin'||widget.role=='super_admin')PopupMenuItem(value:isBanned(m)?'unban':'ban',child:Text(isBanned(m)?tr('إلغاء الحظر','Unban'):tr('حظر العضو','Ban member')))])):null)))),
-   const SizedBox(height:18),Text(tr('إدارة الرومات','Room management'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-   ...rooms.map((r)=>Card(color:_panel,child:ListTile(title:Text((r['name']??'').toString()),subtitle:Text((r['status']??'').toString()+' • '+(r['mic_count']??8).toString()+' mics',style:const TextStyle(color:_muted)),trailing:(widget.role=='admin'||widget.role=='super_admin')?PopupMenuButton<String>(onSelected:(v){if(v=='delete')deleteRoom(r);else changeRoom(r,v);},itemBuilder:(_)=>[PopupMenuItem(value:'open',child:Text(tr('فتح الغرفة','Open room'))),PopupMenuItem(value:'closed',child:Text(tr('إغلاق الغرفة','Close room'))),PopupMenuItem(value:'suspended',child:Text(tr('تعليق الغرفة','Suspend room'))),PopupMenuItem(value:'delete',child:Text(tr('حذف الغرفة','Delete room')))]):null))),
-   const SizedBox(height:18),Text(tr('كتالوج الهدايا','Gift catalog'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-   ...gifts.map((g)=>Card(color:_panel,child:SwitchListTile(value:g['is_active']==true,onChanged:(widget.role=='admin'||widget.role=='super_admin')?(_)=>toggleGift(g):null,title:Text((g['name']??'').toString()),subtitle:Text((g['coin_price']??0).toString()+' coins',style:const TextStyle(color:_muted))))),
-   const SizedBox(height:18),Text(tr('البلاغات','Reports'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-   if(reports.isEmpty)Padding(padding:const EdgeInsets.all(16),child:Text(tr('لا توجد بلاغات.','No reports.'))),
-   ...reports.map((r)=>Card(color:_panel,child:ListTile(title:Text((r['reason']??'').toString()),subtitle:Text((r['status']??'open').toString(),style:const TextStyle(color:_muted)),trailing:PopupMenuButton<String>(onSelected:(v)=>changeReport(r,v),itemBuilder:(_)=>[PopupMenuItem(value:'reviewing',child:Text(tr('قيد المراجعة','Reviewing'))),PopupMenuItem(value:'resolved',child:Text(tr('تم الحل','Resolved'))),PopupMenuItem(value:'dismissed',child:Text(tr('رفض البلاغ','Dismiss')))])))),
-  ])
- ));
+ @override
+  Widget build(BuildContext context) {
+    final canManage = widget.role == 'admin' || widget.role == 'super_admin';
+    return Directionality(
+      textDirection: widget.english ? TextDirection.ltr : TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: _bg,
+        appBar: AppBar(
+          backgroundColor: _bg,
+          title: Text(tr('لوحة الإدارة', 'Admin panel')),
+          actions: [
+            if (canManage) IconButton(onPressed: addGift, icon: const Icon(Icons.card_giftcard)),
+            IconButton(onPressed: load, icon: const Icon(Icons.refresh)),
+          ],
+        ),
+        body: loading
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: const EdgeInsets.all(14),
+                children: <Widget>[
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(16)),
+                    child: Text(tr('صلاحيتك: ', 'Your role: ') + widget.role,
+                        style: const TextStyle(color: _gold, fontWeight: FontWeight.bold)),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(tr('إدارة الأعضاء', 'Member management'),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  ...members.map((m) => Card(
+                        color: _panel,
+                        child: ListTile(
+                          title: Text((m['display_name'] ?? 'Member').toString()),
+                          subtitle: Text('ID: ' + (m['user_code'] ?? '').toString() + ' • ' + (m['role'] ?? 'member').toString(),
+                              style: const TextStyle(color: _muted)),
+                          trailing: canManage
+                              ? PopupMenuButton<String>(
+                                  onSelected: (v) {
+                                    if (v == 'credit') {
+                                      adjustWallet(m, 1);
+                                    } else if (v == 'debit') {
+                                      adjustWallet(m, -1);
+                                    } else if (v == 'ban' || v == 'unban') {
+                                      toggleBan(m);
+                                    } else {
+                                      changeRole(m, v);
+                                    }
+                                  },
+                                  itemBuilder: (_) => <PopupMenuEntry<String>>[
+                                    PopupMenuItem(value: 'member', child: Text(tr('عضو', 'Member'))),
+                                    PopupMenuItem(value: 'support', child: Text(tr('دعم فني', 'Support'))),
+                                    if (widget.role == 'super_admin')
+                                      const PopupMenuItem(value: 'admin', child: Text('Admin')),
+                                    if (widget.role == 'super_admin')
+                                      PopupMenuItem(value: 'credit', child: Text(tr('إضافة رصيد', 'Credit wallet'))),
+                                    if (widget.role == 'super_admin')
+                                      PopupMenuItem(value: 'debit', child: Text(tr('خصم رصيد', 'Debit wallet'))),
+                                    PopupMenuItem(
+                                      value: isBanned(m) ? 'unban' : 'ban',
+                                      child: Text(isBanned(m) ? tr('إلغاء الحظر', 'Unban') : tr('حظر العضو', 'Ban member')),
+                                    ),
+                                  ],
+                                )
+                              : null,
+                        ),
+                      )),
+                  const SizedBox(height: 18),
+                  Text(tr('إدارة الرومات', 'Room management'),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  ...rooms.map((r) => Card(
+                        color: _panel,
+                        child: ListTile(
+                          title: Text((r['name'] ?? '').toString()),
+                          subtitle: Text((r['status'] ?? '').toString() + ' • ' + (r['mic_count'] ?? 8).toString() + ' mics',
+                              style: const TextStyle(color: _muted)),
+                          trailing: canManage
+                              ? PopupMenuButton<String>(
+                                  onSelected: (v) {
+                                    if (v == 'delete') {
+                                      deleteRoom(r);
+                                    } else {
+                                      changeRoom(r, v);
+                                    }
+                                  },
+                                  itemBuilder: (_) => [
+                                    PopupMenuItem(value: 'open', child: Text(tr('فتح الغرفة', 'Open room'))),
+                                    PopupMenuItem(value: 'closed', child: Text(tr('إغلاق الغرفة', 'Close room'))),
+                                    PopupMenuItem(value: 'suspended', child: Text(tr('تعليق الغرفة', 'Suspend room'))),
+                                    PopupMenuItem(value: 'delete', child: Text(tr('حذف الغرفة', 'Delete room'))),
+                                  ],
+                                )
+                              : null,
+                        ),
+                      )),
+                  const SizedBox(height: 18),
+                  Text(tr('كتالوج الهدايا', 'Gift catalog'),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  ...gifts.map((g) => Card(
+                        color: _panel,
+                        child: SwitchListTile(
+                          value: g['is_active'] == true,
+                          onChanged: canManage ? (_) => toggleGift(g) : null,
+                          title: Text((g['name'] ?? '').toString()),
+                          subtitle: Text((g['coin_price'] ?? 0).toString() + ' coins',
+                              style: const TextStyle(color: _muted)),
+                        ),
+                      )),
+                  const SizedBox(height: 18),
+                  Text(tr('البلاغات', 'Reports'),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  if (reports.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(tr('لا توجد بلاغات.', 'No reports.')),
+                    ),
+                  ...reports.map((r) => Card(
+                        color: _panel,
+                        child: ListTile(
+                          title: Text((r['reason'] ?? '').toString()),
+                          subtitle: Text((r['status'] ?? 'open').toString(), style: const TextStyle(color: _muted)),
+                          trailing: PopupMenuButton<String>(
+                            onSelected: (v) => changeReport(r, v),
+                            itemBuilder: (_) => [
+                              PopupMenuItem(value: 'reviewing', child: Text(tr('قيد المراجعة', 'Reviewing'))),
+                              PopupMenuItem(value: 'resolved', child: Text(tr('تم الحل', 'Resolved'))),
+                              PopupMenuItem(value: 'dismissed', child: Text(tr('رفض البلاغ', 'Dismiss'))),
+                            ],
+                          ),
+                        ),
+                      )),
+                ],
+              ),
+      ),
+    );
+  }
+
 }
 class NotificationsScreen extends StatefulWidget{
  const NotificationsScreen({super.key,required this.english});final bool english;
