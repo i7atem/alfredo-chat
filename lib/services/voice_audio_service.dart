@@ -28,7 +28,10 @@ class VoiceAudioService {
         roomOptions: RoomOptions(adaptiveStream: true, dynacast: true),
       );
       _room = room;
-      if (enableMicrophone) await room.localParticipant.setMicrophoneEnabled(true);
+      final localParticipant = room.localParticipant;
+      if (enableMicrophone && localParticipant != null) {
+        await localParticipant.setMicrophoneEnabled(true);
+      }
     } catch (_) {
       await room.dispose();
       rethrow;
@@ -38,7 +41,9 @@ class VoiceAudioService {
   Future<void> setMicrophoneEnabled(bool enabled) async {
     final room = _room;
     if (room == null) throw StateError('Not connected to a voice room.');
-    await room.localParticipant.setMicrophoneEnabled(enabled);
+    final localParticipant = room.localParticipant;
+    if (localParticipant == null) throw StateError('Voice participant is not ready.');
+    await localParticipant.setMicrophoneEnabled(enabled);
   }
 
   Future<void> disconnect() async {
