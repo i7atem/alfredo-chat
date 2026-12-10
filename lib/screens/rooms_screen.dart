@@ -141,7 +141,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     final description=TextEditingController(text:widget.room['description']?.toString()??'');
     final welcome=TextEditingController(text:widget.room['welcome_message']?.toString()??'');
     final announcement=TextEditingController(text:widget.room['announcement']?.toString()??'');
-    int count=micCount; String backgroundKey=widget.room['background_key']?.toString()??'aurora'; bool isPublic=widget.room['is_public']!=false; String status=widget.room['status']?.toString()??'open'; String effect=widget.room['entrance_effect']?.toString()??'none'; String frame=widget.room['mic_frame']?.toString()??'default';
+    int count=micCount; String backgroundKey=widget.room['background_key']?.toString()??'aurora'; bool isPublic=widget.room['is_public']!=false; String status='open'; String effect=widget.room['entrance_effect']?.toString()??'none'; String frame=widget.room['mic_frame']?.toString()??'default';
     final saved=await showModalBottomSheet<bool>(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(ctx)=>StatefulBuilder(builder:(ctx,ss)=>Padding(
       padding:EdgeInsets.fromLTRB(20,20,20,MediaQuery.of(ctx).viewInsets.bottom+20),
       child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -181,7 +181,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         DropdownButtonFormField<String>(value:effect,decoration:InputDecoration(labelText:tr('مؤثر الدخول','Entrance effect')),items:['none','sparkle','gold','purple'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>ss(()=>effect=v??'none')),
         DropdownButtonFormField<String>(value:frame,decoration:InputDecoration(labelText:tr('إطار المايك','Microphone frame')),items:['default','gold','purple','diamond'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>ss(()=>frame=v??'default')),
         SwitchListTile(value:isPublic,onChanged:(v)=>ss(()=>isPublic=v),title:Text(tr('غرفة عامة','Public room'))),
-        DropdownButtonFormField<String>(value:status,decoration:InputDecoration(labelText:tr('حالة الغرفة','Room status')),items:[DropdownMenuItem(value:'open',child:Text(tr('مفتوحة','Open'))),DropdownMenuItem(value:'closed',child:Text(tr('مغلقة','Closed')))],onChanged:(v)=>ss(()=>status=v??'open')),
+
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ التغييرات','Save changes')))
       ]),
     )));
