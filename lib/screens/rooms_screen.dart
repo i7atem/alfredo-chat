@@ -34,7 +34,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
 
   Future<void> _createRoom() async {
     if (_hasRoom) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(tr('لديك غرفة حالياً. احذفها أولاً لإنشاء غرفة جديدة.','You already have a room. Delete it before creating another.'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('لديك غرفة حالياً. احذفها أولاً لإنشاء غرفة جديدة.','You already have a room. Delete it before creating another.'))));
       return;
     }
     final name = TextEditingController();
@@ -52,7 +52,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
           const SizedBox(height: 8),
           Text(tr('غرفة خاصة بمجتمعك. يمكنك حذفها وإنشاء غرفة أخرى في أي وقت.','Your own room. Delete it and create another whenever you like.'), style: TextStyle(color: _roomMuted, fontSize: 13)),
           const SizedBox(height: 20),
-          TextField(controller: name, maxLength: 30, decoration: const InputDecoration(labelText: tr('اسم الغرفة','Room name'), prefixIcon: Icon(Icons.meeting_room_rounded))),
+          TextField(controller: name, maxLength: 30, decoration: InputDecoration(labelText: tr('اسم الغرفة','Room name'), prefixIcon: Icon(Icons.meeting_room_rounded))),
           const SizedBox(height: 10),
           TextField(controller: topic, maxLength: 80, decoration: const InputDecoration(labelText: tr('وصف مختصر','Short description'), prefixIcon: Icon(Icons.edit_note_rounded))),
           const SizedBox(height: 12),
@@ -62,7 +62,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
           FilledButton(onPressed: () {
             if (name.text.trim().isEmpty) return;
             Navigator.pop(context, true);
-          }, child: const Text(tr('إنشاء الغرفة','Create room'))),
+          }, child: Text(tr('إنشاء الغرفة','Create room'))),
         ]),
       )),
     );
