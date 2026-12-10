@@ -7,13 +7,13 @@ Flutter social voice-room and messaging application for Android and iOS.
 - Phone registration with country selector, country-code validation, date of birth, password, and 8-digit member code.
 - Google, Facebook, and Apple OAuth entry points. Google is configured; Facebook and Apple still require provider credentials.
 - Supabase-backed member profiles and a safe public member directory.
-- Persistent public rooms, one owned room per account, 1–30 microphone seats, room privacy/status, owner settings, participant roles, and room moderation.
+- One automatically provisioned room per member (backfilled for existing accounts), 1–30 microphone seats, independent room cover, free background presets, optional hashed access-code lock, followers, follower-only room chat, favorites, room activity history, supporter leaderboard, challenges, announcements, and owner moderation.
 - Direct conversations, real-time message stream, community posts, likes, reports, notifications, and moderation queue.
 - Role-based administration: system owner, admins, support staff, and members, including member-role changes, room controls, report review, gift catalog, wallet adjustments, and account bans.
 - Supabase Storage buckets and ownership policies for avatars, covers, posts, room covers, and private chat media.
 - User notifications for new direct messages and gifts.
 - Wallet ledger, gift catalogue, and secure gift transfer RPC.
-- Arabic RTL and English LTR interface with dark purple and gold styling.
+- Arabic RTL and English LTR interface with dark purple and gold styling, persisted light/dark/system theme, editable profile avatar, private-profile visibility, VIP levels and support levels.
 
 ## Backend
 
@@ -29,7 +29,7 @@ In Supabase Dashboard → Edge Functions → Secrets, configure:
 - `LIVEKIT_API_KEY`: your LiveKit API key.
 - `LIVEKIT_API_SECRET`: your LiveKit API secret.
 
-Without these three values, room browsing and seat management still work, but live audio cannot connect. Never put the LiveKit API secret in Flutter, GitHub source, or a public client.
+Without these three values, room browsing, seat management and room chat still work, but live audio cannot connect. Push-to-talk is enabled while the member's mic is muted; the mic must be assigned to the member. Never put the LiveKit API secret in Flutter, GitHub source, or a public client.
 
 ### Authentication providers
 
@@ -40,7 +40,7 @@ Without these three values, room browsing and seat management still work, but li
 
 ### Payments
 
-The wallet ledger and gift transfer logic are present. Real-money top-ups are not enabled until a payment provider and merchant account are configured. Do not credit customer balances based only on a client-side request.
+The wallet ledger and gift transfer logic are present. VIP charge points are credited only from verified `top_up_confirmed` wallet transactions. The $4.99 monthly VIP subscription screen is present, but checkout/renewal is not enabled until a payment provider and merchant account are configured. Never credit customer balances based only on a client-side request. Do not credit customer balances based only on a client-side request.
 
 ## Build an APK
 
@@ -51,3 +51,12 @@ When a build completes successfully, open its workflow run and download the `alf
 ## Production readiness
 
 Before public release, configure LiveKit secrets, Facebook/Apple provider credentials if required, SMS verification, and a real payment provider. Then test registration, two-user messaging, room audio between multiple devices, room permissions, admin controls, and wallet transactions end to end.
+
+
+## Room and membership progression
+
+- A room is created automatically after each profile is created. Its initial name is the member's 8-digit code and its initial cover copies the profile avatar once; later avatar changes do not alter the room cover.
+- Room followers may send room chat messages. Non-followers can join and use available microphone seats, but cannot send room messages.
+- Room access codes are stored as password hashes. Owners can replace or remove the code at any time.
+- Support levels run from 1 to 100 and increase by 2,500 diamonds of gifts sent per level. The support level is exposed in the public member directory; support points are not.
+- VIP levels run from 1 to 10 and increase by 10,000 verified top-up points per level. VIP points are returned only by the authenticated member's own progress RPC. The monthly subscription is $4.99; payment activation is pending provider configuration.
