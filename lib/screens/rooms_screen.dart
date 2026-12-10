@@ -47,7 +47,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
     if(ok==true){try{await data.deleteRoom(r['id']);await load();}catch(e){notice(e.toString());}}
   }
   Future<void> enter(Map<String,dynamic> r) async {
-    try{if(r['owner_id']!=uid)await data.joinRoom(r['id']);final fresh=await data.fetchRooms();final updated=fresh.firstWhere((x)=>x['id']==r['id']);if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>VoiceRoomScreen(room:updated,english:widget.english,isOwner:r['owner_id']==uid)));await load();}
+    try{await data.joinRoom(r['id']);final fresh=await data.fetchRooms();final updated=fresh.firstWhere((x)=>x['id']==r['id']);if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>VoiceRoomScreen(room:updated,english:widget.english,isOwner:r['owner_id']==uid)));await load();}
     catch(e){notice(e.toString());}
   }
   @override Widget build(BuildContext context){
