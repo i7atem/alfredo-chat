@@ -13,14 +13,14 @@ class _HomeScreenState extends State<HomeScreen>{
   final data=AppDataService.instance;
   int tab=0; bool en=false,loading=false;
   List<Map<String,dynamic>> people=[],posts=[];
-  Map<String,dynamic>? profile;
+  Map<String,dynamic>? profile; String role='member';
   String tr(String a,String b)=>en?b:a;
   @override void initState(){super.initState();loadAll();}
   Future<void> loadAll() async{
     setState(()=>loading=true);
     try{
-      final results=await Future.wait([data.fetchDirectory(),data.fetchPosts(),Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,country_iso').eq('id',data.userId).single()]);
-      if(mounted)setState(() { people=List<Map<String,dynamic>>.from(results[0] as List); posts=List<Map<String,dynamic>>.from(results[1] as List); profile=Map<String,dynamic>.from(results[2] as Map); });
+      final results=await Future.wait([data.fetchDirectory(),data.fetchPosts(),Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,country_iso').eq('id',data.userId).single(),Supabase.instance.client.rpc('get_current_role')]);
+      if(mounted)setState(() { people=List<Map<String,dynamic>>.from(results[0] as List); posts=List<Map<String,dynamic>>.from(results[1] as List); profile=Map<String,dynamic>.from(results[2] as Map); role=results[3].toString(); });
     }catch(e){debugPrint('Home data load: $e');}
     finally{if(mounted)setState(()=>loading=false);}
   }
@@ -93,6 +93,7 @@ class _HomeScreenState extends State<HomeScreen>{
     actionTile(Icons.settings,tr('الإعدادات','Settings'),tr('اللغة والخصوصية والحساب','Language, privacy and account'),()=>setState(()=>en=!en)),
     actionTile(Icons.workspace_premium,'VIP',tr('مزايا العضوية','Membership benefits'),()=>notice(tr('مزايا VIP قيد التجهيز.','VIP benefits are being built.'))),
     actionTile(Icons.card_giftcard,tr('دعوة الأصدقاء','Invite Friends'),tr('شارك ألفريدو مع أصدقائك','Share Alfredo with friends'),()=>notice(tr('ميزة الدعوات قيد التجهيز.','Invites are being built.'))),
+    if(role=='support'||role=='admin'||role=='super_admin') actionTile(Icons.admin_panel_settings,tr('لوحة الإدارة','Admin panel'),tr('إدارة الأعضاء والبلاغات والصلاحيات','Manage members, reports and roles'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminScreen(english:en,role:role)))),
   ]);
   Widget section(String s)=>Padding(padding:const EdgeInsets.all(18),child:Text(s,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17)));
   Widget avatar(String? url,{double size=52})=>ClipRRect(borderRadius:BorderRadius.circular(50),child:url!=null&&url.isNotEmpty?Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>CircleAvatar(radius:size/2,child:const Icon(Icons.person))):CircleAvatar(radius:size/2,backgroundColor:_purple.withOpacity(.2),child:const Icon(Icons.person,color:_gold)));
@@ -123,4 +124,22 @@ class _ChatScreenState extends State<ChatScreen>{
       SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Expanded(child:TextField(controller:input,minLines:1,maxLines:4,decoration:InputDecoration(hintText:tr('اكتب رسالة...','Write a message...'),filled:true,fillColor:_panel,border:OutlineInputBorder(borderRadius:BorderRadius.circular(18),borderSide:BorderSide.none)))),const SizedBox(width:8),IconButton.filled(onPressed:sending?null:send,icon:const Icon(Icons.send),style:IconButton.styleFrom(backgroundColor:_purple))])))
     ])));
   }
+}
+
+class AdminScreen extends StatefulWidget{
+ const AdminScreen({super.key,required this.english,required this.role});
+ final bool english;final String role;
+ @override State<AdminScreen> createState()=>_AdminScreenState();
+}
+class _AdminScreenState extends State<AdminScreen>{
+ List<Map<String,dynamic>> members=[];bool loading=true;
+ String tr(String a,String b)=>widget.english?b:a;
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{setState(()=>loading=true);try{final rows=await Supabase.instance.client.rpc('admin_list_members');if(mounted)setState(()=>members=List<Map<String,dynamic>>.from(rows));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
+ Future<void> changeRole(Map<String,dynamic> m,String role)async{try{await Supabase.instance.client.rpc('set_member_role',params:{'p_user_id':m['user_id'],'p_role':role});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+ @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(tr('لوحة الإدارة','Admin panel')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(14),children:[
+  Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(16)),child:Text(tr('صلاحيتك: ','Your role: ')+widget.role,style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))),
+  const SizedBox(height:12),Text(tr('إدارة الأعضاء','Member management'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+  ...members.map((m)=>Card(color:_panel,child:ListTile(title:Text((m['display_name']??'Member').toString()),subtitle:Text('ID: '+(m['user_code']??'').toString()+' • '+(m['role']??'member').toString(),style:const TextStyle(color:_muted)),trailing:widget.role=='super_admin'||widget.role=='admin'?PopupMenuButton<String>(onSelected:(v)=>changeRole(m,v),itemBuilder:(_)=>[PopupMenuItem(value:'member',child:Text(tr('عضو','Member'))),PopupMenuItem(value:'support',child:Text(tr('دعم فني','Support'))),if(widget.role=='super_admin')const PopupMenuItem(value:'admin',child:Text('Admin'))]):null))),
+ ])));
 }
