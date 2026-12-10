@@ -5,7 +5,6 @@ class VoiceAudioService {
   VoiceAudioService._();
   static final VoiceAudioService instance = VoiceAudioService._();
   Room? _room;
-  bool get isConnected => _room != null && _room!.connectionState == ConnectionState.connected;
   Room? get room => _room;
 
   Future<void> connect(String roomId, {bool enableMicrophone = false}) async {
