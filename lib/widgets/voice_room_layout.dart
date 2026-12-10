@@ -72,6 +72,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
     if(_newMessages)setState(()=>_newMessages=false);
   }
   Future<void> _emojiPicker()async{
+    if(!_chatOpen)setState(()=>_chatOpen=true);
     const values=['😀','😂','😍','🥰','🔥','❤️','👏','🎉','🎁','🌹','💎','✨','😎','🥳','🤍','💜'];
     final value=await showModalBottomSheet<String>(context:context,backgroundColor:AlfredoTokens.surface,builder:(c)=>SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Wrap(spacing:14,runSpacing:14,children:values.map((e)=>InkWell(onTap:()=>Navigator.pop(c,e),child:Padding(padding:const EdgeInsets.all(7),child:Text(e,style:const TextStyle(fontSize:27)))).toList()))));
     if(value==null)return;
@@ -121,6 +122,30 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
             child:Text(widget.audioError!,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:10)),
           ),
           if(!_minimized)...[
+            if ((room['description'] ?? '').toString().trim().isNotEmpty ||
+                (room['welcome_message'] ?? '').toString().trim().isNotEmpty ||
+                (room['announcement'] ?? '').toString().trim().isNotEmpty)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(12, 2, 12, 5),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  color: AlfredoTokens.surface.withOpacity(.76),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.white.withOpacity(.08)),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if ((room['description'] ?? '').toString().trim().isNotEmpty)
+                    Text(room['description'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AlfredoTokens.textSecondary, fontSize: 10)),
+                  if ((room['welcome_message'] ?? '').toString().trim().isNotEmpty)
+                    Text('👋 ' + room['welcome_message'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 10)),
+                  if ((room['announcement'] ?? '').toString().trim().isNotEmpty)
+                    Text('📌 ' + room['announcement'].toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AlfredoTokens.gold, fontSize: 10)),
+                ]),
+              ),
             const SizedBox(height:4),
             Flexible(flex:6,child:GridView.builder(
               padding:const EdgeInsets.fromLTRB(10,4,10,7),itemCount:count,
@@ -128,7 +153,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
               itemBuilder:(c,i){
                 final n=i+1;final m=seats[n];
                 return MicSeat(
-                  key:ValueKey('seat-'+n.toString()+'-'+(m?['user_id']?.toString()??'')),
+                  key:ValueKey('seat-'+n.toString()),
                   seatNumber:n,member:m,isActiveSpeaker:m!=null&&widget.activeSpeakerIds.contains(m['user_id']?.toString()),
                   micFrame:room['mic_frame']?.toString()??'default',
                   onTap:()=>m==null?widget.onTakeSeat(n):widget.onMemberTap(m,n),english:widget.english,
@@ -223,7 +248,10 @@ class RoomHeader extends StatelessWidget{
   final VoidCallback onMinimize,onRefresh,onFollow,onManageMembers,onSettings;
 
   @override Widget build(BuildContext context){
-    final t=AppLocalizations.of(context)!;final avatar=room['cover_url']?.toString();
+    final t=AppLocalizations.of(context)!;
+    final cover=room['cover_url']?.toString();
+    final ownerAvatar=owner?['avatar_url']?.toString();
+    final avatar=cover!=null&&cover.isNotEmpty?cover:ownerAvatar;
     final name=room['name']?.toString()??'Alfredo';
     return Padding(
       padding:const EdgeInsets.fromLTRB(12,7,7,3),
@@ -303,16 +331,28 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
     final frame=switch(widget.micFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFF79D8FF),_=>AlfredoTokens.primary};
     return InkWell(onTap:widget.onTap,borderRadius:BorderRadius.circular(15),child:Column(children:[
       const SizedBox(height:2),
-      AnimatedBuilder(animation:_pulse,builder:(c,child)=>Transform.scale(
-        scale:widget.isActiveSpeaker&&!MediaQuery.of(context).disableAnimations?1+_pulse.value*.045:1,
-        child:AnimatedContainer(duration:AlfredoTokens.motionStandard,curve:AlfredoTokens.motionCurve,width:47,height:47,padding:const EdgeInsets.all(2),
-          decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(
-            color:widget.isActiveSpeaker?const Color(0xFF57BFFF):(m!=null?frame:Colors.white24),width:widget.isActiveSpeaker?2.8:1.5),
-            boxShadow:widget.isActiveSpeaker?[BoxShadow(color:const Color(0xFF39B9FF).withOpacity(.18+_pulse.value*.25),blurRadius:8+_pulse.value*8,spreadRadius:1)]:null),
-          child:ClipOval(child:widget.locked?Container(color:AlfredoTokens.surfaceElevated,child:const Icon(Icons.lock_rounded,color:AlfredoTokens.gold,size:20))
-            :avatar!=null&&avatar.isNotEmpty?Image.network(avatar,fit:BoxFit.cover,errorBuilder:(_,__,___)=>_fallback()):_fallback()),
-        ),
-      )),
+      AnimatedScale(
+        scale:m!=null?1:.92,
+        duration:MediaQuery.of(context).disableAnimations?Duration.zero:AlfredoTokens.motionStandard,
+        curve:AlfredoTokens.motionCurve,
+        child:AnimatedBuilder(animation:_pulse,builder:(c,child)=>Transform.scale(
+          scale:widget.isActiveSpeaker&&!MediaQuery.of(context).disableAnimations?1+_pulse.value*.045:1,
+          child:AnimatedContainer(duration:AlfredoTokens.motionStandard,curve:AlfredoTokens.motionCurve,width:47,height:47,padding:const EdgeInsets.all(2),
+            decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(
+              color:widget.isActiveSpeaker?const Color(0xFF57BFFF):(m!=null?frame:Colors.white24),width:widget.isActiveSpeaker?2.8:1.5),
+              boxShadow:widget.isActiveSpeaker?[BoxShadow(color:const Color(0xFF39B9FF).withOpacity(.18+_pulse.value*.25),blurRadius:8+_pulse.value*8,spreadRadius:1)]:null),
+            child:ClipOval(child:Stack(fit:StackFit.expand,children:[
+              if(widget.locked)Container(color:AlfredoTokens.surfaceElevated,child:const Icon(Icons.lock_rounded,color:AlfredoTokens.gold,size:20))
+              else if(avatar!=null&&avatar.isNotEmpty)Image.network(avatar,fit:BoxFit.cover,errorBuilder:(_,__,___)=>_fallback())
+              else _fallback(),
+              if(muted)Positioned(bottom:1,right:1,child:Container(
+                width:17,height:17,decoration:BoxDecoration(color:AlfredoTokens.coral,shape:BoxShape.circle,border:Border.all(color:AlfredoTokens.background,width:1.5)),
+                child:const Icon(Icons.mic_off_rounded,color:Colors.white,size:10),
+              )),
+            ])),
+          ),
+        )),
+      ),
       const SizedBox(height:3),
       Text(m!=null?name:(widget.locked?'🔒':widget.seatNumber.toString()),maxLines:1,overflow:TextOverflow.ellipsis,
         style:TextStyle(color:m!=null?Colors.white:AlfredoTokens.textSecondary,fontSize:9,fontWeight:FontWeight.w600)),
