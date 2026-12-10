@@ -138,8 +138,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       await AuthService.signInWithProvider(provider);
     } on AuthException catch (e) {
       _notice(e.message);
-    } catch (_) {
-      _notice('تعذّر بدء تسجيل الدخول عبر ' + name + '. تأكد من تفعيل المزوّد في Supabase.');
+    } catch (e, stackTrace) {
+      debugPrint('OAuth launch failed: $e');
+      debugPrintStack(stackTrace: stackTrace);
+      _notice('خطأ تشغيل تسجيل الدخول: ' + e.toString());
     } finally {
       if (mounted) setState(() => _busy = false);
     }
