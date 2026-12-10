@@ -11,14 +11,19 @@ class AppDataService {
     final rooms = List<Map<String, dynamic>>.from(rows);
     if (rooms.isEmpty) return rooms;
     final ids = rooms.map((r) => r['id'] as String).toList();
-    final members = await _db.from('room_members').select('room_id').inFilter('room_id', ids);
-    final counts = <String, int>{};
-    for (final row in members) {
-      final id = row['room_id'] as String;
-      counts[id] = (counts[id] ?? 0) + 1;
+    final members = await _db.from('room_members').select('room_id,user_id,member_role').inFilter('room_id', ids);
+    final userIds = <String>{...rooms.map((r) => r['owner_id'] as String), ...members.map((m) => m['user_id'] as String)}.toList();
+    final people = await _db.from('member_directory').select('user_id,display_name,avatar_url,user_code').inFilter('user_id', userIds);
+    final byId = {for (final p in people) p['user_id'] as String: p};
+    final grouped = <String, List<Map<String, dynamic>>>{};
+    for (final member in members) {
+      final id = member['room_id'] as String;
+      grouped.putIfAbsent(id, () => []).add({...member, 'profile': byId[member['user_id']]});
     }
     for (final room in rooms) {
-      room['member_count'] = counts[room['id']] ?? 0;
+      room['owner'] = byId[room['owner_id']];
+      room['members'] = grouped[room['id']] ?? <Map<String, dynamic>>[];
+      room['member_count'] = (room['members'] as List).length;
     }
     return rooms;
   }
