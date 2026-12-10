@@ -5,6 +5,20 @@ import '../services/voice_audio_service.dart';
 
 const _bg = Color(0xFF0B1020), _panel = Color(0xFF151D33), _purple = Color(0xFF8872FF), _gold = Color(0xFFE7C77A), _muted = Color(0xFF98A4BE);
 
+
+const Map<String,String> _roomBackgrounds = {
+  'aurora': 'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=900&q=85',
+  'mountains': 'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=900&q=85',
+  'night_sky': 'https://images.unsplash.com/photo-1475274047050-1d0c0975c63e?w=900&q=85',
+  'ocean': 'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?w=900&q=85',
+  'forest': 'https://images.unsplash.com/photo-1448375240586-882707db888b?w=900&q=85',
+  'desert': 'https://images.unsplash.com/photo-1509316785289-025f5b846b35?w=900&q=85',
+  'city': 'https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=900&q=85',
+  'purple': 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=900&q=85',
+  'lake': 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=900&q=85',
+  'galaxy': 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=900&q=85',
+};
+
 class RoomsScreen extends StatefulWidget {
   const RoomsScreen({super.key, this.english = false});
   final bool english;
@@ -87,7 +101,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   Future<void> manageSettings() async{
     final name=TextEditingController(text:widget.room['name']?.toString()??'');
     final description=TextEditingController(text:widget.room['description']?.toString()??'');
-    int count=micCount; bool isPublic=widget.room['is_public']!=false; String status=widget.room['status']?.toString()??'open';
+    int count=micCount; String backgroundKey=widget.room['background_key']?.toString()??'aurora'; bool isPublic=widget.room['is_public']!=false; String status=widget.room['status']?.toString()??'open';
     final saved=await showModalBottomSheet<bool>(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(ctx)=>StatefulBuilder(builder:(ctx,ss)=>Padding(
       padding:EdgeInsets.fromLTRB(20,20,20,MediaQuery.of(ctx).viewInsets.bottom+20),
       child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -96,12 +110,35 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         TextField(controller:description,maxLength:300,decoration:InputDecoration(labelText:tr('الوصف','Description'))),
         Text(tr('عدد المايكات: ','Microphone seats: ')+count.toString()),
         Slider(value:count.toDouble(),min:1,max:30,divisions:29,activeColor:_gold,onChanged:(v)=>ss(()=>count=v.round())),
+
+        const SizedBox(height:8),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.network(_roomBackgrounds[backgroundKey]??_roomBackgrounds['aurora']!,width:64,height:48,fit:BoxFit.cover)),
+          title:Text(tr('خلفية الغرفة','Room background')),
+          subtitle:Text(tr('10 خلفيات مجانية','10 free backgrounds')),
+          trailing:const Icon(Icons.chevron_right),
+          onTap:() async {
+            final picked=await showModalBottomSheet<String>(context:ctx,isScrollControlled:true,backgroundColor:_panel,builder:(sheet)=>SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,children:[
+              Text(tr('اختر خلفية الغرفة','Choose room background'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+              const SizedBox(height:12),
+              Flexible(child:GridView.count(shrinkWrap:true,crossAxisCount:2,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.35,children:_roomBackgrounds.entries.map((entry)=>InkWell(onTap:()=>Navigator.pop(sheet,entry.key),child:ClipRRect(borderRadius:BorderRadius.circular(14),child:Stack(fit:StackFit.expand,children:[
+                Image.network(entry.value,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:_panel,child:const Icon(Icons.image_not_supported))),
+                if(backgroundKey==entry.key)const Align(alignment:Alignment.topRight,child:Padding(padding:EdgeInsets.all(8),child:Icon(Icons.check_circle,color:_gold))),
+                Align(alignment:Alignment.bottomCenter,child:Container(width:double.infinity,color:Colors.black54,padding:const EdgeInsets.all(6),child:Text(entry.key.replaceAll('_',' ').toUpperCase(),textAlign:TextAlign.center,style:const TextStyle(fontSize:10,fontWeight:FontWeight.bold))))
+              ])))).toList())),
+              const SizedBox(height:8),
+              TextButton(onPressed:()=>Navigator.pop(sheet,'default'),child:Text(tr('الخلفية الافتراضية','Default background')))
+            ]))));
+            if(picked!=null)ss(()=>backgroundKey=picked);
+          },
+        ),
         SwitchListTile(value:isPublic,onChanged:(v)=>ss(()=>isPublic=v),title:Text(tr('غرفة عامة','Public room'))),
         DropdownButtonFormField<String>(value:status,decoration:InputDecoration(labelText:tr('حالة الغرفة','Room status')),items:[DropdownMenuItem(value:'open',child:Text(tr('مفتوحة','Open'))),DropdownMenuItem(value:'closed',child:Text(tr('مغلقة','Closed')))],onChanged:(v)=>ss(()=>status=v??'open')),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ التغييرات','Save changes')))
       ]),
     )));
-    if(saved==true){try{await data.updateRoomDetails(widget.room['id'],name:name.text,description:description.text,micCount:count,isPublic:isPublic,status:status);await refreshRoom();if(mounted)setState((){});}catch(e){notice(e.toString());}}
+    if(saved==true){try{await data.updateRoomDetails(widget.room['id'],name:name.text,description:description.text,micCount:count,isPublic:isPublic,status:status,backgroundKey:backgroundKey=='default'?'aurora':backgroundKey);await refreshRoom();if(mounted)setState((){});}catch(e){notice(e.toString());}}
     name.dispose();description.dispose();
   }
   Future<void> manageMembers() async{
@@ -158,7 +195,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(widget.room['name']??''),actions:[IconButton(onPressed:refreshRoom,icon:const Icon(Icons.refresh)),if(widget.isOwner)IconButton(onPressed:manageMembers,icon:const Icon(Icons.people_alt)),if(widget.isOwner)IconButton(onPressed:manageSettings,icon:const Icon(Icons.settings))]),
       body:Column(children:[
         if(audioError!=null)Padding(padding:const EdgeInsets.fromLTRB(18,8,18,0),child:Row(children:[Expanded(child:Text(tr('الصوت غير متصل: ','Audio not connected: ')+audioError!,style:const TextStyle(color:Colors.orangeAccent,fontSize:11))),TextButton(onPressed:()=>connectAudio(),child:Text(tr('إعادة الاتصال','Retry')))])),
-        Container(width:double.infinity,margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF40347E),Color(0xFF192B49)])),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(widget.room['description']??''),const SizedBox(height:10),Text(tr('مقاعد المايك: ','Microphone seats: ')+count.toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))])),
+        Container(width:double.infinity,margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),image:DecorationImage(image:NetworkImage(_roomBackgrounds[widget.room['background_key']?.toString()]??_roomBackgrounds['aurora']!),fit:BoxFit.cover),gradient:const LinearGradient(colors:[Color(0xCC15112F),Color(0xAA192B49)])),foregroundDecoration:BoxDecoration(borderRadius:BorderRadius.circular(22),color:Colors.black.withOpacity(.42)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(widget.room['description']??''),const SizedBox(height:10),Text(tr('مقاعد المايك: ','Microphone seats: ')+count.toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))])),
         Expanded(child:GridView.builder(padding:const EdgeInsets.all(18),itemCount:count,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4,crossAxisSpacing:12,mainAxisSpacing:16,childAspectRatio:.8),itemBuilder:(c,i){final no=i+1;final member=seats[no];final p=member?['profile'] as Map<String,dynamic>?;final name=p?['display_name']?.toString()??tr('مقعد فارغ','Empty seat');return InkWell(onTap:member==null?()=>takeSeat(no):null,child:Column(children:[Container(width:58,height:58,decoration:BoxDecoration(color:member==null?_panel:_purple.withOpacity(.25),borderRadius:BorderRadius.circular(18),border:Border.all(color:member==null?_purple:_gold)),child:Icon(member==null?Icons.add:Icons.person,color:member==null?_gold:Colors.white)),const SizedBox(height:6),Text(name, maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted,fontSize:10))]));})),
         Padding(padding:const EdgeInsets.all(18),child:Row(children:[Expanded(child:FilledButton.icon(onPressed:audioReady&&hasSeat?toggleMic:null,icon:Icon(micOn?Icons.mic:Icons.mic_off),label:Text(micOn?tr('إيقاف المايك','Mute mic'):tr('تشغيل المايك','Turn on mic')))),IconButton(onPressed:sendGift,icon:const Icon(Icons.card_giftcard,color:_gold)),const SizedBox(width:4),IconButton.filledTonal(onPressed:leave,icon:const Icon(Icons.call_end)),if(widget.isOwner)IconButton(onPressed:manageMembers,icon:const Icon(Icons.people_alt,color:_gold)),if(widget.isOwner)IconButton(onPressed:manageSettings,icon:const Icon(Icons.tune,color:_gold))]))
       ])
