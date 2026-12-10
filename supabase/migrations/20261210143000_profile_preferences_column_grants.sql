@@ -1,0 +1,1 @@
+grant update (theme_mode, app_language, notifications_enabled, sound_effects_enabled, show_online_status, private_profile) on public.profiles to authenticated;
