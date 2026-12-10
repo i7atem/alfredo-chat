@@ -9,6 +9,8 @@ abstract final class AlfredoTokens {
   static const Color primary = Color(0xFF1DD3C0);
   static const Color gold = Color(0xFFE8C25A);
   static const Color coral = Color(0xFFFF6B6B);
+  static const Color errorDark = Color(0xFFFF5577);
+  static const Color errorLight = Color(0xFFB4233A);
   static const Color textPrimary = Color(0xFFF5F8F7);
   static const Color textSecondary = Color(0xFFB5C0BE);
   static const Color outline = Color(0xFF354345);
@@ -46,7 +48,7 @@ abstract final class AppTheme {
       onPrimary: Color(0xFF06201D),
       secondary: AlfredoTokens.gold,
       onSecondary: Color(0xFF241B05),
-      error: AlfredoTokens.coral,
+      error: AlfredoTokens.errorDark,
       onError: Color(0xFF2B0808),
       surface: AlfredoTokens.surface,
       onSurface: AlfredoTokens.textPrimary,
@@ -71,7 +73,7 @@ abstract final class AppTheme {
       onPrimary: Colors.white,
       secondary: Color(0xFF8A6815),
       onSecondary: Colors.white,
-      error: Color(0xFFB3261E),
+      error: AlfredoTokens.errorLight,
       onError: Colors.white,
       surface: AlfredoTokens.lightSurface,
       onSurface: AlfredoTokens.lightText,
@@ -104,6 +106,8 @@ abstract final class AppTheme {
       useMaterial3: true,
       colorScheme: scheme,
       brightness: scheme.brightness,
+      fontFamily: 'Poppins',
+      fontFamilyFallback: const ['Cairo'],
     ).textTheme;
 
     return ThemeData(
@@ -119,11 +123,11 @@ abstract final class AppTheme {
         bodyColor: text,
         displayColor: text,
       ).copyWith(
-        bodyLarge: baseText.bodyLarge?.copyWith(height: 1.4, color: text),
+        bodyLarge: baseText.bodyLarge?.copyWith(height: 1.55, color: text),
         bodyMedium: baseText.bodyMedium?.copyWith(height: 1.4, color: text),
-        bodySmall: baseText.bodySmall?.copyWith(height: 1.4, color: muted),
+        bodySmall: baseText.bodySmall?.copyWith(height: 1.5, color: muted),
         titleLarge: baseText.titleLarge?.copyWith(
-          height: 1.3,
+          height: 1.4,
           fontWeight: FontWeight.w700,
           color: text,
         ),
