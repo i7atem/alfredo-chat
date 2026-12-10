@@ -23,6 +23,7 @@ class HomeDashboard extends StatefulWidget {
     required this.onLanguage,
     required this.onVip,
     required this.onRefresh,
+    required this.onCommunity,
   });
 
   final bool english;
@@ -30,7 +31,7 @@ class HomeDashboard extends StatefulWidget {
   final Map<String, dynamic> profile, progress;
   final List<Map<String, dynamic>> rooms, people;
   final bool loading;
-  final VoidCallback onOpenRooms, onSearch, onMessages, onNotifications, onLanguage, onVip;
+  final VoidCallback onOpenRooms, onSearch, onMessages, onNotifications, onLanguage, onVip, onCommunity;
   final Future<void> Function(Map<String, dynamic>) onMember;
   final Future<void> Function() onRefresh;
 
@@ -159,6 +160,14 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   onTap: widget.onSearch,
                 )),
               ]),
+              const SizedBox(height: 11),
+              _shortcut(
+                title: tr('ساحة المجتمع','Community'),
+                subtitle: tr('منشورات وبنرات الحفلات','Posts and event banners'),
+                icon: Icons.campaign_rounded,
+                colors: const [Color(0xFF8B5CF6),Color(0xFFFF5C9D)],
+                onTap: widget.onCommunity,
+              ),
               if (demoMode) Padding(
                 padding: const EdgeInsets.only(top: 16),
                 child: Text(tr('وضع المعاينة التجريبي: بيانات محلية فقط','Demo preview: local sample data only'),

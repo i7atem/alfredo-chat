@@ -183,7 +183,9 @@ class AppDataService {
   }
 
   Future<List<Map<String, dynamic>>> fetchPosts() async {
-    final rows = await _db.from('posts').select('id,author_id,body,media_url,created_at').order('created_at', ascending: false).limit(50);
+    final followed = await _db.from('user_follows').select('followed_id').eq('follower_id', userId);
+    final authorIds = <String>{userId, ...followed.map((r) => r['followed_id'] as String)}.toList();
+    final rows = await _db.from('posts').select('id,author_id,body,media_url,is_pinned,created_at').inFilter('author_id', authorIds).order('is_pinned', ascending: false).order('created_at', ascending: false).limit(60);
     final posts = List<Map<String, dynamic>>.from(rows);
     if (posts.isEmpty) return posts;
     final ids = posts.map((p) => p['author_id'] as String).toSet().toList();
@@ -219,4 +221,129 @@ class AppDataService {
       await _db.from('post_likes').insert({'post_id': postId, 'user_id': userId});
     }
   }
+
+  Future<bool> isFollowingMember(String memberId) async {
+    final row = await _db.from('user_follows').select('follower_id').eq('follower_id', userId).eq('followed_id', memberId).maybeSingle();
+    return row != null;
+  }
+
+  Future<void> followMember(String memberId, bool follow) async {
+    if (follow) {
+      await _db.from('user_follows').upsert({'follower_id': userId, 'followed_id': memberId});
+    } else {
+      await _db.from('user_follows').delete().eq('follower_id', userId).eq('followed_id', memberId);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> fetchCommunityBanners() async {
+    final rows = await _db.from('community_banners')
+      .select('id,creator_id,banner_type,title,caption,image_url,event_at,venue,status,created_at')
+      .eq('status', 'published')
+      .order('created_at', ascending: false)
+      .limit(40);
+    final banners = List<Map<String, dynamic>>.from(rows);
+    if (banners.isEmpty) return banners;
+    final ids = banners.map((b) => b['creator_id'] as String).toSet().toList();
+    final people = await _db.from('member_directory')
+      .select('user_id,display_name,user_code,avatar_url,support_level')
+      .inFilter('user_id', ids);
+    final byId = {for (final p in people) p['user_id'] as String: p};
+    for (final banner in banners) { banner['creator'] = byId[banner['creator_id']]; }
+    return banners;
+  }
+
+  Future<void> createCommunityBanner({
+    required String title,
+    required String caption,
+    required String imageUrl,
+    required DateTime eventAt,
+    required String venue,
+  }) async {
+    await _db.from('community_banners').insert({
+      'creator_id': userId,
+      'banner_type': 'member_event',
+      'title': title.trim(),
+      'caption': caption.trim(),
+      'image_url': imageUrl,
+      'event_at': eventAt.toUtc().toIso8601String(),
+      'venue': venue.trim(),
+      'status': 'published',
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> fetchIncomingMessageRequests() async {
+    final rows = await _db.from('message_requests')
+      .select('id,sender_id,recipient_id,message,status,created_at')
+      .eq('recipient_id', userId)
+      .eq('status', 'pending')
+      .order('created_at', ascending: false);
+    final requests = List<Map<String, dynamic>>.from(rows);
+    if (requests.isEmpty) return requests;
+    final ids = requests.map((r) => r['sender_id'] as String).toSet().toList();
+    final people = await _db.from('member_directory')
+      .select('user_id,display_name,user_code,avatar_url,support_level')
+      .inFilter('user_id', ids);
+    final byId = {for (final p in people) p['user_id'] as String: p};
+    for (final request in requests) { request['sender'] = byId[request['sender_id']]; }
+    return requests;
+  }
+
+  Future<String> sendMessageRequest(String recipientId, {String message = ''}) async {
+    final id = await _db.rpc('send_message_request', params: {
+      'p_recipient_id': recipientId,
+      'p_message': message,
+    });
+    return id.toString();
+  }
+
+  Future<String?> respondMessageRequest(String requestId, {required bool accept}) async {
+    final result = await _db.rpc('respond_message_request', params: {
+      'p_request_id': requestId,
+      'p_accept': accept,
+    });
+    return result?.toString();
+  }
+
+  Future<void> blockMember(String memberId) async {
+    await _db.from('user_blocks').upsert({'blocker_id': userId, 'blocked_id': memberId});
+  }
+
+  Future<void> unblockMember(String memberId) async {
+    await _db.from('user_blocks').delete().eq('blocker_id', userId).eq('blocked_id', memberId);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchPostComments(String postId) async {
+    final rows = await _db.from('post_comments')
+      .select('id,post_id,author_id,body,created_at')
+      .eq('post_id', postId)
+      .order('created_at', ascending: true)
+      .limit(100);
+    final comments = List<Map<String, dynamic>>.from(rows);
+    if (comments.isEmpty) return comments;
+    final ids = comments.map((c) => c['author_id'] as String).toSet().toList();
+    final people = await _db.from('member_directory')
+      .select('user_id,display_name,user_code,avatar_url')
+      .inFilter('user_id', ids);
+    final byId = {for (final p in people) p['user_id'] as String: p};
+    for (final comment in comments) { comment['author'] = byId[comment['author_id']]; }
+    return comments;
+  }
+
+  Future<void> addPostComment(String postId, String body) async {
+    final text = body.trim();
+    if (text.isEmpty) return;
+    await _db.from('post_comments').insert({
+      'post_id': postId,
+      'author_id': userId,
+      'body': text,
+    });
+  }
+
+  Future<void> setPostPinned(String postId, bool pinned) async {
+    await _db.rpc('set_post_pinned', params: {
+      'p_post_id': postId,
+      'p_pinned': pinned,
+    });
+  }
+
 }

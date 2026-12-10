@@ -200,7 +200,8 @@ class MemberSearchPanel extends StatefulWidget {
 class _MemberSearchPanelState extends State<MemberSearchPanel> {
   final controller=TextEditingController();
   Map<String,dynamic>? result;
-  bool loading=false,searched=false;
+  bool loading=false,searched=false,following=false,followLoading=false;
+  int followerCount=0;
   String? error;
   String tr(String a,String b)=>widget.english?b:a;
   Future<void> search() async {
@@ -210,8 +211,21 @@ class _MemberSearchPanelState extends State<MemberSearchPanel> {
     try {
       final row=await Supabase.instance.client.from('member_directory').select('user_id,user_code,display_name,avatar_url,country_iso,bio,support_level').eq('user_code',code).maybeSingle();
       if(mounted)setState(() { result=row==null?null:Map<String,dynamic>.from(row); searched=true; });
+      if(row!=null){
+        final memberId=row['user_id'] as String;
+        final followed=await AppDataService.instance.isFollowingMember(memberId);
+        final followers=await Supabase.instance.client.from('user_follows').select('follower_id').eq('followed_id',memberId);
+        if(mounted)setState((){following=followed;followerCount=(followers as List).length;});
+      }
     } catch(e) { if(mounted)setState(()=>error=e.toString()); }
     finally { if(mounted)setState(()=>loading=false); }
+  }
+  Future<void> toggleFollow()async{
+    if(result==null||followLoading)return;
+    setState(()=>followLoading=true);
+    try{await AppDataService.instance.followMember(result!['user_id'].toString(),!following);final rows=await Supabase.instance.client.from('user_follows').select('follower_id').eq('followed_id',result!['user_id']);if(mounted)setState((){following=!following;followerCount=(rows as List).length;});}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+    finally{if(mounted)setState(()=>followLoading=false);}
   }
   @override void dispose(){controller.dispose();super.dispose();}
   @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,body:SafeArea(child:ListView(padding:const EdgeInsets.all(18),children:[
@@ -226,7 +240,14 @@ class _MemberSearchPanelState extends State<MemberSearchPanel> {
       const SizedBox(height:12),Text((result!['display_name']??'Member').toString(),style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),const SizedBox(height:4),
       Text('ID: ${result!['user_code']}',textDirection:TextDirection.ltr,style:const TextStyle(color:Color(0xFFFFD36E))),
       if((result!['bio']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(result!['bio'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:_muted))),
-      const SizedBox(height:16),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>widget.onOpenChat(result!),icon:const Icon(Icons.chat_bubble_outline),label:Text(tr('مراسلة العضو','Message member'))))
+      const SizedBox(height:12),
+      Row(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.people_alt_outlined,color:_gold,size:17),const SizedBox(width:5),Text('$followerCount ${tr('متابع','followers')}',style:const TextStyle(color:_muted,fontSize:12))]),
+      const SizedBox(height:14),
+      Row(children:[
+        Expanded(child:OutlinedButton.icon(onPressed:followLoading?null:toggleFollow,icon:Icon(following?Icons.person_remove_alt_1:Icons.person_add_alt_1),label:Text(following?tr('إلغاء المتابعة','Unfollow'):tr('متابعة','Follow')))),
+        const SizedBox(width:8),
+        Expanded(child:FilledButton.icon(onPressed:()=>widget.onOpenChat(result!),icon:const Icon(Icons.mark_email_unread_outlined),label:Text(tr('طلب مراسلة','Message request'))))
+      ])
     ]))
   ]))));
 }
