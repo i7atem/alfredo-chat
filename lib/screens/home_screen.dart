@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:image_picker/image_picker.dart';
+import 'dart:io';
+import '../services/app_theme.dart';
 import '../services/app_data_service.dart';
 import 'rooms_screen.dart';
 import 'create_post_screen.dart';
@@ -14,7 +17,7 @@ class _HomeScreenState extends State<HomeScreen>{
   final data=AppDataService.instance;
   int tab=0; bool en=false,loading=false;
   List<Map<String,dynamic>> people=[],posts=[],conversations=[];
-  Map<String,dynamic>? profile; String role='member'; Map<String,dynamic>? accountRestriction;
+  Map<String,dynamic>? profile; Map<String,dynamic> progress={}; String role='member'; Map<String,dynamic>? accountRestriction;
   String tr(String a,String b)=>en?b:a;
   @override void initState(){super.initState();loadAll();}
   Future<void> loadAll() async{
@@ -26,9 +29,10 @@ class _HomeScreenState extends State<HomeScreen>{
       final directory=await data.fetchDirectory();
       final recentChats=await data.fetchConversations();
       final feed=await data.fetchPosts();
-      final ownProfile=await Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,country_iso').eq('id',data.userId).single();
+      final ownProfile=await Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,country_iso,theme_mode,app_language,support_level,vip_level').eq('id',data.userId).single();
       final currentRole=await Supabase.instance.client.rpc('get_current_role');
-      if(mounted)setState(() { people=directory; conversations=recentChats; posts=feed; profile=Map<String,dynamic>.from(ownProfile); role=currentRole.toString(); });
+      final ownProgress=await data.fetchMyProgress();
+      if(mounted)setState(() { people=directory; conversations=recentChats; posts=feed; profile=Map<String,dynamic>.from(ownProfile); progress=ownProgress; role=currentRole.toString(); en=ownProfile['app_language']=='en'; appThemeMode.value=ownProfile['theme_mode']=='light'?ThemeMode.light:ownProfile['theme_mode']=='system'?ThemeMode.system:ThemeMode.dark; });
     }catch(e){debugPrint('Home data load: $e');}
     finally{if(mounted)setState(()=>loading=false);}
   }
@@ -78,7 +82,7 @@ class _HomeScreenState extends State<HomeScreen>{
       Text(tr('مرحباً بك في عالم ألفريدو','Welcome to Alfredo'),style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),Text(account,style:const TextStyle(color:_gold)),const Spacer(),FilledButton.icon(onPressed:openRooms,icon:const Icon(Icons.mic),label:Text(tr('استكشف الرومات','Explore rooms')),style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:_bg))
     ])),
     section(tr('أعضاء المجتمع','Community members')),
-    SizedBox(height:108,child:loading?const Center(child:CircularProgressIndicator()):ListView(scrollDirection:Axis.horizontal,children:people.take(12).map((p)=>GestureDetector(onTap:()=>startChat(p),child:Padding(padding:const EdgeInsets.symmetric(horizontal:10),child:Column(children:[avatar(p['avatar_url'] as String?),Text((p['display_name']??'Member').toString(),style:const TextStyle(fontSize:11))])))).toList())),
+    SizedBox(height:108,child:loading?const Center(child:CircularProgressIndicator()):ListView(scrollDirection:Axis.horizontal,children:people.take(12).map((p)=>GestureDetector(onTap:()=>startChat(p),child:Padding(padding:const EdgeInsets.symmetric(horizontal:10),child:Column(children:[avatar(p['avatar_url'] as String?),Text((p['display_name']??'Member').toString(),style:const TextStyle(fontSize:11)),if((p['support_level']??1) is num)Text('Lv.${p['support_level']??1}',style:const TextStyle(color:_gold,fontSize:9))])))).toList())),
     section(tr('ابدأ من هنا','Get started')),
     actionTile(Icons.meeting_room,tr('الغرف الصوتية','Voice rooms'),tr('أنشئ غرفة أو انضم إلى أصدقائك','Create a room or join your friends'),openRooms),
     actionTile(Icons.chat,tr('المحادثات','Messages'),tr('ابدأ محادثة خاصة','Start a private conversation'),()=>setState(()=>tab=1)),
@@ -132,11 +136,20 @@ class _HomeScreenState extends State<HomeScreen>{
   Widget me(String account)=>ListView(children:[
     header(tr('ملفي الشخصي','My profile'),tr('حسابك وإعداداتك','Your account and settings')),
     Container(margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),decoration:box(),child:Column(children:[avatar(profile?['avatar_url'] as String?,size:76),const SizedBox(height:10),Text(account,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text('ID: '+(profile?['user_code']??'').toString(),style:const TextStyle(color:_gold))])),
-    actionTile(Icons.edit,tr('تعديل الملف الشخصي','Edit profile'),tr('الاسم والسيرة الذاتية','Name and bio'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>EditProfileScreen(english:en)))),
+    actionTile(Icons.edit,tr('تعديل الملف الشخصي','Edit profile'),tr('الصورة الشخصية والاسم والسيرة الذاتية','Profile photo, name and bio'),()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>EditProfileScreen(english:en)));await loadAll();}),
+    Container(margin:const EdgeInsets.fromLTRB(18,0,18,12),padding:const EdgeInsets.all(16),decoration:box(),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[const Icon(Icons.workspace_premium,color:_gold),const SizedBox(width:8),Text('VIP ${progress['vip_level']??1}',style:const TextStyle(fontWeight:FontWeight.bold)),const Spacer(),Text('${progress['vip_points']??0} pts',style:const TextStyle(color:_gold,fontSize:11))]),
+      const SizedBox(height:8),LinearProgressIndicator(value:((progress['vip_points']??0) as num).toDouble()%10000/10000,color:_gold,backgroundColor:_muted.withOpacity(.2)),
+      const SizedBox(height:12),
+      Row(children:[const Icon(Icons.favorite,color:Colors.pinkAccent),const SizedBox(width:8),Text(tr('مستوى الدعم','Support level')+' ${progress['support_level']??1}',style:const TextStyle(fontWeight:FontWeight.bold)),const Spacer(),Text('${progress['support_points']??0} 💎',style:const TextStyle(color:_gold,fontSize:11))])
+    ])),
+    actionTile(Icons.workspace_premium,'VIP',tr('اشتراك شهري 4.99 دولار ومستويات VIP','Monthly $4.99 subscription and VIP levels'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en)))),
+    actionTile(Icons.favorite,tr('مستوى الدعم','Support level'),tr('مستويات من 1 إلى 100 حسب الهدايا المرسلة','Levels 1–100 based on gifts sent'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en,showSupport:true)))),
+
     actionTile(Icons.inventory_2,tr('ممتلكاتي','My Assets'),tr('الهدايا والأرصدة وسجل العمليات','Gifts, balance and transactions'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AssetsScreen(english:en)))),
     actionTile(Icons.account_balance_wallet,tr('الشحن','Top Up'),tr('شحن رصيد العملات','Top up coins'),()=>notice(tr('الشحن المالي يحتاج ربط بوابة دفع.','Top-up requires a payment provider.'))),
-    actionTile(Icons.settings,tr('الإعدادات','Settings'),tr('اللغة والخصوصية والحساب','Language, privacy and account'),()=>setState(()=>en=!en)),
-    actionTile(Icons.workspace_premium,'VIP',tr('مزايا العضوية','Membership benefits'),()=>notice(tr('مزايا VIP قيد التجهيز.','VIP benefits are being built.'))),
+    actionTile(Icons.settings,tr('الإعدادات','Settings'),tr('الوضع الداكن والفاتح واللغة','Dark/light mode and language'),()async{final lang=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>SettingsScreen(english:en)));if(lang!=null&&mounted)setState(()=>en=lang);}),
+    
     actionTile(Icons.card_giftcard,tr('دعوة الأصدقاء','Invite Friends'),tr('شارك ألفريدو مع أصدقائك','Share Alfredo with friends'),()=>notice(tr('ميزة الدعوات قيد التجهيز.','Invites are being built.'))),
     if(role=='support'||role=='admin'||role=='super_admin') actionTile(Icons.admin_panel_settings,tr('لوحة الإدارة','Admin panel'),tr('إدارة الأعضاء والبلاغات والصلاحيات','Manage members, reports and roles'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminScreen(english:en,role:role)))),
   ]);
@@ -372,13 +385,14 @@ class EditProfileScreen extends StatefulWidget{
  @override State<EditProfileScreen> createState()=>_EditProfileScreenState();
 }
 class _EditProfileScreenState extends State<EditProfileScreen>{
- final name=TextEditingController(),bio=TextEditingController();bool loading=true,saving=false;
+ final name=TextEditingController(),bio=TextEditingController();bool loading=true,saving=false;String? avatarUrl;
  String tr(String a,String b)=>widget.english?b:a;
  @override void initState(){super.initState();load();}
- Future<void> load()async{try{final uid=Supabase.instance.client.auth.currentUser!.id;final p=await Supabase.instance.client.from('profiles').select('display_name,bio').eq('id',uid).single();name.text=p['display_name']??'';bio.text=p['bio']??'';}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
+ Future<void> load()async{try{final uid=Supabase.instance.client.auth.currentUser!.id;final p=await Supabase.instance.client.from('profiles').select('display_name,bio,avatar_url').eq('id',uid).single();name.text=p['display_name']??'';bio.text=p['bio']??'';avatarUrl=p['avatar_url']?.toString();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
+ Future<void> pickAvatar()async{final image=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:88,maxWidth:1200);if(image==null)return;try{final uid=Supabase.instance.client.auth.currentUser!.id;final path='$uid/avatar-${DateTime.now().millisecondsSinceEpoch}.jpg';await Supabase.instance.client.storage.from('avatars').upload(path,File(image.path),fileOptions:const FileOptions(upsert:true));final url=Supabase.instance.client.storage.from('avatars').getPublicUrl(path);await Supabase.instance.client.from('profiles').update({'avatar_url':url}).eq('id',uid);if(mounted)setState(()=>avatarUrl=url);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
  Future<void> save()async{if(name.text.trim().length<2)return;setState(()=>saving=true);try{final uid=Supabase.instance.client.auth.currentUser!.id;await Supabase.instance.client.from('profiles').update({'display_name':name.text.trim(),'bio':bio.text.trim()}).eq('id',uid);if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم حفظ الملف الشخصي.','Profile saved.'))));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>saving=false);}}
  @override void dispose(){name.dispose();bio.dispose();super.dispose();}
- @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(tr('تعديل الملف الشخصي','Edit profile'))),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(18),children:[TextField(controller:name,maxLength:40,decoration:InputDecoration(labelText:tr('الاسم الظاهر','Display name'))),const SizedBox(height:14),TextField(controller:bio,maxLength:300,maxLines:5,decoration:InputDecoration(labelText:tr('السيرة الذاتية','Bio'))),const SizedBox(height:20),FilledButton(onPressed:saving?null:save,child:saving?const CircularProgressIndicator():Text(tr('حفظ التغييرات','Save changes')))])));
+ @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(tr('تعديل الملف الشخصي','Edit profile'))),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(18),children:[Center(child:Stack(children:[CircleAvatar(radius:52,backgroundImage:avatarUrl!=null?NetworkImage(avatarUrl!):null,child:avatarUrl==null?const Icon(Icons.person,size:48):null),Positioned(bottom:0,right:0,child:IconButton.filled(onPressed:pickAvatar,icon:const Icon(Icons.camera_alt)))])),const SizedBox(height:18),TextField(controller:name,maxLength:40,decoration:InputDecoration(labelText:tr('الاسم الظاهر','Display name'))),const SizedBox(height:14),TextField(controller:bio,maxLength:300,maxLines:5,decoration:InputDecoration(labelText:tr('السيرة الذاتية','Bio'))),const SizedBox(height:20),FilledButton(onPressed:saving?null:save,child:saving?const CircularProgressIndicator():Text(tr('حفظ التغييرات','Save changes')))])));
 }
 
 class AssetsScreen extends StatefulWidget{
@@ -398,4 +412,36 @@ class _AssetsScreenState extends State<AssetsScreen>{
   if(transactions.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Text(tr('لا توجد عمليات حتى الآن.','No transactions yet.'),style:const TextStyle(color:_muted))),
   ...transactions.map((t)=>ListTile(leading:Icon((t['amount'] as num)>0?Icons.south_west:Icons.north_east,color:(t['amount'] as num)>0?Colors.greenAccent:Colors.orangeAccent),title:Text((t['description']??t['transaction_type']).toString()),trailing:Row(mainAxisSize:MainAxisSize.min,children:[Text((t['amount'] as num)>0?'+':''),Text((t['amount']??0).toString(),style:const TextStyle(color:_gold))])))
  ])));
+}
+
+class SettingsScreen extends StatefulWidget{
+ const SettingsScreen({super.key,required this.english});final bool english;
+ @override State<SettingsScreen> createState()=>_SettingsScreenState();
+}
+class _SettingsScreenState extends State<SettingsScreen>{
+ String theme='dark';late bool english=widget.english;bool saving=false;
+ String tr(String a,String b)=>english?b:a;
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{try{final p=await Supabase.instance.client.from('profiles').select('theme_mode,app_language').eq('id',Supabase.instance.client.auth.currentUser!.id).single();if(mounted)setState((){theme=p['theme_mode']??'dark';english=p['app_language']=='en';});}catch(_){}}
+ Future<void> save()async{setState(()=>saving=true);try{await AppDataService.instance.updatePreferences(theme:theme,language:english?'en':'ar');appThemeMode.value=theme=='light'?ThemeMode.light:theme=='system'?ThemeMode.system:ThemeMode.dark;if(mounted)Navigator.pop(context,english);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>saving=false);}}
+ @override Widget build(BuildContext context)=>Directionality(textDirection:english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:Text(tr('الإعدادات','Settings'))),body:ListView(padding:const EdgeInsets.all(18),children:[Text(tr('المظهر','Appearance'),style:const TextStyle(fontWeight:FontWeight.bold)),RadioListTile<String>(value:'dark',groupValue:theme,title:Text(tr('الوضع الداكن','Dark mode')),onChanged:(v)=>setState(()=>theme=v!)),RadioListTile<String>(value:'light',groupValue:theme,title:Text(tr('الوضع الفاتح','Light mode')),onChanged:(v)=>setState(()=>theme=v!)),RadioListTile<String>(value:'system',groupValue:theme,title:Text(tr('حسب الجهاز','System default')),onChanged:(v)=>setState(()=>theme=v!)),const Divider(),Text(tr('لغة التطبيق','App language'),style:const TextStyle(fontWeight:FontWeight.bold)),SwitchListTile(value:english,onChanged:(v)=>setState(()=>english=v),title:Text(english?'English':'العربية')),FilledButton(onPressed:saving?null:save,child:Text(tr('حفظ الإعدادات','Save settings')))])));
+}
+
+class VipScreen extends StatefulWidget{
+ const VipScreen({super.key,required this.english,this.showSupport=false});final bool english,showSupport;
+ @override State<VipScreen> createState()=>_VipScreenState();
+}
+class _VipScreenState extends State<VipScreen>{
+ Map<String,dynamic> progress={};List<Map<String,dynamic>> benefits=[];bool loading=true;
+ String tr(String a,String b)=>widget.english?b:a;
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{try{final p=await AppDataService.instance.fetchMyProgress();final b=await Supabase.instance.client.from('vip_benefits').select('level,title,benefits').order('level');if(mounted)setState((){progress=p;benefits=List<Map<String,dynamic>>.from(b);});}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
+ @override Widget build(BuildContext context){final level=(progress[widget.showSupport?'support_level':'vip_level']??1) as int;final points=(progress[widget.showSupport?'support_points':'vip_points']??0) as int;final next=widget.showSupport?level*2500:level*10000;final currentBase=widget.showSupport?(level-1)*2500:(level-1)*10000;final active=progress['vip_subscription_active']==true;return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(widget.showSupport?tr('مستوى الدعم','Support level'):'VIP')),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(18),children:[
+ Container(padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF59408C),Color(0xFF1A203C)])),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(widget.showSupport?tr('مستوى الدعم','Support level'):'VIP $level',style:const TextStyle(fontSize:24,fontWeight:FontWeight.bold,color:_gold)),Text(tr('المستوى الحالي: ','Current level: ')+'$level / '+(widget.showSupport?'100':'10')),const SizedBox(height:12),LinearProgressIndicator(value:level>=(widget.showSupport?100:10)?1:((points-currentBase)/(next-currentBase)).clamp(0,1).toDouble(),color:_gold),const SizedBox(height:8),Text(widget.showSupport?tr('$points ماسة دعم مرسلة','$points diamonds sent'):tr('$points نقطة شحن خاصة بك','$points private recharge points')),if(!widget.showSupport)Text(active?tr('الاشتراك فعال حتى ','Subscription active until ')+(progress['vip_subscription_expires_at']??'').toString():tr('الاشتراك الشهري: 4.99 دولار','Monthly subscription: $4.99'))])),
+ if(!widget.showSupport)Padding(padding:const EdgeInsets.only(top:12),child:OutlinedButton.icon(onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('الدفع غير مفعّل بعد. يلزم ربط بوابة دفع قبل تفعيل الاشتراك.','Payments are not enabled yet. A payment provider must be connected before subscribing.')))),icon:const Icon(Icons.credit_card),label:Text(tr('اشتراك شهري 4.99 دولار','Subscribe monthly for $4.99')))),
+ const SizedBox(height:16),Text(widget.showSupport?tr('مستويات الدعم','Support levels') : tr('مزايا مستويات VIP','VIP level benefits'),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
+ ...benefits.map((b)=>Card(color:_panel,child:ExpansionTile(title:Text('VIP ${b['level']} • ${b['title']}'),subtitle:Text(tr('يتطلب ','Requires ')+((b['level'] as int)*10000).toString()+tr(' نقطة شحن',' recharge points')),children:(b['benefits'] as List).map((v)=>ListTile(dense:true,leading:const Icon(Icons.check_circle,color:_gold),title:Text(v.toString()))).toList()))),
+ if(widget.showSupport) ...List.generate(100,(i)=>ListTile(dense:true,leading:const Icon(Icons.favorite,color:Colors.pinkAccent),title:Text(tr('مستوى الدعم ','Support level ')+(i+1).toString()),subtitle:Text(tr('إجمالي المطلوب: ','Total required: ')+((i)*2500).toString()+' 💎'))),
+ ])));
+ }
 }
