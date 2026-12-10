@@ -740,7 +740,10 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
                   top: false,
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                    child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
                     child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         _bottomControl(
                           Icons.card_giftcard,
@@ -778,8 +781,8 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
                           audioReady && hasSeat ? toggleMic : null,
                         ),
                         if (hasSeat && !micOn)
-                          Expanded(
-                            flex: 2,
+                          SizedBox(
+                            width: 112,
                             child: Listener(
                               behavior: HitTestBehavior.opaque,
                               onPointerDown: (_) => pushToTalk(true),
@@ -844,6 +847,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
                       ],
                     ),
                   ),
+                  ),
                 ),
               ],
             ),
@@ -853,7 +857,8 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     );
   }
   Widget _bottomControl(IconData icon,String label,VoidCallback? action) {
-    return Expanded(
+    return SizedBox(
+      width: 62,
       child: InkWell(
         onTap: action,
         borderRadius: BorderRadius.circular(12),
