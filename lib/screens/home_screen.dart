@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import '../services/app_theme.dart';
 import '../services/app_data_service.dart';
+import '../widgets/home_dashboard.dart';
 import 'rooms_screen.dart';
 
 const _bg=Color(0xFF050308),_panel=Color(0xFF100B18),_purple=Color(0xFFB65CFF),_gold=Color(0xFFFFD36E),_muted=Color(0xFFC6B9D3);
@@ -53,13 +54,53 @@ class _HomeScreenState extends State<HomeScreen>{
     return Directionality(textDirection:en?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
       backgroundColor:Theme.of(context).scaffoldBackgroundColor,
       body:SafeArea(child:accountRestriction!=null?accountBlocked():IndexedStack(index:tab,children:[trending(account.toString()),searchMembers(),roomsHub(),chats(),me(account.toString())])),
-      bottomNavigationBar:NavigationBar(backgroundColor:Theme.of(context).colorScheme.surface,indicatorColor:_purple.withOpacity(.22),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:[
-        NavigationDestination(icon:const Icon(Icons.home_rounded),label:tr('الرئيسية','Home')),
-        NavigationDestination(icon:const Icon(Icons.search_rounded),label:tr('بحث ID','Search')),
-        NavigationDestination(icon:const Icon(Icons.graphic_eq_rounded),label:tr('الرومات','Rooms')),
-        NavigationDestination(icon:const Icon(Icons.chat_bubble_outline),label:tr('الرسائل','Messages')),
-        NavigationDestination(icon:const Icon(Icons.person_outline),label:tr('حسابي','Profile')),
-      ])
+      bottomNavigationBar:SafeArea(
+        top:false,
+        child:Padding(
+          padding:const EdgeInsets.fromLTRB(14,4,14,8),
+          child:ClipRRect(
+            borderRadius:BorderRadius.circular(30),
+            child:BackdropFilter(
+              filter:ui.ImageFilter.blur(sigmaX:18,sigmaY:18),
+              child:Container(
+                height:72,
+                decoration:BoxDecoration(
+                  color:Theme.of(context).brightness==Brightness.dark?const Color(0xD9262259):const Color(0xEFFFFFFF),
+                  borderRadius:BorderRadius.circular(30),
+                  boxShadow:[BoxShadow(color:Colors.black.withOpacity(.14),blurRadius:24,offset:const Offset(0,8))],
+                ),
+                child:Row(children:[
+                  _navItem(Icons.home_rounded,tr('الرئيسية','Home'),0),
+                  _navItem(Icons.search_rounded,tr('بحث ID','Search'),1),
+                  Expanded(child:Center(child:GestureDetector(
+                    onTap:()=>setState(()=>tab=2),
+                    child:Container(width:58,height:58,
+                      decoration:BoxDecoration(shape:BoxShape.circle,
+                        gradient:const LinearGradient(colors:[Color(0xFFFF4F9A),Color(0xFFFF8A5C)]),
+                        boxShadow:[BoxShadow(color:const Color(0xFFFF4F9A).withOpacity(.32),blurRadius:18,offset:const Offset(0,6))]),
+                      child:const Icon(Icons.graphic_eq_rounded,color:Colors.white,size:27),
+                    ),
+                  ))),
+                  _navItem(Icons.chat_bubble_outline_rounded,tr('الرسائل','Messages'),3),
+                  _navItem(Icons.person_outline_rounded,tr('حسابي','Profile'),4),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      )
+    ));
+  }
+  Widget _navItem(IconData icon,String label,int index){
+    final selected=tab==index;
+    final color=selected?const Color(0xFFFF6A91):(Theme.of(context).brightness==Brightness.dark?const Color(0xFFBDB9DD):const Color(0xFF77718F));
+    return Expanded(child:InkWell(
+      onTap:()=>setState(()=>tab=index),
+      child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+        Icon(icon,color:color,size:22),
+        const SizedBox(height:4),
+        Text(label,style:TextStyle(color:color,fontSize:9,fontWeight:selected?FontWeight.w800:FontWeight.w500)),
+      ]),
     ));
   }
   Widget accountBlocked()=>Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -69,24 +110,22 @@ class _HomeScreenState extends State<HomeScreen>{
     const SizedBox(height:16),FilledButton(onPressed:loadAll,child:Text(tr('تحديث الحالة','Refresh status')))
   ])));
   Widget header(String title,String sub)=>Padding(padding:const EdgeInsets.fromLTRB(18,14,18,16),child:Row(children:[Container(width:46,height:46,decoration:BoxDecoration(borderRadius:BorderRadius.circular(15),gradient:const LinearGradient(colors:[Color(0xFFCE63FF),Color(0xFF7624C8)],begin:Alignment.topLeft,end:Alignment.bottomRight),boxShadow:[BoxShadow(color:_purple.withOpacity(.28),blurRadius:16,offset:const Offset(0,5))]),child:const Icon(Icons.graphic_eq_rounded,color:Colors.white,size:27)),const SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,letterSpacing:.3)),Text(sub,style:const TextStyle(color:_muted,fontSize:11))])),IconButton(tooltip:tr('بحث عن شخص','Find people'),onPressed:()=>setState(()=>tab=1),icon:const Icon(Icons.search_rounded,color:_gold)),IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en))),icon:const Icon(Icons.notifications_none,color:_gold)),IconButton(onPressed:()=>setState(()=>en=!en),icon:const Icon(Icons.language,color:_gold))]));
-  Widget trending(String account)=>ListView(children:[
-    header('ALFREDO',tr('مجتمعك الصوتي والاجتماعي','Your voice and social community')),
-    Container(margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),height:160,decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:const LinearGradient(colors:[Color(0xFF3B1760),Color(0xFF101A35)]),image:const DecorationImage(image:NetworkImage('https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=1200&q=85'),fit:BoxFit.cover,opacity:.24),border:Border.all(color:_gold.withOpacity(.35))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Text(tr('مرحباً بك في عالم ألفريدو','Welcome to Alfredo'),style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),Text(account,style:const TextStyle(color:_gold)),const Spacer(),FilledButton.icon(onPressed:openRooms,icon:const Icon(Icons.mic),label:Text(tr('استكشف الرومات','Explore rooms')),style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:_bg))
-    ])),
-    section(tr('الرومات المباشرة','Live voice rooms')),
-    if(rooms.isNotEmpty)SizedBox(height:158,child:ListView(scrollDirection:Axis.horizontal,padding:const EdgeInsets.symmetric(horizontal:14),children:rooms.take(8).map((r)=>GestureDetector(onTap:openRooms,child:Container(width:210,margin:const EdgeInsets.symmetric(horizontal:5),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),color:_panel,border:Border.all(color:_purple.withOpacity(.35))),clipBehavior:Clip.antiAlias,child:Stack(fit:StackFit.expand,children:[
-      if((r['cover_url'] as String?)?.isNotEmpty==true)Image.network(r['cover_url'],fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:_panel)) else Container(decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF55227B),Color(0xFF211039)])),child:const Center(child:Icon(Icons.graphic_eq_rounded,size:54,color:Color(0xFFFF83D5)))),
-      Align(alignment:Alignment.bottomCenter,child:Container(height:65,decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0xE8000000)])),padding:const EdgeInsets.fromLTRB(12,18,12,9),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.end,children:[Text((r['name']??tr('روم صوتي','Voice room')).toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),Text('${r['member_count']??0} ${tr('متصل','inside')}',style:const TextStyle(color:Color(0xFFD9C8E8),fontSize:10))])),const Icon(Icons.circle,size:8,color:Colors.greenAccent)])))
-    ])))).toList())),
-    if(rooms.isEmpty&&!loading)Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:Text(tr('ابدأ أول روم صوتي في ألفريدو','Create the first voice room on Alfredo'),style:const TextStyle(color:_muted,fontSize:12))),
-    section(tr('أعضاء المجتمع','Community members')),
-    SizedBox(height:108,child:loading?const Center(child:CircularProgressIndicator()):ListView(scrollDirection:Axis.horizontal,children:people.take(12).map((p)=>GestureDetector(onTap:()=>startChat(p),child:Padding(padding:const EdgeInsets.symmetric(horizontal:10),child:Column(children:[avatar(p['avatar_url'] as String?),Text((p['display_name']??'Member').toString(),style:const TextStyle(fontSize:11)),if((p['support_level']??1) is num)Text('Lv.${p['support_level']??1}',style:const TextStyle(color:_gold,fontSize:9))])))).toList())),
-    section(tr('ابدأ من هنا','Get started')),
-    actionTile(Icons.meeting_room,tr('الغرف الصوتية','Voice rooms'),tr('أنشئ غرفة أو انضم إلى أصدقائك','Create a room or join your friends'),openRooms),
-    actionTile(Icons.chat,tr('المحادثات','Messages'),tr('ابدأ محادثة خاصة','Start a private conversation'),()=>setState(()=>tab=1)),
-    actionTile(Icons.search,tr('البحث عن شخص','Find a person'),tr('ابحث باستخدام ID العضو','Search by member ID'),()=>setState(()=>tab=1)),
-  ]);
+  Widget trending(String account)=>HomeDashboard(
+    english:en,
+    account:account,
+    profile:profile??const <String,dynamic>{},
+    progress:progress,
+    rooms:rooms,
+    people:people,
+    loading:loading,
+    onOpenRooms:openRooms,
+    onSearch:()=>setState(()=>tab=1),
+    onMessages:()=>setState(()=>tab=3),
+    onMember:startChat,
+    onNotifications:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en))),
+    onLanguage:()=>setState(()=>en=!en),
+    onRefresh:loadAll,
+  );
   Widget searchMembers()=>MemberSearchPanel(english:en,onOpenChat:startChat);
   Widget roomsHub()=>RefreshIndicator(onRefresh:loadAll,child:ListView(padding:const EdgeInsets.only(bottom:18),children:[
     header(tr('الرومات الصوتية','Voice rooms'),tr('اكتشف الغرف المباشرة وانضم فوراً','Discover live rooms and join')),
