@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../theme/home_visual_tokens.dart';
 
 class HomeDashboard extends StatefulWidget {
@@ -180,7 +181,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     return Row(children: [
       GestureDetector(
         onLongPress: kDebugMode ? () => setState(() => demoMode = !demoMode) : null,
-        child: _avatar(avatar, widget.account, 48, online: true),
+        child: _avatar(avatar, widget.account, 48, online: true, seed: widget.profile['user_code']?.toString() ?? widget.account),
       ),
       const SizedBox(width: 11),
       Expanded(child: Column(
@@ -240,7 +241,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final id = (room['id'] ?? room['id_seed'] ?? index).toString();
     final members = (room['members'] as List?)?.cast<Map<String, dynamic>>() ?? const <Map<String, dynamic>>[];
     final cover = room['cover_url']?.toString() ?? '';
-    final palette = HomeVisualTokens.roomGradients[id.hashCode.abs() % HomeVisualTokens.roomGradients.length];
+    final palette = HomeVisualTokens.roomGradients[_stableHash(id) % HomeVisualTokens.roomGradients.length];
     final reduceMotion = MediaQuery.of(context).disableAnimations;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: reduceMotion ? 1 : .94, end: 1),
@@ -319,7 +320,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
         width: 25, height: 25, padding: const EdgeInsets.all(1.5),
         decoration: const BoxDecoration(shape: BoxShape.circle,
           gradient: LinearGradient(colors: [HomeVisualTokens.pink, HomeVisualTokens.orange])),
-        child: ClipOval(child: _avatarImage(p['avatar_url']?.toString(), p['display_name']?.toString() ?? 'A')),
+        child: ClipOval(child: _avatarImage(p['avatar_url']?.toString(), p['display_name']?.toString() ?? 'A', seed: p['user_id']?.toString() ?? id)),
       ));
     })),
   );
@@ -329,7 +330,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     return GestureDetector(
       onTap: () { if (!demoMode) widget.onMember(person); },
       child: SizedBox(width: 70, child: Column(children: [
-        _avatar(person['avatar_url']?.toString(), name, 58, online: person['is_online'] == true),
+        _avatar(person['avatar_url']?.toString(), name, 58, online: person['is_online'] == true, seed: person['user_id']?.toString() ?? person['user_code']?.toString() ?? name),
         const SizedBox(height: 7),
         Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
           style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w700)),
@@ -339,12 +340,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
     );
   }
 
-  Widget _avatar(String? url, String name, double size, {bool online = false}) => Stack(
+  Widget _avatar(String? url, String name, double size, {bool online = false, String? seed}) => Stack(
     children: [
       Container(width: size, height: size, padding: const EdgeInsets.all(2.4),
         decoration: const BoxDecoration(shape: BoxShape.circle,
           gradient: LinearGradient(colors: [HomeVisualTokens.pink, HomeVisualTokens.orange, HomeVisualTokens.turquoise])),
-        child: ClipOval(child: _avatarImage(url, name))),
+        child: ClipOval(child: _avatarImage(url, name, seed: seed))),
       if (online) Positioned(bottom: 1, right: 1, child: Container(
         width: size * .23, height: size * .23,
         decoration: BoxDecoration(shape: BoxShape.circle, color: HomeVisualTokens.turquoise,
@@ -353,9 +354,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
     ],
   );
 
-  Widget _avatarImage(String? url, String name) {
+  Widget _avatarImage(String? url, String name, {String? seed}) {
     final initial = name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
-    final hue = name.hashCode.abs() % 360;
+    final hue = _stableHash(seed ?? name) % 360;
     if (url != null && url.isNotEmpty) return Image.network(url, fit: BoxFit.cover,
       errorBuilder: (_, __, ___) => _initial(initial, hue));
     return _initial(initial, hue);
@@ -460,7 +461,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
   ));
 }
 
-class _PressScale extends StatefulWidget {
+int _stableHash(String value) {\n  var hash = 0;\n  for (final unit in value.codeUnits) { hash = (hash * 31 + unit) & 0x7fffffff; }\n  return hash;\n}\n\nclass _PressScale extends StatefulWidget {
   const _PressScale({required this.child, required this.onTap});
   final Widget child;
   final VoidCallback onTap;
@@ -471,7 +472,7 @@ class _PressScaleState extends State<_PressScale> {
   @override Widget build(BuildContext context) => GestureDetector(
     onTapDown: (_) => setState(() => pressed = true),
     onTapCancel: () => setState(() => pressed = false),
-    onTapUp: (_) { setState(() => pressed = false); widget.onTap(); },
+    onTapUp: (_) { setState(() => pressed = false); HapticFeedback.lightImpact(); widget.onTap(); },
     child: AnimatedScale(
       scale: pressed && !MediaQuery.of(context).disableAnimations ? .96 : 1,
       duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 180),
