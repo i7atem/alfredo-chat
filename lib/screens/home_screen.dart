@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/app_data_service.dart';
 import 'rooms_screen.dart';
+import 'create_post_screen.dart';
 
 const _bg=Color(0xFF0B1020),_panel=Color(0xFF151D33),_purple=Color(0xFF8872FF),_gold=Color(0xFFE7C77A),_muted=Color(0xFF98A4BE);
 
@@ -42,12 +43,14 @@ class _HomeScreenState extends State<HomeScreen>{
     try{final id=await data.getOrCreateDirectConversation(person['user_id'] as String);if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(conversationId:id,person:person,english:en)));await loadAll();}
     catch(e){notice(e.toString());}
   }
-  Future<void> createPost() async{
-    final c=TextEditingController();
-    final ok=await showModalBottomSheet<bool>(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(ctx)=>Padding(padding:EdgeInsets.fromLTRB(18,20,18,MediaQuery.of(ctx).viewInsets.bottom+20),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(tr('منشور جديد','New post'),style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),const SizedBox(height:14),TextField(controller:c,maxLines:5,maxLength:3000,decoration:InputDecoration(hintText:tr('ماذا تريد أن تشارك؟','What would you like to share?'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('نشر','Publish')))])));
-    if(ok==true){try{await data.createPost(c.text);await loadAll();}catch(e){notice(e.toString());}}
-    c.dispose();
+  Future<void> createPost() async {
+    final created = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => CreatePostScreen(english: en)),
+    );
+    if (created == true) await loadAll();
   }
+
   @override Widget build(BuildContext context){
     final u=Supabase.instance.client.auth.currentUser;
     final account=(profile?['display_name'] as String?)?.trim().isNotEmpty==true?profile!['display_name']:((profile?['user_code']??u?.phone??'Member').toString());
@@ -102,7 +105,27 @@ class _HomeScreenState extends State<HomeScreen>{
     final liked=p['liked_by_me']==true;
     return Container(margin:const EdgeInsets.fromLTRB(16,0,16,12),padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFF293653))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[avatar(author?['avatar_url'] as String?),const SizedBox(width:10),Expanded(child:Text((author?['display_name']??'Member').toString(),style:const TextStyle(fontWeight:FontWeight.bold))),Text((author?['user_code']??'').toString(),style:const TextStyle(color:_muted,fontSize:11))]),
-      const SizedBox(height:14),Text((p['body']??'').toString(),style:const TextStyle(fontSize:15,height:1.5)),
+      if ((p['media_url'] as String?)?.isNotEmpty == true) ...[
+        const SizedBox(height: 12),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: Image.network(
+            p['media_url'] as String,
+            width: double.infinity,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => Container(
+              height: 90,
+              color: _bg,
+              alignment: Alignment.center,
+              child: const Icon(Icons.broken_image_outlined, color: _muted),
+            ),
+          ),
+        ),
+      ],
+      if ((p['body'] ?? '').toString().trim().isNotEmpty) ...[
+        const SizedBox(height: 14),
+        Text((p['body'] ?? '').toString(),style:const TextStyle(fontSize:15,height:1.5)),
+      ],
       const SizedBox(height:8),Row(children:[IconButton(onPressed:()async{try{await data.togglePostLike(p['id'] as String,liked);await loadAll();}catch(e){notice(e.toString());}},icon:Icon(liked?Icons.favorite:Icons.favorite_border,color:liked?Colors.pink:_gold)),Text((p['likes_count']??0).toString(),style:const TextStyle(color:_muted)),const Spacer(),Text((p['created_at']??'').toString().substring(0,10),style:const TextStyle(color:_muted,fontSize:10))])
     ]));
   }
