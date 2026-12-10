@@ -177,7 +177,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
   Widget _topBar() {
     final avatar = widget.profile['avatar_url']?.toString();
-    final coins = widget.progress['wallet_balance'] ?? widget.progress['coins'] ?? widget.progress['coin_balance'] ?? 0;
+    final coins = widget.progress['wallet_balance'] ?? widget.progress['coins'] ?? widget.progress['coin_balance'] ?? '—';
     return Row(children: [
       GestureDetector(
         onLongPress: kDebugMode ? () => setState(() => demoMode = !demoMode) : null,
