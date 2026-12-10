@@ -581,13 +581,101 @@ class _VipScreenState extends State<VipScreen>{
  {'icon':Icons.workspace_premium,'name':tr('لقب حصري','Exclusive title'),'desc':tr('لقب مميز في الملف الشخصي','Profile title')},
  {'icon':Icons.card_giftcard,'name':tr('مؤثرات الهدايا','Gift effects'),'desc':tr('مؤثرات هدايا خاصة','Exclusive gift effects')},
  ];
- Widget art(Map<String,dynamic> r)=>Container(height:126,padding:const EdgeInsets.all(8),decoration:BoxDecoration(borderRadius:BorderRadius.circular(13),gradient:const LinearGradient(colors:[Color(0xFF9B211C),Color(0xFF35060B),Color(0xFF74121A)]),border:Border.all(color:gold,width:1.4)),child:Stack(children:[Positioned.fill(child:CustomPaint(painter:_VipOrnamentPainter())),Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(r['icon'] as IconData,size:43,color:const Color(0xFFFFE8A6)),const SizedBox(height:5),Text('SVIP '+selected.toString(),style:const TextStyle(color:Color(0xFFFFE8A6),fontWeight:FontWeight.w900)),Text(tr('تصميم حصري','Exclusive design'),style:const TextStyle(color:Colors.white70,fontSize:9))])]));
- void preview(Map<String,dynamic> r,bool unlocked){showModalBottomSheet(context:context,backgroundColor:const Color(0xFF22060A),builder:(ctx)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(r['name'].toString(),style:const TextStyle(color:gold,fontSize:20,fontWeight:FontWeight.bold)),const SizedBox(height:14),SizedBox(width:190,child:art(r)),const SizedBox(height:12),Text(r['desc'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70)),Text(unlocked?tr('مفتوح ضمن مستواك','Unlocked at your level'):tr('يفتح عند SVIP '+selected.toString(),'Unlocks at SVIP '+selected.toString()),style:const TextStyle(color:gold)),TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close'),style:const TextStyle(color:gold)))]))));}
+ Widget art(Map<String,dynamic> r) {
+    final colors = vipPalette(selected);
+    return Container(
+      height: 126, padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(13),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: colors,
+        ),
+        border: Border.all(color: colors.last, width: 1.4),
+      ),
+      child: Stack(children: [
+        Positioned.fill(child: CustomPaint(
+          painter: _VipOrnamentPainter(level: selected),
+        )),
+        Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Container(
+            width: 56, height: 56,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.black.withOpacity(.20),
+              border: Border.all(color: colors.last.withOpacity(.85), width: 1.5),
+            ),
+            child: Icon(r['icon'] as IconData, size: 31, color: colors.last),
+          ),
+          const SizedBox(height: 5),
+          Text('SVIP '+selected.toString().padLeft(2, '0'),
+            style: TextStyle(color: colors.last, fontWeight: FontWeight.w900)),
+          Text(tr('تصميم حصري للمستوى','Exclusive level artwork'),
+            style: const TextStyle(color: Colors.white70, fontSize: 9)),
+        ]),
+      ]),
+    );
+  }
+
+  Widget levelArtwork(int level) {
+    final colors = vipPalette(level);
+    return Container(
+      height: 154, margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: colors,
+        ),
+        border: Border.all(color: colors.last.withOpacity(.9), width: 1.5),
+      ),
+      child: Stack(children: [
+        Positioned.fill(child: CustomPaint(
+          painter: _VipOrnamentPainter(level: level),
+        )),
+        Center(child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(level == 10 ? Icons.diamond : Icons.workspace_premium,
+              size: 48, color: colors.last),
+            const SizedBox(height: 4),
+            Text('SVIP '+level.toString().padLeft(2, '0'),
+              style: TextStyle(
+                color: colors.last, fontSize: 24, letterSpacing: 2,
+                fontWeight: FontWeight.w900,
+              )),
+            Text(tr('شارة ومظهر خاص بهذا المستوى',
+                'A distinct emblem for this level'),
+              style: const TextStyle(color: Colors.white70, fontSize: 10)),
+          ],
+        )),
+      ]),
+    );
+  }
+
+  List<Color> vipPalette(int level) {
+    const palettes = <List<Color>>[
+      [Color(0xFF667085), Color(0xFF222B3A), Color(0xFFE2E8F0)],
+      [Color(0xFF167C9B), Color(0xFF082B4A), Color(0xFF7DE3FF)],
+      [Color(0xFF167A63), Color(0xFF062F2A), Color(0xFF9AF2C9)],
+      [Color(0xFF7650B8), Color(0xFF241047), Color(0xFFD8B8FF)],
+      [Color(0xFF285CB8), Color(0xFF0A1D50), Color(0xFF9BC8FF)],
+      [Color(0xFFB13B55), Color(0xFF470D24), Color(0xFFFFB4C4)],
+      [Color(0xFFB58A24), Color(0xFF49300A), Color(0xFFFFE7A0)],
+      [Color(0xFFB85D35), Color(0xFF4B1C12), Color(0xFFFFC49B)],
+      [Color(0xFF8A8FA8), Color(0xFF27283D), Color(0xFFF0EEFF)],
+      [Color(0xFFB58A24), Color(0xFF160E35), Color(0xFFFFF0B0)],
+    ];
+    return palettes[level.clamp(1, 10) - 1];
+  }
+
+  void preview(Map<String,dynamic> r,bool unlocked){showModalBottomSheet(context:context,backgroundColor:const Color(0xFF22060A),builder:(ctx)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(r['name'].toString(),style:const TextStyle(color:gold,fontSize:20,fontWeight:FontWeight.bold)),const SizedBox(height:14),SizedBox(width:190,child:art(r)),const SizedBox(height:12),Text(r['desc'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70)),Text(unlocked?tr('مفتوح ضمن مستواك','Unlocked at your level'):tr('يفتح عند SVIP '+selected.toString(),'Unlocks at SVIP '+selected.toString()),style:const TextStyle(color:gold)),TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close'),style:const TextStyle(color:gold)))]))));}
  @override Widget build(BuildContext context){
  final current=((progress['vip_level']??1) as num).toInt().clamp(1,10),points=((progress['vip_points']??0) as num).toInt(),active=progress['vip_subscription_active']==true;
  if(widget.showSupport)return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:Text(tr('مستوى الدعم','Support level'))),body:ListView(children:[ListTile(title:Text('Level '+(progress['support_level']??1).toString())),...List.generate(100,(i)=>ListTile(leading:const Icon(Icons.diamond,color:gold),title:Text(tr('مستوى الدعم ','Support level ')+(i+1).toString()),subtitle:Text((i*2500).toString()+' 💎')))])));
  return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:black,appBar:AppBar(backgroundColor:const Color(0xFF1B0508),foregroundColor:gold,title:Text(tr('نادي VIP الملكي','Royal VIP Club'))),body:loading?const Center(child:CircularProgressIndicator(color:gold)):Stack(children:[const Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF4C0B11),Color(0xFF160407),black])))),ListView(padding:const EdgeInsets.all(16),children:[
  Center(child:Text('SVIP',style:TextStyle(color:gold,fontSize:28,fontWeight:FontWeight.w900,letterSpacing:3))),const SizedBox(height:12),
+ levelArtwork(selected),
  SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,children:List.generate(10,(i){final n=10-i;return Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:ChoiceChip(label:Text('SVIP'+n.toString()),selected:selected==n,onSelected:(_)=>setState(()=>selected=n),selectedColor:gold,backgroundColor:const Color(0xFF3A080D),labelStyle:TextStyle(color:selected==n?black:Colors.white70),side:BorderSide(color:selected==n?gold:Colors.white24)));}))),
  const SizedBox(height:14),Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xFF9B2820),Color(0xFF35070B)]),border:Border.all(color:gold)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SVIP '+selected.toString(),style:const TextStyle(color:Color(0xFFFFE8A6),fontSize:25,fontWeight:FontWeight.w900)),Text(selected<=current?tr('هذا المستوى مفتوح لحسابك','This level is unlocked'):tr('شاهد مكافآت المستوى القادم','Preview the next level rewards'),style:const TextStyle(color:Colors.white70)),const SizedBox(height:10),Text(tr('نقاطك: ','Your points: ')+points.toString(),style:const TextStyle(color:gold)),const SizedBox(height:6),LinearProgressIndicator(value:selected<=current?1:((points-(selected-1)*10000)/10000).clamp(0.0,1.0),color:gold,backgroundColor:Colors.white24),Text(tr('المطلوب: ','Required: ')+(selected*10000).toString()+tr(' نقطة',' points'),style:const TextStyle(color:Colors.white60,fontSize:11))])),
  const SizedBox(height:20),Row(children:[Expanded(child:Text(tr('المكافآت الحصرية','Exclusive rewards'),style:const TextStyle(color:Color(0xFFFFE8A6),fontSize:19,fontWeight:FontWeight.bold))),Text(tr('اضغط لمعاينة التصميم','Tap to preview'),style:const TextStyle(color:Colors.white54,fontSize:10))]),const SizedBox(height:10),
@@ -597,7 +685,60 @@ class _VipScreenState extends State<VipScreen>{
  ] )])));
  }
 }
-class _VipOrnamentPainter extends CustomPainter{
- @override void paint(Canvas canvas,Size size){final p=Paint()..color=const Color(0xFFFFD36E).withOpacity(.55)..style=PaintingStyle.stroke..strokeWidth=1;canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(5,5,size.width-10,size.height-10),const Radius.circular(9)),p);final d=Paint()..color=const Color(0xFFFFE8A6);for(final x in [12.0,size.width-12])for(final y in [12.0,size.height-12]){canvas.drawCircle(Offset(x,y),2,d);canvas.drawCircle(Offset(x,y),5,p);}}
- @override bool shouldRepaint(covariant CustomPainter oldDelegate)=>false;
+class _VipOrnamentPainter extends CustomPainter {
+  _VipOrnamentPainter({required this.level});
+  final int level;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const accents = <Color>[
+      Color(0xFFE2E8F0), Color(0xFF7DE3FF), Color(0xFF9AF2C9),
+      Color(0xFFD8B8FF), Color(0xFF9BC8FF), Color(0xFFFFB4C4),
+      Color(0xFFFFE7A0), Color(0xFFFFC49B), Color(0xFFF0EEFF),
+      Color(0xFFFFF0B0),
+    ];
+    final accent = accents[level.clamp(1, 10) - 1];
+    final stroke = Paint()
+      ..color = accent.withOpacity(.58)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.15;
+    final fill = Paint()..color = accent.withOpacity(.14);
+    final rect = Rect.fromLTWH(7, 7, size.width - 14, size.height - 14);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(12)), stroke,
+    );
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = 38.0 + (level % 3) * 4;
+    canvas.drawCircle(center, radius, stroke);
+    canvas.drawCircle(center, radius - 7, stroke);
+    for (var i = 0; i < 8; i++) {
+      final angle = i * 3.141592653589793 / 4;
+      final point = Offset(
+        center.dx + radius * 1.12 * (i.isEven ? 1 : -1) * _cos(angle),
+        center.dy + radius * 1.12 * _sin(angle),
+      );
+      canvas.drawCircle(point, 2.2, fill);
+    }
+    final diamond = Path()
+      ..moveTo(center.dx, center.dy - 17)
+      ..lineTo(center.dx + 13, center.dy)
+      ..lineTo(center.dx, center.dy + 17)
+      ..lineTo(center.dx - 13, center.dy)
+      ..close();
+    canvas.drawPath(diamond, stroke);
+  }
+
+  double _cos(double value) {
+    const table = [1.0, .7071, 0.0, -.7071, -1.0, -.7071, 0.0, .7071];
+    return table[((value / (3.141592653589793 / 4)).round()) % 8];
+  }
+
+  double _sin(double value) {
+    const table = [0.0, .7071, 1.0, .7071, 0.0, -.7071, -1.0, -.7071];
+    return table[((value / (3.141592653589793 / 4)).round()) % 8];
+  }
+
+  @override
+  bool shouldRepaint(covariant _VipOrnamentPainter oldDelegate) =>
+      oldDelegate.level != level;
 }
