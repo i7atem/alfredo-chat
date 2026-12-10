@@ -1,0 +1,109 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class AppDataService {
+  AppDataService._();
+  static final AppDataService instance = AppDataService._();
+  SupabaseClient get _db => Supabase.instance.client;
+  String get userId => _db.auth.currentUser!.id;
+
+  Future<List<Map<String, dynamic>>> fetchRooms() async {
+    final rows = await _db.from('rooms').select('id,owner_id,name,description,mic_count,status,created_at').eq('status', 'open').order('created_at', ascending: false);
+    final rooms = List<Map<String, dynamic>>.from(rows);
+    if (rooms.isEmpty) return rooms;
+    final ids = rooms.map((r) => r['id'] as String).toList();
+    final members = await _db.from('room_members').select('room_id').inFilter('room_id', ids);
+    final counts = <String, int>{};
+    for (final row in members) {
+      final id = row['room_id'] as String;
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+    for (final room in rooms) {
+      room['member_count'] = counts[room['id']] ?? 0;
+    }
+    return rooms;
+  }
+
+  Future<Map<String, dynamic>?> fetchMyRoom() async {
+    final row = await _db.from('rooms').select().eq('owner_id', userId).maybeSingle();
+    return row == null ? null : Map<String, dynamic>.from(row);
+  }
+
+  Future<void> createRoom({required String name, required String description, required int micCount}) async {
+    await _db.from('rooms').insert({'owner_id': userId, 'name': name.trim(), 'description': description.trim(), 'mic_count': micCount});
+  }
+
+  Future<void> updateRoomMicCount(String roomId, int count) async {
+    if (count < 1 || count > 30) throw ArgumentError('Microphone count must be 1–30.');
+    await _db.from('rooms').update({'mic_count': count}).eq('id', roomId).eq('owner_id', userId);
+  }
+
+  Future<void> deleteRoom(String roomId) async {
+    await _db.from('rooms').delete().eq('id', roomId).eq('owner_id', userId);
+  }
+
+  Future<void> joinRoom(String roomId) async {
+    await _db.from('room_members').upsert({'room_id': roomId, 'user_id': userId, 'member_role': 'listener'}, onConflict: 'room_id,user_id');
+  }
+
+  Future<void> leaveRoom(String roomId) async {
+    await _db.from('room_members').delete().eq('room_id', roomId).eq('user_id', userId);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchDirectory() async {
+    final rows = await _db.from('member_directory').select('user_id,user_code,display_name,country_iso,bio,avatar_url').neq('user_id', userId).order('display_name');
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<String> getOrCreateDirectConversation(String otherUserId) async {
+    final id = await _db.rpc('create_direct_conversation', params: {'p_other_user_id': otherUserId});
+    return id as String;
+  }
+
+  Stream<List<Map<String, dynamic>>> messagesStream(String conversationId) {
+    return _db.from('messages').stream(primaryKey: ['id']).eq('conversation_id', conversationId).order('created_at').map((rows) => List<Map<String, dynamic>>.from(rows));
+  }
+
+  Future<void> sendMessage(String conversationId, String body) async {
+    final text = body.trim();
+    if (text.isEmpty) return;
+    await _db.from('messages').insert({'conversation_id': conversationId, 'sender_id': userId, 'body': text});
+  }
+
+  Future<List<Map<String, dynamic>>> fetchPosts() async {
+    final rows = await _db.from('posts').select('id,author_id,body,media_url,created_at').order('created_at', ascending: false).limit(50);
+    final posts = List<Map<String, dynamic>>.from(rows);
+    if (posts.isEmpty) return posts;
+    final ids = posts.map((p) => p['author_id'] as String).toSet().toList();
+    final people = await _db.from('member_directory').select('user_id,user_code,display_name,avatar_url').inFilter('user_id', ids);
+    final byId = {for (final p in people) p['user_id'] as String: p};
+    final postIds = posts.map((p) => p['id'] as String).toList();
+    final likes = await _db.from('post_likes').select('post_id,user_id').inFilter('post_id', postIds);
+    final likeCounts = <String, int>{};
+    final likedByMe = <String>{};
+    for (final like in likes) {
+      final id = like['post_id'] as String;
+      likeCounts[id] = (likeCounts[id] ?? 0) + 1;
+      if (like['user_id'] == userId) likedByMe.add(id);
+    }
+    for (final post in posts) {
+      post['author'] = byId[post['author_id']];
+      post['likes_count'] = likeCounts[post['id']] ?? 0;
+      post['liked_by_me'] = likedByMe.contains(post['id']);
+    }
+    return posts;
+  }
+
+  Future<void> createPost(String body) async {
+    final text = body.trim();
+    if (text.isEmpty) return;
+    await _db.from('posts').insert({'author_id': userId, 'body': text});
+  }
+
+  Future<void> togglePostLike(String postId, bool currentlyLiked) async {
+    if (currentlyLiked) {
+      await _db.from('post_likes').delete().eq('post_id', postId).eq('user_id', userId);
+    } else {
+      await _db.from('post_likes').insert({'post_id': postId, 'user_id': userId});
+    }
+  }
+}
