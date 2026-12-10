@@ -425,7 +425,109 @@ class _EditProfileScreenState extends State<EditProfileScreen>{
  }
  Future<void> save()async{if(name.text.trim().length<2)return;setState(()=>saving=true);try{final uid=Supabase.instance.client.auth.currentUser!.id;await Supabase.instance.client.from('profiles').update({'display_name':name.text.trim(),'bio':bio.text.trim()}).eq('id',uid);if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم حفظ الملف الشخصي.','Profile saved.'))));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>saving=false);}}
  @override void dispose(){name.dispose();bio.dispose();super.dispose();}
- @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text(tr('تعديل الملف الشخصي','Edit profile'))),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(18),children:[Stack(children:[ClipRRect(borderRadius:BorderRadius.circular(18),child:coverUrl!=null&&coverUrl!.isNotEmpty?Image.network(coverUrl!,height:150,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(height:150,color:Theme.of(context).colorScheme.surface)):Container(height:150,width:double.infinity,decoration:const BoxDecoration(borderRadius:BorderRadius.all(Radius.circular(18)),gradient:LinearGradient(colors:[Color(0xFF55217B),Color(0xFF15151D)]))),Positioned(bottom:8,left:8,child:FilledButton.tonalIcon(onPressed:pickCover,icon:const Icon(Icons.wallpaper),label:Text(tr('تغيير الغلاف','Change cover'))))]),const SizedBox(height:18),Center(child:Stack(children:[CircleAvatar(radius:52,backgroundImage:avatarUrl!=null?NetworkImage(avatarUrl!):null,child:avatarUrl==null?const Icon(Icons.person,size:48):null),Positioned(bottom:0,right:0,child:IconButton.filled(onPressed:pickAvatar,icon:const Icon(Icons.camera_alt)))])),const SizedBox(height:18),TextField(controller:name,maxLength:40,decoration:InputDecoration(labelText:tr('الاسم الظاهر','Display name'))),const SizedBox(height:14),TextField(controller:bio,maxLength:300,maxLines:5,decoration:InputDecoration(labelText:tr('السيرة الذاتية','Bio'))),const SizedBox(height:20),FilledButton(onPressed:saving?null:save,child:saving?const CircularProgressIndicator():Text(tr('حفظ التغييرات','Save changes')))])));
+ @override
+ Widget build(BuildContext context) {
+  return Directionality(
+   textDirection: widget.english ? TextDirection.ltr : TextDirection.rtl,
+   child: Scaffold(
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+    appBar: AppBar(
+     backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+     title: Text(tr('تعديل الملف الشخصي', 'Edit profile')),
+    ),
+    body: loading
+     ? const Center(child: CircularProgressIndicator())
+     : ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+         Stack(
+          children: [
+           ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: coverUrl != null && coverUrl!.isNotEmpty
+             ? Image.network(
+                coverUrl!,
+                height: 150,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Container(
+                 height: 150,
+                 width: double.infinity,
+                 color: Theme.of(context).colorScheme.surface,
+                 alignment: Alignment.center,
+                 child: const Icon(Icons.image_not_supported_outlined),
+                ),
+               )
+             : Container(
+                height: 150,
+                width: double.infinity,
+                decoration: const BoxDecoration(
+                 borderRadius: BorderRadius.all(Radius.circular(18)),
+                 gradient: LinearGradient(
+                  colors: [Color(0xFF55217B), Color(0xFF15151D)],
+                 ),
+                ),
+                alignment: Alignment.center,
+                child: const Icon(Icons.image_outlined, size: 42, color: Colors.white70),
+               ),
+           ),
+           Positioned(
+            bottom: 8,
+            left: 8,
+            child: FilledButton.tonalIcon(
+             onPressed: pickCover,
+             icon: const Icon(Icons.wallpaper),
+             label: Text(tr('تغيير الغلاف', 'Change cover')),
+            ),
+           ),
+          ],
+         ),
+         const SizedBox(height: 18),
+         Center(
+          child: Stack(
+           children: [
+            CircleAvatar(
+             radius: 52,
+             backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl!) : null,
+             child: avatarUrl == null ? const Icon(Icons.person, size: 48) : null,
+            ),
+            Positioned(
+             bottom: 0,
+             right: 0,
+             child: IconButton.filled(
+              onPressed: pickAvatar,
+              icon: const Icon(Icons.camera_alt),
+             ),
+            ),
+           ],
+          ),
+         ),
+         const SizedBox(height: 18),
+         TextField(
+          controller: name,
+          maxLength: 40,
+          decoration: InputDecoration(labelText: tr('الاسم الظاهر', 'Display name')),
+         ),
+         const SizedBox(height: 14),
+         TextField(
+          controller: bio,
+          maxLength: 300,
+          maxLines: 5,
+          decoration: InputDecoration(labelText: tr('السيرة الذاتية', 'Bio')),
+         ),
+         const SizedBox(height: 20),
+         FilledButton(
+          onPressed: saving ? null : save,
+          child: saving
+           ? const CircularProgressIndicator()
+           : Text(tr('حفظ التغييرات', 'Save changes')),
+         ),
+        ],
+       ),
+   ),
+  );
+ }
+
 }
 
 class AssetsScreen extends StatefulWidget{
