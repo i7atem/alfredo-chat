@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'l10n/app_localizations.dart';
 import 'package:country_picker/country_picker.dart';
 import 'package:phone_numbers_parser/phone_numbers_parser.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -22,6 +24,13 @@ class AlfredoChatApp extends StatelessWidget {
     builder: (context, mode, _) => MaterialApp(
     debugShowCheckedModeBanner: false,
     title: 'ALFREDO CHAT',
+    localizationsDelegates: const [
+      AppLocalizations.delegate,
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
+    supportedLocales: AppLocalizations.supportedLocales,
     themeMode: mode,
     theme: AppTheme.light,
     darkTheme: AppTheme.dark,
