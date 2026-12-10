@@ -47,7 +47,7 @@ class AppDataService {
   }
 
   Future<void> joinRoom(String roomId) async {
-    await _db.from('room_members').upsert({'room_id': roomId, 'user_id': userId, 'member_role': 'listener'}, onConflict: 'room_id,user_id');
+    await _db.rpc('join_room', params: {'p_room_id': roomId});
   }
 
   Future<void> leaveRoom(String roomId) async {
