@@ -143,10 +143,10 @@ class AppDataService {
     return posts;
   }
 
-  Future<void> createPost(String body) async {
+  Future<void> createPost(String body, {String? mediaUrl}) async {
     final text = body.trim();
-    if (text.isEmpty) return;
-    await _db.from('posts').insert({'author_id': userId, 'body': text});
+    if (text.isEmpty && (mediaUrl == null || mediaUrl.isEmpty)) return;
+    await _db.from('posts').insert({'author_id': userId, 'body': text, 'media_url': mediaUrl});
   }
 
   Future<void> togglePostLike(String postId, bool currentlyLiked) async {
