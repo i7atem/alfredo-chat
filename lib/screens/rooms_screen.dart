@@ -76,8 +76,8 @@ class VoiceRoomScreen extends StatefulWidget {
   @override State<VoiceRoomScreen> createState()=>_VoiceRoomScreenState();
 }
 class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
-  final data=AppDataService.instance; bool busy=false, audioReady=false, micOn=false; String? audioError;
-  @override void initState(){super.initState();connectAudio();}
+  final data=AppDataService.instance; bool busy=false, audioReady=false, micOn=false; String? audioError; RealtimeChannel? roomChannel;
+  @override void initState(){super.initState();roomChannel=Supabase.instance.client.channel('room-members-'+widget.room['id'].toString()).onPostgresChanges(event:PostgresChangeEvent.all,schema:'public',table:'room_members',filter:PostgresChangeFilter(type:PostgresChangeFilterType.eq,column:'room_id',value:widget.room['id']),callback:(payload){refreshRoom();}).subscribe();connectAudio();}
   Future<void> connectAudio({bool enableMic=false}) async{if(mounted)setState(() {audioReady=false;micOn=false;});try{await VoiceAudioService.instance.connect(widget.room['id'],enableMicrophone:enableMic);if(mounted)setState(() {audioReady=true;audioError=null;micOn=enableMic;});}catch(e){if(mounted)setState(() {audioReady=false;audioError=e.toString();});}}
   Future<void> refreshRoom() async{try{final list=await data.fetchRooms();final found=list.firstWhere((r)=>r['id']==widget.room['id']);if(mounted)setState(()=>widget.room.addAll(found));}catch(_){}}
   String tr(String a,String b)=>widget.english?b:a;
@@ -130,14 +130,14 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     catch(e){notice(tr('المقعد غير متاح أو محجوز.','Seat unavailable or already taken.'));}
     finally{if(mounted)setState(()=>busy=false);}
   }
-  Future<void> toggleMic() async{try{if(!audioReady)await connectAudio();await VoiceAudioService.instance.setMicrophoneEnabled(!micOn);if(mounted)setState(()=>micOn=!micOn);}catch(e){notice(e.toString());}}
+  Future<void> toggleMic() async{if(micOn){try{await VoiceAudioService.instance.setMicrophoneEnabled(false);if(mounted)setState(()=>micOn=false);}catch(e){notice(e.toString());}}else{await connectAudio(enableMic:true);if(audioError!=null)notice(audioError!);}}
   Future<void> leave() async{try{await VoiceAudioService.instance.disconnect();await data.leaveRoom(widget.room['id']);}catch(_){}if(mounted)Navigator.pop(context);}
-  @override void dispose(){VoiceAudioService.instance.disconnect();super.dispose();}
+  @override void dispose(){if(roomChannel!=null)Supabase.instance.client.removeChannel(roomChannel!);VoiceAudioService.instance.disconnect();super.dispose();}
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   @override Widget build(BuildContext context){
     final count=micCount; final members=List<Map<String,dynamic>>.from(widget.room['members'] as List? ?? const []); final seats=<int,Map<String,dynamic>>{}; for(final m in members){final n=m['seat_number'];if(n is int)seats[n]=m;}
     return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
-      backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(widget.room['name']??''),actions:[if(widget.isOwner)IconButton(onPressed:manageMembers,icon:const Icon(Icons.people_alt)),if(widget.isOwner)IconButton(onPressed:manageSettings,icon:const Icon(Icons.settings))]),
+      backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(widget.room['name']??''),actions:[IconButton(onPressed:refreshRoom,icon:const Icon(Icons.refresh)),if(widget.isOwner)IconButton(onPressed:manageMembers,icon:const Icon(Icons.people_alt)),if(widget.isOwner)IconButton(onPressed:manageSettings,icon:const Icon(Icons.settings))]),
       body:Column(children:[
         if(audioError!=null)Padding(padding:const EdgeInsets.fromLTRB(18,8,18,0),child:Row(children:[Expanded(child:Text(tr('الصوت غير متصل: ','Audio not connected: ')+audioError!,style:const TextStyle(color:Colors.orangeAccent,fontSize:11))),TextButton(onPressed:()=>connectAudio(),child:Text(tr('إعادة الاتصال','Retry')))])),
         Container(width:double.infinity,margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF40347E),Color(0xFF192B49)])),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(widget.room['description']??''),const SizedBox(height:10),Text(tr('مقاعد المايك: ','Microphone seats: ')+count.toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))])),
