@@ -137,22 +137,54 @@ class AdminScreen extends StatefulWidget{
  @override State<AdminScreen> createState()=>_AdminScreenState();
 }
 class _AdminScreenState extends State<AdminScreen>{
- List<Map<String,dynamic>> members=[],reports=[];bool loading=true;
+ List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[];bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
  @override void initState(){super.initState();load();}
- Future<void> load()async{setState(()=>loading=true);try{final rows=await Supabase.instance.client.rpc('admin_list_members');final r=await Supabase.instance.client.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100);if(mounted)setState(() { members=List<Map<String,dynamic>>.from(rows); reports=List<Map<String,dynamic>>.from(r); });}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
+ Future<void> load()async{
+  setState(()=>loading=true);
+  try{
+   final db=Supabase.instance.client;
+   final rows=await db.rpc('admin_list_members');
+   final r=await db.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100);
+   final rs=await db.from('rooms').select('id,name,owner_id,status,mic_count').order('created_at',ascending:false).limit(100);
+   final gs=await db.from('gifts').select('id,name,coin_price,is_active').order('sort_order');
+   if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);});
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+  finally{if(mounted)setState(()=>loading=false);}
+ }
  Future<void> changeRole(Map<String,dynamic> m,String role)async{try{await Supabase.instance.client.rpc('set_member_role',params:{'p_user_id':m['user_id'],'p_role':role});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
  Future<void> changeReport(Map<String,dynamic> r,String status)async{try{await Supabase.instance.client.from('user_reports').update({'status':status,'resolved_at':status=='resolved'||status=='dismissed'?DateTime.now().toUtc().toIso8601String():null}).eq('id',r['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
- @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(tr('لوحة الإدارة','Admin panel')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(14),children:[
-  Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(16)),child:Text(tr('صلاحيتك: ','Your role: ')+widget.role,style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))),
-  const SizedBox(height:16),Text(tr('إدارة الأعضاء','Member management'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-  ...members.map((m)=>Card(color:_panel,child:ListTile(title:Text((m['display_name']??'Member').toString()),subtitle:Text('ID: '+(m['user_code']??'').toString()+' • '+(m['role']??'member').toString(),style:const TextStyle(color:_muted)),trailing:widget.role=='super_admin'||widget.role=='admin'?PopupMenuButton<String>(onSelected:(v)=>changeRole(m,v),itemBuilder:(_)=>[PopupMenuItem(value:'member',child:Text(tr('عضو','Member'))),PopupMenuItem(value:'support',child:Text(tr('دعم فني','Support'))),if(widget.role=='super_admin')const PopupMenuItem(value:'admin',child:Text('Admin'))]):null))),
-  const SizedBox(height:18),Text(tr('البلاغات','Reports'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-  if(reports.isEmpty)Padding(padding:const EdgeInsets.all(16),child:Text(tr('لا توجد بلاغات.','No reports.'))),
-  ...reports.map((r)=>Card(color:_panel,child:ListTile(title:Text((r['reason']??'').toString()),subtitle:Text((r['status']??'open').toString(),style:const TextStyle(color:_muted)),trailing:PopupMenuButton<String>(onSelected:(v)=>changeReport(r,v),itemBuilder:(_)=>[PopupMenuItem(value:'reviewing',child:Text(tr('قيد المراجعة','Reviewing'))),PopupMenuItem(value:'resolved',child:Text(tr('تم الحل','Resolved'))),PopupMenuItem(value:'dismissed',child:Text(tr('رفض البلاغ','Dismiss')))])))),
- ])));
+ Future<void> changeRoom(Map<String,dynamic> room,String status)async{try{await Supabase.instance.client.from('rooms').update({'status':status}).eq('id',room['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+ Future<void> deleteRoom(Map<String,dynamic> room)async{try{await Supabase.instance.client.from('rooms').delete().eq('id',room['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+ Future<void> addGift()async{
+  final n=TextEditingController(),p=TextEditingController();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('إضافة هدية','Add gift')),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:n,decoration:InputDecoration(labelText:tr('اسم الهدية','Gift name'))),TextField(controller:p,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('السعر بالعملات','Price in coins')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إضافة','Add')))]));
+  if(ok==true){try{await Supabase.instance.client.from('gifts').insert({'name':n.text.trim(),'coin_price':int.parse(p.text),'sort_order':gifts.length+1,'is_active':true});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  n.dispose();p.dispose();
+ }
+ Future<void> toggleGift(Map<String,dynamic> g)async{await Supabase.instance.client.from('gifts').update({'is_active':!(g['is_active']==true)}).eq('id',g['id']);await load();}
+ Future<void> adjustWallet(Map<String,dynamic> m,int sign)async{
+  final amount=TextEditingController(),reason=TextEditingController();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تعديل رصيد العضو','Adjust member balance')),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:amount,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('المبلغ','Amount'))),TextField(controller:reason,maxLength:300,decoration:InputDecoration(labelText:tr('سبب العملية','Reason')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تأكيد','Confirm')))]));
+  if(ok==true){try{await Supabase.instance.client.rpc('admin_adjust_wallet',params:{'p_user_id':m['user_id'],'p_amount_delta':sign*int.parse(amount.text),'p_reason':reason.text.trim()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تعديل الرصيد.','Balance updated.'))));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  amount.dispose();reason.dispose();
+ }
+ @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
+  backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(tr('لوحة الإدارة','Admin panel')),actions:[if(widget.role=='admin'||widget.role=='super_admin')IconButton(onPressed:addGift,icon:const Icon(Icons.card_giftcard)),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
+  body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(14),children:[
+   Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(16)),child:Text(tr('صلاحيتك: ','Your role: ')+widget.role,style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))),
+   const SizedBox(height:16),Text(tr('إدارة الأعضاء','Member management'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+   ...members.map((m)=>Card(color:_panel,child:ListTile(title:Text((m['display_name']??'Member').toString()),subtitle:Text('ID: '+(m['user_code']??'').toString()+' • '+(m['role']??'member').toString(),style:const TextStyle(color:_muted)),trailing:PopupMenuButton<String>(onSelected:(v){if(v=='credit')adjustWallet(m,1);else if(v=='debit')adjustWallet(m,-1);else changeRole(m,v);},itemBuilder:(_)=>[if(widget.role=='admin'||widget.role=='super_admin')... [PopupMenuItem(value:'member',child:Text(tr('عضو','Member'))),PopupMenuItem(value:'support',child:Text(tr('دعم فني','Support')))],if(widget.role=='super_admin')const PopupMenuItem(value:'admin',child:Text('Admin')),if(widget.role=='super_admin')PopupMenuItem(value:'credit',child:Text(tr('إضافة رصيد','Credit wallet'))),if(widget.role=='super_admin')PopupMenuItem(value:'debit',child:Text(tr('خصم رصيد','Debit wallet')))])))),
+   const SizedBox(height:18),Text(tr('إدارة الرومات','Room management'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+   ...rooms.map((r)=>Card(color:_panel,child:ListTile(title:Text((r['name']??'').toString()),subtitle:Text((r['status']??'').toString()+' • '+(r['mic_count']??8).toString()+' mics',style:const TextStyle(color:_muted)),trailing:PopupMenuButton<String>(onSelected:(v){if(v=='delete')deleteRoom(r);else changeRoom(r,v);},itemBuilder:(_)=>[PopupMenuItem(value:'open',child:Text(tr('فتح الغرفة','Open room'))),PopupMenuItem(value:'closed',child:Text(tr('إغلاق الغرفة','Close room'))),PopupMenuItem(value:'suspended',child:Text(tr('تعليق الغرفة','Suspend room'))),PopupMenuItem(value:'delete',child:Text(tr('حذف الغرفة','Delete room')))])))),
+   const SizedBox(height:18),Text(tr('كتالوج الهدايا','Gift catalog'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+   ...gifts.map((g)=>Card(color:_panel,child:SwitchListTile(value:g['is_active']==true,onChanged:(_)=>toggleGift(g),title:Text((g['name']??'').toString()),subtitle:Text((g['coin_price']??0).toString()+' coins',style:const TextStyle(color:_muted))))),
+   const SizedBox(height:18),Text(tr('البلاغات','Reports'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+   if(reports.isEmpty)Padding(padding:const EdgeInsets.all(16),child:Text(tr('لا توجد بلاغات.','No reports.'))),
+   ...reports.map((r)=>Card(color:_panel,child:ListTile(title:Text((r['reason']??'').toString()),subtitle:Text((r['status']??'open').toString(),style:const TextStyle(color:_muted)),trailing:PopupMenuButton<String>(onSelected:(v)=>changeReport(r,v),itemBuilder:(_)=>[PopupMenuItem(value:'reviewing',child:Text(tr('قيد المراجعة','Reviewing'))),PopupMenuItem(value:'resolved',child:Text(tr('تم الحل','Resolved'))),PopupMenuItem(value:'dismissed',child:Text(tr('رفض البلاغ','Dismiss')))])))),
+  ])
+ ));
 }
-
 class NotificationsScreen extends StatefulWidget{
  const NotificationsScreen({super.key,required this.english});final bool english;
  @override State<NotificationsScreen> createState()=>_NotificationsScreenState();
