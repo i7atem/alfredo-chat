@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/app_data_service.dart';
+import '../services/voice_audio_service.dart';
 
 const _bg = Color(0xFF0B1020), _panel = Color(0xFF151D33), _purple = Color(0xFF8872FF), _gold = Color(0xFFE7C77A), _muted = Color(0xFF98A4BE);
 
@@ -46,7 +47,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
     if(ok==true){try{await data.deleteRoom(r['id']);await load();}catch(e){notice(e.toString());}}
   }
   Future<void> enter(Map<String,dynamic> r) async {
-    try{if(r['owner_id']!=uid)await data.joinRoom(r['id']);if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>VoiceRoomScreen(room:r,english:widget.english,isOwner:r['owner_id']==uid)));await load();}
+    try{if(r['owner_id']!=uid)await data.joinRoom(r['id']);final fresh=await data.fetchRooms();final updated=fresh.firstWhere((x)=>x['id']==r['id']);if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>VoiceRoomScreen(room:updated,english:widget.english,isOwner:r['owner_id']==uid)));await load();}
     catch(e){notice(e.toString());}
   }
   @override Widget build(BuildContext context){
@@ -75,7 +76,10 @@ class VoiceRoomScreen extends StatefulWidget {
   @override State<VoiceRoomScreen> createState()=>_VoiceRoomScreenState();
 }
 class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
-  final data=AppDataService.instance; bool busy=false;
+  final data=AppDataService.instance; bool busy=false, audioReady=false, micOn=false; String? audioError;
+  @override void initState(){super.initState();connectAudio();}
+  Future<void> connectAudio({bool enableMic=false}) async{try{await VoiceAudioService.instance.connect(widget.room['id'],enableMicrophone:enableMic);if(mounted)setState(()=>{audioReady=true,audioError=null,micOn=enableMic});}catch(e){if(mounted)setState(()=>audioError=e.toString());}}
+  Future<void> refreshRoom() async{try{final list=await data.fetchRooms();final found=list.firstWhere((r)=>r['id']==widget.room['id']);if(mounted)setState(()=>widget.room.addAll(found));}catch(_){}}
   String tr(String a,String b)=>widget.english?b:a;
   int get micCount=>widget.room['mic_count'] as int;
   Future<void> changeMics() async{
@@ -85,20 +89,23 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   }
   Future<void> takeSeat(int n) async{
     if(busy)return;setState(()=>busy=true);
-    try{await Supabase.instance.client.rpc('take_room_seat',params:{'p_room_id':widget.room['id'],'p_seat_number':n});notice(tr('تم حجز المقعد. الصوت المباشر قيد ربط خادم الصوت.','Seat reserved. Live audio server is being connected.'));}
+    try{await Supabase.instance.client.rpc('take_room_seat',params:{'p_room_id':widget.room['id'],'p_seat_number':n});await refreshRoom();await connectAudio(enableMic:true);if(audioError==null)notice(tr('تم حجز المقعد وتشغيل المايك.','Seat reserved and microphone enabled.'));}
     catch(e){notice(tr('المقعد غير متاح أو محجوز.','Seat unavailable or already taken.'));}
     finally{if(mounted)setState(()=>busy=false);}
   }
-  Future<void> leave() async{try{await data.leaveRoom(widget.room['id']);}catch(_){}if(mounted)Navigator.pop(context);}
+  Future<void> toggleMic() async{try{if(!audioReady)await connectAudio();await VoiceAudioService.instance.setMicrophoneEnabled(!micOn);if(mounted)setState(()=>micOn=!micOn);}catch(e){notice(e.toString());}}
+  Future<void> leave() async{try{await VoiceAudioService.instance.disconnect();await data.leaveRoom(widget.room['id']);}catch(_){}if(mounted)Navigator.pop(context);}
+  @override void dispose(){VoiceAudioService.instance.disconnect();super.dispose();}
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   @override Widget build(BuildContext context){
-    final count=micCount;
+    final count=micCount; final members=List<Map<String,dynamic>>.from(widget.room['members'] as List? ?? const []); final seats=<int,Map<String,dynamic>>{}; for(final m in members){final n=m['seat_number'];if(n is int)seats[n]=m;}
     return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
       backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(widget.room['name']??''),actions:[if(widget.isOwner)IconButton(onPressed:changeMics,icon:const Icon(Icons.settings))]),
       body:Column(children:[
+        if(audioError!=null)Padding(padding:const EdgeInsets.fromLTRB(18,8,18,0),child:Text(tr('الصوت غير متصل: ','Audio not connected: ')+audioError!,style:const TextStyle(color:Colors.orangeAccent,fontSize:11))),
         Container(width:double.infinity,margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF40347E),Color(0xFF192B49)])),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(widget.room['description']??''),const SizedBox(height:10),Text(tr('مقاعد المايك: ','Microphone seats: ')+count.toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))])),
-        Expanded(child:GridView.builder(padding:const EdgeInsets.all(18),itemCount:count,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4,crossAxisSpacing:12,mainAxisSpacing:16,childAspectRatio:.8),itemBuilder:(c,i)=>InkWell(onTap:()=>takeSeat(i+1),child:Column(children:[Container(width:58,height:58,decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:_purple)),child:const Icon(Icons.add,color:_gold)),const SizedBox(height:6),Text(tr('مقعد ','Seat ')+(i+1).toString(),style:const TextStyle(color:_muted,fontSize:11))])))),
-        Padding(padding:const EdgeInsets.all(18),child:Row(children:[Expanded(child:FilledButton.icon(onPressed:leave,icon:const Icon(Icons.call_end),label:Text(tr('مغادرة الغرفة','Leave room')))),if(widget.isOwner)IconButton(onPressed:changeMics,icon:const Icon(Icons.tune,color:_gold))]))
+        Expanded(child:GridView.builder(padding:const EdgeInsets.all(18),itemCount:count,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4,crossAxisSpacing:12,mainAxisSpacing:16,childAspectRatio:.8),itemBuilder:(c,i){final no=i+1;final member=seats[no];final p=member?['profile'] as Map<String,dynamic>?;final name=p?['display_name']?.toString()??tr('مقعد فارغ','Empty seat');return InkWell(onTap:member==null?()=>takeSeat(no):null,child:Column(children:[Container(width:58,height:58,decoration:BoxDecoration(color:member==null?_panel:_purple.withOpacity(.25),borderRadius:BorderRadius.circular(18),border:Border.all(color:member==null?_purple:_gold)),child:Icon(member==null?Icons.add:Icons.person,color:member==null?_gold:Colors.white)),const SizedBox(height:6),Text(name, maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted,fontSize:10))]));})),
+        Padding(padding:const EdgeInsets.all(18),child:Row(children:[Expanded(child:FilledButton.icon(onPressed:audioReady?toggleMic:null,icon:Icon(micOn?Icons.mic:Icons.mic_off),label:Text(micOn?tr('إيقاف المايك','Mute mic'):tr('تشغيل المايك','Turn on mic')))),const SizedBox(width:8),IconButton.filledTonal(onPressed:leave,icon:const Icon(Icons.call_end)),if(widget.isOwner)IconButton(onPressed:changeMics,icon:const Icon(Icons.tune,color:_gold))]))
       ])
     ));
   }
