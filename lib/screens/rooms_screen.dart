@@ -105,12 +105,29 @@ class VoiceRoomScreen extends StatefulWidget {
 }
 class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   final data=AppDataService.instance; final chatInput=TextEditingController();
-  bool busy=false, audioReady=false, micOn=false, following=false, sendingChat=false; int followerCount=0;
+  bool busy=false, audioReady=false, micOn=false, following=false, sendingChat=false, favorite=false; int followerCount=0;
   String? audioError; RealtimeChannel? roomChannel;
   @override void initState(){super.initState();roomChannel=Supabase.instance.client.channel('room-members-'+widget.room['id'].toString()).onPostgresChanges(event:PostgresChangeEvent.all,schema:'public',table:'room_members',filter:PostgresChangeFilter(type:PostgresChangeFilterType.eq,column:'room_id',value:widget.room['id']),callback:(payload){refreshRoom();}).subscribe();connectAudio();loadFollow();}
   @override void dispose(){chatInput.dispose();if(roomChannel!=null)Supabase.instance.client.removeChannel(roomChannel!);VoiceAudioService.instance.disconnect();super.dispose();}
-  Future<void> loadFollow()async{try{final value=await data.isFollowingRoom(widget.room['id']);final count=await data.roomFollowerCount(widget.room['id']);if(mounted)setState((){following=value;followerCount=count;});}catch(_){}}
+  Future<void> loadFollow()async{try{final value=await data.isFollowingRoom(widget.room['id']);final count=await data.roomFollowerCount(widget.room['id']);final fav=await Supabase.instance.client.from('room_favorites').select('room_id').eq('room_id',widget.room['id']).eq('user_id',uid).maybeSingle();if(mounted)setState((){following=value;followerCount=count;favorite=fav!=null;});}catch(_){}}
   Future<void> toggleFollow()async{final next=!following;try{await data.followRoom(widget.room['id'],next);final count=await data.roomFollowerCount(widget.room['id']);if(mounted)setState((){following=next;followerCount=count;});notice(next?tr('أصبحت تتابع الروم.','You are following this room.'):tr('تم إلغاء متابعة الروم.','Room unfollowed.'));}catch(e){notice(e.toString());}}
+  Future<void> showMoreRoomTools()async{
+    await showModalBottomSheet(context:context,backgroundColor:_panel,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
+      ListTile(leading:Icon(favorite?Icons.favorite:Icons.favorite_border,color:_gold),title:Text(favorite?tr('إزالة من المفضلة','Remove favorite'):tr('إضافة للمفضلة','Add to favorites')),onTap:()async{Navigator.pop(ctx);try{await data.toggleRoomFavorite(widget.room['id'],!favorite);if(mounted)setState(()=>favorite=!favorite);}catch(e){notice(e.toString());}}),
+      ListTile(leading:const Icon(Icons.leaderboard,color:_gold),title:Text(tr('أكثر الداعمين','Top supporters')),onTap:(){Navigator.pop(ctx);showTopSupporters();}),
+      if(widget.isOwner)ListTile(leading:const Icon(Icons.history,color:_gold),title:Text(tr('سجل نشاط الروم','Room activity log')),onTap:(){Navigator.pop(ctx);showRoomLog();}),
+      if(widget.isOwner)ListTile(leading:const Icon(Icons.emoji_events,color:_gold),title:Text(tr('إنشاء تحدٍ','Create challenge')),onTap:(){Navigator.pop(ctx);createRoomChallenge();}),
+    ])));
+  }
+  Future<void> showTopSupporters()async{
+    try{final rows=await Supabase.instance.client.from('gift_events').select('sender_id,total_coins').eq('room_id',widget.room['id']);final totals=<String,int>{};for(final row in rows){final id=row['sender_id'].toString();totals[id]=(totals[id]??0)+(row['total_coins'] as num).toInt();}final sorted=totals.entries.toList()..sort((a,b)=>b.value.compareTo(a.value));if(!mounted)return;showModalBottomSheet(context:context,backgroundColor:_panel,builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[Padding(padding:const EdgeInsets.all(16),child:Text(tr('أكثر الداعمين للروم','Top room supporters'),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18))),...sorted.take(20).map((e)=>ListTile(leading:const Icon(Icons.diamond,color:_gold),title:Text(e.key.substring(0,8)),trailing:Text('${e.value} 💎')))])));}catch(e){notice(e.toString());}
+  }
+  Future<void> showRoomLog()async{
+    try{final rows=await Supabase.instance.client.from('room_activity_log').select('event_type,details,created_at,user_id').eq('room_id',widget.room['id']).order('created_at',ascending:false).limit(80);if(!mounted)return;showModalBottomSheet(context:context,backgroundColor:_panel,builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[Padding(padding:const EdgeInsets.all(16),child:Text(tr('سجل نشاط الروم','Room activity log'),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18))),...rows.map((e)=>ListTile(leading:const Icon(Icons.history,color:_gold),title:Text(e['event_type'].toString()),subtitle:Text(e['details']?.toString()??''),trailing:Text(e['created_at'].toString().substring(0,16),style:const TextStyle(fontSize:9))))])));}catch(e){notice(e.toString());}
+  }
+  Future<void> createRoomChallenge()async{
+    final title=TextEditingController(),description=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تحدي جديد','New challenge')),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:title,decoration:InputDecoration(labelText:tr('عنوان التحدي','Challenge title'))),TextField(controller:description,decoration:InputDecoration(labelText:tr('الوصف','Description')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إنشاء','Create')))]));if(ok==true&&title.text.trim().length>=2){try{await Supabase.instance.client.from('room_challenges').insert({'room_id':widget.room['id'],'title':title.text.trim(),'description':description.text.trim(),'created_by':uid});notice(tr('تم إنشاء التحدي.','Challenge created.'));}catch(e){notice(e.toString());}}title.dispose();description.dispose();
+  }
   Future<void> sendRoomText()async{if(chatInput.text.trim().isEmpty||sendingChat)return;final value=chatInput.text;chatInput.clear();setState(()=>sendingChat=true);try{await data.sendRoomMessage(widget.room['id'],value);}catch(e){notice(e.toString());}finally{if(mounted)setState(()=>sendingChat=false);}}
   Future<void> pushToTalk(bool enabled)async{if(!hasSeat||!audioReady)return;try{await VoiceAudioService.instance.setMicrophoneEnabled(enabled);await data.setRoomMicMuted(widget.room['id'],!enabled);if(mounted)setState(()=>micOn=enabled);}catch(e){notice(e.toString());}}
   Future<void> connectAudio({bool enableMic=false}) async{if(mounted)setState(() {audioReady=false;micOn=false;});try{await VoiceAudioService.instance.connect(widget.room['id'],enableMicrophone:enableMic);if(mounted)setState(() {audioReady=true;audioError=null;micOn=enableMic;});}catch(e){if(mounted)setState(() {audioReady=false;audioError=e.toString();});}}
@@ -124,7 +141,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     final description=TextEditingController(text:widget.room['description']?.toString()??'');
     final welcome=TextEditingController(text:widget.room['welcome_message']?.toString()??'');
     final announcement=TextEditingController(text:widget.room['announcement']?.toString()??'');
-    int count=micCount; String backgroundKey=widget.room['background_key']?.toString()??'aurora'; bool isPublic=widget.room['is_public']!=false; String status=widget.room['status']?.toString()??'open';
+    int count=micCount; String backgroundKey=widget.room['background_key']?.toString()??'aurora'; bool isPublic=widget.room['is_public']!=false; String status=widget.room['status']?.toString()??'open'; String effect=widget.room['entrance_effect']?.toString()??'none'; String frame=widget.room['mic_frame']?.toString()??'default';
     final saved=await showModalBottomSheet<bool>(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(ctx)=>StatefulBuilder(builder:(ctx,ss)=>Padding(
       padding:EdgeInsets.fromLTRB(20,20,20,MediaQuery.of(ctx).viewInsets.bottom+20),
       child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -161,12 +178,14 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
             if(picked!=null)ss(()=>backgroundKey=picked);
           },
         ),
+        DropdownButtonFormField<String>(value:effect,decoration:InputDecoration(labelText:tr('مؤثر الدخول','Entrance effect')),items:['none','sparkle','gold','purple'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>ss(()=>effect=v??'none')),
+        DropdownButtonFormField<String>(value:frame,decoration:InputDecoration(labelText:tr('إطار المايك','Microphone frame')),items:['default','gold','purple','diamond'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>ss(()=>frame=v??'default')),
         SwitchListTile(value:isPublic,onChanged:(v)=>ss(()=>isPublic=v),title:Text(tr('غرفة عامة','Public room'))),
         DropdownButtonFormField<String>(value:status,decoration:InputDecoration(labelText:tr('حالة الغرفة','Room status')),items:[DropdownMenuItem(value:'open',child:Text(tr('مفتوحة','Open'))),DropdownMenuItem(value:'closed',child:Text(tr('مغلقة','Closed')))],onChanged:(v)=>ss(()=>status=v??'open')),
         FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ التغييرات','Save changes')))
       ]),
     )));
-    if(saved==true){try{await data.updateRoomDetails(widget.room['id'],name:name.text,description:description.text,micCount:count,isPublic:isPublic,status:status,backgroundKey:backgroundKey=='default'?'aurora':backgroundKey);await Supabase.instance.client.from('rooms').update({'welcome_message':welcome.text.trim(),'announcement':announcement.text.trim()}).eq('id',widget.room['id']).eq('owner_id',uid);await refreshRoom();if(mounted)setState((){});}catch(e){notice(e.toString());}}
+    if(saved==true){try{await data.updateRoomDetails(widget.room['id'],name:name.text,description:description.text,micCount:count,isPublic:isPublic,status:status,backgroundKey:backgroundKey=='default'?'aurora':backgroundKey);await Supabase.instance.client.from('rooms').update({'welcome_message':welcome.text.trim(),'announcement':announcement.text.trim(),'entrance_effect':effect,'mic_frame':frame}).eq('id',widget.room['id']).eq('owner_id',uid);await refreshRoom();if(mounted)setState((){});}catch(e){notice(e.toString());}}
     name.dispose();description.dispose();welcome.dispose();announcement.dispose();
   }
   Future<void> manageMembers() async{
@@ -239,7 +258,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
           _bottomControl(micOn?Icons.mic:Icons.mic_off,micOn?tr('كتم','Mute'):tr('فتح','Unmute'),audioReady&&hasSeat?toggleMic:null),
           if(hasSeat&&!micOn)GestureDetector(onLongPressStart:(_)=>pushToTalk(true),onLongPressEnd:(_)=>pushToTalk(false),child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:_purple.withOpacity(.24),borderRadius:BorderRadius.circular(12),border:Border.all(color:_purple)),child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.touch_app,color:_gold),Text(tr('اضغط مطولاً','Hold to talk'),style:const TextStyle(fontSize:9))]))),
           _bottomControl(Icons.tune,tr('الإعدادات','Settings'),widget.isOwner?manageSettings:null),
-          _bottomControl(Icons.more_horiz,tr('المزيد','More'),widget.isOwner?manageMembers:null),
+          _bottomControl(Icons.more_horiz,tr('المزيد','More'),showMoreRoomTools),
           IconButton.filledTonal(onPressed:leave,icon:const Icon(Icons.call_end,color:Colors.redAccent))
         ])))
       ])
