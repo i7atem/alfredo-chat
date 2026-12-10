@@ -6,7 +6,7 @@ import '../services/app_theme.dart';
 import '../services/app_data_service.dart';
 import 'rooms_screen.dart';
 
-const _bg=Color(0xFF0B1020),_panel=Color(0xFF151D33),_purple=Color(0xFF8872FF),_gold=Color(0xFFE7C77A),_muted=Color(0xFF98A4BE);
+const _bg=Color(0xFF12051F),_panel=Color(0xFF241039),_purple=Color(0xFFB64BFA),_gold=Color(0xFFFFD36E),_muted=Color(0xFFB9A8C9);
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
