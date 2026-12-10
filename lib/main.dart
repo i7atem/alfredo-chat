@@ -23,31 +23,8 @@ class AlfredoChatApp extends StatelessWidget {
     debugShowCheckedModeBanner: false,
     title: 'ALFREDO CHAT',
     themeMode: mode,
-    theme: ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: const Color(0xFFFFF8FD),
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF7B35B8), brightness: Brightness.light, surface: const Color(0xFFFFFCFF)),
-      appBarTheme: const AppBarTheme(backgroundColor: Color(0xFFFFF5FC), foregroundColor: Color(0xFF271034), elevation: 0),
-      cardTheme: CardThemeData(color: Colors.white, elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20)))),
-    ),
-    darkTheme: ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: const Color(0xFF030303),
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFB65CFF), brightness: Brightness.dark, surface: const Color(0xFF0B0B0D), primary: const Color(0xFFB65CFF), secondary: const Color(0xFFFFD36E)),
-      appBarTheme: const AppBarTheme(backgroundColor: Color(0xFF030303), foregroundColor: Colors.white, elevation: 0),
-      cardTheme: CardThemeData(color: Color(0xFF0B0B0D), elevation: 0, shape: RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(20)))),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: const Color(0xFF111114),
-        hintStyle: const TextStyle(color: Color(0xFF8792AA)),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF343039))),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFC06BFF), width: 1.6)),
-      ),
-    ),
+    theme: AppTheme.light,
+    darkTheme: AppTheme.dark,
     home: const WelcomeScreen(),
   ));
 }
