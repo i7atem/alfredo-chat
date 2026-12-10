@@ -82,6 +82,8 @@ class _CreateCommunityBannerScreenState extends State<CreateCommunityBannerScree
   XFile? image;DateTime? date;TimeOfDay? time;bool saving=false;
   String tr(String a,String b)=>widget.english?b:a;
   Future<void> chooseImage()async{final x=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:86,maxWidth:1800);if(x!=null&&mounted)setState(()=>image=x);}
+  Future<void> chooseDate()async{final d=await showDatePicker(context:context,initialDate:DateTime.now().add(const Duration(days:1)),firstDate:DateTime.now(),lastDate:DateTime.now().add(const Duration(days:365)));if(d!=null&&mounted)setState(()=>date=d);}
+  Future<void> chooseTime()async{final t=await showTimePicker(context:context,initialTime:TimeOfDay.now());if(t!=null&&mounted)setState(()=>time=t);}
   Future<void> publish()async{
     if(title.text.trim().length<2||image==null||date==null||time==null||venue.text.trim().isEmpty){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('أكمل العنوان والصورة والتاريخ والوقت والمكان.','Add title, image, date, time and venue.'))));return;}
     setState(()=>saving=true);
@@ -103,7 +105,11 @@ class _CreateCommunityBannerScreenState extends State<CreateCommunityBannerScree
     TextField(controller:venue,decoration:InputDecoration(labelText:tr('اسم الغرفة أو مكان الحفلة','Room or event location'))),
     OutlinedButton.icon(onPressed:chooseImage,icon:const Icon(Icons.image),label:Text(image==null?tr('اختيار صورة البنر','Choose banner image'):tr('تغيير الصورة','Change image'))),
     if(image!=null)Image.file(File(image!.path),height:180,fit:BoxFit.cover),
-    Row(children:[Expanded(child:OutlinedButton(onPressed:()async{final d=await showDatePicker(context:context,initialDate:DateTime.now().add(const Duration(days:1)),firstDate:DateTime.now(),lastDate:DateTime.now().add(const Duration(days:365)));if(d!=null)setState(()=>date=d);},child:Text(date==null?tr('التاريخ','Date'):'${date!.year}-${date!.month}-${date!.day}'))),Expanded(child:OutlinedButton(onPressed:()async{final t=await showTimePicker(context:context,initialTime:TimeOfDay.now());if(t!=null)setState(()=>time=t);},child:Text(time?.format(context)??tr('الوقت','Time')))]),
+    Row(children:[
+      Expanded(child:OutlinedButton(onPressed:chooseDate,child:Text(date==null?tr('التاريخ','Date'):'${date!.year}-${date!.month}-${date!.day}'))),
+      const SizedBox(width:8),
+      Expanded(child:OutlinedButton(onPressed:chooseTime,child:Text(time?.format(context)??tr('الوقت','Time'))),
+    ]),
     const SizedBox(height:16),FilledButton(onPressed:saving?null:publish,child:saving?const CircularProgressIndicator():Text(tr('نشر الإعلان','Publish banner')))
   ])));
 }

@@ -7,6 +7,9 @@ import '../services/app_theme.dart';
 import '../services/app_data_service.dart';
 import '../widgets/home_dashboard.dart' show HomeDashboard;
 import 'rooms_screen.dart';
+import 'community_screen.dart';
+import 'message_requests_screen.dart';
+import 'follow_lists_screen.dart';
 
 const _bg=Color(0xFF050308),_panel=Color(0xFF100B18),_purple=Color(0xFFB65CFF),_gold=Color(0xFFFFD36E),_muted=Color(0xFFC6B9D3);
 
@@ -42,6 +45,7 @@ class _HomeScreenState extends State<HomeScreen>{
   }
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   void openRooms()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>RoomsScreen(english:en)));
+  void openCommunity()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CommunityScreen(english:en)));
   Future<void> openConversation(Map<String,dynamic> conversation) async{
     final person=conversation['person'] as Map<String,dynamic>?;
     if(person==null)return;
@@ -132,6 +136,7 @@ class _HomeScreenState extends State<HomeScreen>{
     onLanguage:()=>setState(()=>en=!en),
     onVip:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en))),
     onRefresh:loadAll,
+    onCommunity:openCommunity,
   );
   Widget searchMembers()=>MemberSearchPanel(english:en,onOpenChat:startChat);
   Widget roomsHub()=>RefreshIndicator(onRefresh:loadAll,child:ListView(padding:const EdgeInsets.only(bottom:18),children:[
