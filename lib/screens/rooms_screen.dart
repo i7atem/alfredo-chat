@@ -134,7 +134,8 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   Future<void> refreshRoom() async{try{final list=await data.fetchRooms();final found=list.firstWhere((r)=>r['id']==widget.room['id']);if(mounted)setState(()=>widget.room.addAll(found));}catch(_){}}
   String tr(String a,String b)=>widget.english?b:a;
   String get uid=>Supabase.instance.client.auth.currentUser!.id;
-  bool get hasSeat=>(widget.room['members'] as List? ?? const []).any((m)=>m is Map && m['user_id']==uid && m['seat_number']!=null);\n  bool get canManageMembers=>widget.isOwner||(widget.room['members'] as List? ?? const []).any((m)=>m is Map&&m['user_id']==uid&&(m['member_role']=='moderator'||m['member_role']=='assistant'));
+  bool get hasSeat=>(widget.room['members'] as List? ?? const []).any((m)=>m is Map && m['user_id']==uid && m['seat_number']!=null);
+  bool get canManageMembers=>widget.isOwner||(widget.room['members'] as List? ?? const []).any((m)=>m is Map&&m['user_id']==uid&&(m['member_role']=='moderator'||m['member_role']=='assistant'));
   int get micCount=>widget.room['mic_count'] as int;
   Future<void> manageSettings() async{
     final name=TextEditingController(text:widget.room['name']?.toString()??'');
@@ -265,6 +266,24 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       ])
     ));
   }
-  Widget _bottomControl(IconData icon,String label,VoidCallback? action)=>Expanded(child:InkWell(onTap:action,borderRadius:BorderRadius.circular(12),child:Padding(padding:const EdgeInsets.symmetric(vertical:8,horizontal:2),child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(icon,color:action==null?_muted:_gold,size:20),const SizedBox(height:3),Text(label,style:const TextStyle(fontSize:9),maxLines:1,overflow:TextOverflow.ellipsis)])))));
+  Widget _bottomControl(IconData icon,String label,VoidCallback? action) {
+    return Expanded(
+      child: InkWell(
+        onTap: action,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: action == null ? _muted : _gold, size: 20),
+              const SizedBox(height: 3),
+              Text(label, style: const TextStyle(fontSize: 9), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
 }
