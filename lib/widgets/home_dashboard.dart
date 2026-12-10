@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/home_visual_tokens.dart';
 
-class HomeDashboard extends StatefulWidget {
+// Main social dashboard, kept independent from account and voice services.\nclass HomeDashboard extends StatefulWidget {
   const HomeDashboard({
     super.key,
     required this.english,
