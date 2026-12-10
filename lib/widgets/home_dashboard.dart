@@ -1,0 +1,481 @@
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import '../theme/home_visual_tokens.dart';
+
+class HomeDashboard extends StatefulWidget {
+  const HomeDashboard({
+    super.key,
+    required this.english,
+    required this.account,
+    required this.profile,
+    required this.progress,
+    required this.rooms,
+    required this.people,
+    required this.loading,
+    required this.onOpenRooms,
+    required this.onSearch,
+    required this.onMessages,
+    required this.onMember,
+    required this.onNotifications,
+    required this.onLanguage,
+    required this.onRefresh,
+  });
+
+  final bool english;
+  final String account;
+  final Map<String, dynamic> profile, progress;
+  final List<Map<String, dynamic>> rooms, people;
+  final bool loading;
+  final VoidCallback onOpenRooms, onSearch, onMessages, onNotifications, onLanguage;
+  final Future<void> Function(Map<String, dynamic>) onMember;
+  final Future<void> Function() onRefresh;
+
+  @override
+  State<HomeDashboard> createState() => _HomeDashboardState();
+}
+
+class _HomeDashboardState extends State<HomeDashboard> {
+  bool demoMode = false;
+  String tr(String ar, String en) => widget.english ? en : ar;
+
+  static const _covers = [
+    'https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=900&q=85',
+    'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=900&q=85',
+    'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?w=900&q=85',
+    'https://images.unsplash.com/photo-1500375592092-40eb2168fd21?w=900&q=85',
+    'https://images.unsplash.com/photo-1448375240586-882707db888b?w=900&q=85',
+    'https://images.unsplash.com/photo-1509316785289-025f5b846b35?w=900&q=85',
+    'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=900&q=85',
+    'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=900&q=85',
+  ];
+
+  List<Map<String, dynamic>> get shownRooms => demoMode ? List.generate(8, (i) => {
+    'id': 'preview-room-$i',
+    'name': ['سوالف المساء','ليالي بغداد','مزاج رايق','أصدقاء للأبد','قهوة ووناسة','عالم الألعاب','صوت المطر','استراحة الأحبة'][i],
+    'description': 'مجتمع يجمعنا بالصوت',
+    'cover_url': _covers[i],
+    'member_count': 12 + i * 3,
+    'members': List.generate(3, (j) => {'profile': {'display_name': 'عضو ${i * 3 + j + 1}', 'avatar_url': 'https://i.pravatar.cc/100?img=${(i * 3 + j + 1)}'}}),
+    'id_seed': i,
+  }) : widget.rooms;
+
+  List<Map<String, dynamic>> get shownPeople => demoMode ? List.generate(20, (i) => {
+    'user_id': 'preview-user-$i',
+    'display_name': ['نور','ليان','سيف','زينب','علي','مريم','آدم','رُبى','حيدر','شهد','يوسف','رنا','كرار','لمى','مصطفى','تالا','حسن','فرح','عمر','دانا'][i],
+    'user_code': 'ALF${2300 + i}',
+    'avatar_url': 'https://i.pravatar.cc/120?img=${i + 1}',
+    'support_level': (i % 8) + 1,
+    'is_online': i % 3 != 0,
+  }) : widget.people;
+
+  Color get ink => Theme.of(context).brightness == Brightness.dark
+      ? HomeVisualTokens.ink : HomeVisualTokens.lightInk;
+  Color get muted => Theme.of(context).brightness == Brightness.dark
+      ? HomeVisualTokens.muted : HomeVisualTokens.lightMuted;
+  bool get light => Theme.of(context).brightness == Brightness.light;
+
+  @override
+  Widget build(BuildContext context) {
+    final rooms = shownRooms;
+    final people = shownPeople;
+    return Stack(
+      children: [
+        Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: light
+              ? [HomeVisualTokens.lightBackground, const Color(0xFFF1EEFF)]
+              : [HomeVisualTokens.midnightTop, HomeVisualTokens.midnightBottom],
+          ),
+        ))),
+        if (!light) ...[
+          _glow(const Color(0xFFFF4F9A).withOpacity(.20), const Alignment(-1.2, -.8), 220),
+          _glow(const Color(0xFF22E6C8).withOpacity(.13), const Alignment(1.2, -.1), 210),
+          _glow(const Color(0xFF7770FF).withOpacity(.16), const Alignment(.1, 1.1), 240),
+        ],
+        RefreshIndicator(
+          onRefresh: widget.onRefresh,
+          color: HomeVisualTokens.pink,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
+            children: [
+              _topBar(),
+              const SizedBox(height: 22),
+              _welcomeLine(),
+              const SizedBox(height: 18),
+              _sectionTitle(tr('الرومات المباشرة','Live rooms'), tr('اكتشف الأجواء الآن','Find your vibe')),
+              const SizedBox(height: 12),
+              if (rooms.isEmpty && !widget.loading) _emptyRooms(),
+              if (rooms.isNotEmpty) SizedBox(
+                height: 226,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: rooms.length > 8 ? 8 : rooms.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 13),
+                  itemBuilder: (context, index) => _roomCard(rooms[index], index),
+                ),
+              ),
+              if (widget.loading && rooms.isEmpty) _loadingRooms(),
+              const SizedBox(height: 24),
+              _sectionTitle(tr('أعضاء المجتمع','Community members'), tr('وجوه مألوفة وأصدقاء جدد','Friends and new faces')),
+              const SizedBox(height: 13),
+              if (people.isEmpty && !widget.loading) _emptyPeople(),
+              if (people.isNotEmpty) SizedBox(
+                height: 120,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: people.length > 20 ? 20 : people.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 14),
+                  itemBuilder: (_, i) => _person(people[i]),
+                ),
+              ),
+              const SizedBox(height: 22),
+              _sectionTitle(tr('مساحتك تبدأ من هنا','Make yourself at home'), tr('كل شيء قريب منك','Everything in one place')),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(child: _shortcut(
+                  title: tr('الغرف','Rooms'), subtitle: tr('ادخل الأجواء','Join the vibe'),
+                  icon: Icons.graphic_eq_rounded, colors: const [Color(0xFFFF4F9A),Color(0xFF9C4DAD)],
+                  onTap: widget.onOpenRooms,
+                )),
+                const SizedBox(width: 11),
+                Expanded(child: _shortcut(
+                  title: tr('المحادثات','Chats'), subtitle: tr('قرّب المسافات','Stay connected'),
+                  icon: Icons.forum_rounded, colors: const [Color(0xFF22B8C8),Color(0xFF4262B9)],
+                  onTap: widget.onMessages,
+                )),
+                const SizedBox(width: 11),
+                Expanded(child: _shortcut(
+                  title: tr('البحث','Search'), subtitle: tr('اكتشف أشخاصاً','Meet people'),
+                  icon: Icons.travel_explore_rounded, colors: const [Color(0xFFFFA45C),Color(0xFFB95E86)],
+                  onTap: widget.onSearch,
+                )),
+              ]),
+              if (demoMode) Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Text(tr('وضع المعاينة التجريبي: بيانات محلية فقط','Demo preview: local sample data only'),
+                  textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 10)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _glow(Color color, Alignment alignment, double size) => Align(
+    alignment: alignment,
+    child: ImageFiltered(
+      imageFilter: ui.ImageFilter.blur(sigmaX: 62, sigmaY: 62),
+      child: Container(width: size, height: size,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
+    ),
+  );
+
+  Widget _topBar() {
+    final avatar = widget.profile['avatar_url']?.toString();
+    final coins = widget.progress['wallet_balance'] ?? widget.progress['coins'] ?? widget.progress['coin_balance'] ?? 0;
+    return Row(children: [
+      GestureDetector(
+        onLongPress: kDebugMode ? () => setState(() => demoMode = !demoMode) : null,
+        child: _avatar(avatar, widget.account, 48, online: true),
+      ),
+      const SizedBox(width: 11),
+      Expanded(child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('مساء الخير،','Good evening,'), style: TextStyle(color: muted, fontSize: 12)),
+          Text(widget.account, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w800)),
+        ],
+      )),
+      _coinPill(coins.toString()),
+      const SizedBox(width: 7),
+      _roundAction(Icons.search_rounded, HomeVisualTokens.turquoise, widget.onSearch),
+      const SizedBox(width: 5),
+      _roundAction(Icons.notifications_none_rounded, HomeVisualTokens.pink, widget.onNotifications),
+    ]);
+  }
+
+  Widget _welcomeLine() => Container(
+    padding: const EdgeInsets.fromLTRB(18, 17, 18, 17),
+    decoration: _glass(radius: 25).copyWith(
+      gradient: LinearGradient(colors: light
+        ? [Colors.white, const Color(0xFFF7F1FF)]
+        : [const Color(0xDD302B6D), const Color(0xCC242052)]),
+      boxShadow: [BoxShadow(color: HomeVisualTokens.pink.withOpacity(light ? .06 : .12), blurRadius: 28, offset: const Offset(0, 12))],
+    ),
+    child: Row(children: [
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(tr('هنا تبدأ الحكايات','Every voice has a story'),
+          style: TextStyle(color: ink, fontWeight: FontWeight.w800, fontSize: 18)),
+        const SizedBox(height: 5),
+        Text(tr('انضم إلى مجتمعك وخلّ اللحظة أحلى','Find your people and make the moment yours'),
+          style: TextStyle(color: muted, fontSize: 11, height: 1.5)),
+        const SizedBox(height: 13),
+        _gradientButton(tr('استكشف الرومات','Explore rooms'), widget.onOpenRooms, compact: true),
+      ])),
+      const SizedBox(width: 8),
+      Container(width: 74, height: 74,
+        decoration: BoxDecoration(shape: BoxShape.circle,
+          color: HomeVisualTokens.pink.withOpacity(.12),
+          boxShadow: [BoxShadow(color: HomeVisualTokens.turquoise.withOpacity(.12), blurRadius: 22)],
+        ),
+        child: const Icon(Icons.graphic_eq_rounded, size: 42, color: HomeVisualTokens.pink)),
+    ]),
+  );
+
+  Widget _sectionTitle(String title, String subtitle) => Row(children: [
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w800)),
+      Text(subtitle, style: TextStyle(color: muted, fontSize: 10)),
+    ])),
+    if (title == tr('الرومات المباشرة','Live rooms'))
+      TextButton(onPressed: widget.onOpenRooms, child: Text(tr('عرض الكل','See all'))),
+  ]);
+
+  Widget _roomCard(Map<String, dynamic> room, int index) {
+    final id = (room['id'] ?? room['id_seed'] ?? index).toString();
+    final members = (room['members'] as List?)?.cast<Map<String, dynamic>>() ?? const <Map<String, dynamic>>[];
+    final cover = room['cover_url']?.toString() ?? '';
+    final palette = HomeVisualTokens.roomGradients[id.hashCode.abs() % HomeVisualTokens.roomGradients.length];
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: reduceMotion ? 1 : .94, end: 1),
+      duration: reduceMotion ? Duration.zero : Duration(milliseconds: 230 + (index * 28)),
+      curve: Curves.easeOutCubic,
+      builder: (context, value, child) => Transform.scale(scale: value, child: child),
+      child: GestureDetector(
+        onTap: widget.onOpenRooms,
+        child: Container(
+          width: 318,
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(24),
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(light ? .08 : .23), blurRadius: 22, offset: const Offset(0, 12))]),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(fit: StackFit.expand, children: [
+            if (cover.isNotEmpty) Image.network(cover, fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => _roomFallback(palette, room['name']?.toString() ?? 'A'))
+            else _roomFallback(palette, room['name']?.toString() ?? 'A'),
+            DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
+              begin: Alignment.topCenter, end: Alignment.bottomCenter,
+              colors: [Colors.black.withOpacity(.02), Colors.black.withOpacity(.10), Colors.black.withOpacity(.82)],
+              stops: const [0,.45,1],
+            ))),
+            Positioned(top: 13, right: 13, child: _liveBadge()),
+            Positioned(left: 14, bottom: 15, right: 14, child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text((room['name'] ?? tr('روم صوتي','Voice room')).toString(),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 7),
+                  Row(children: [
+                    _miniAvatars(members),
+                    const SizedBox(width: 7),
+                    Text('${room['member_count'] ?? members.length} ${tr('متصل','connected')}',
+                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
+                  ]),
+                ])),
+                const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 20),
+              ],
+            )),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _roomFallback(List<Color> colors, String name) => Container(
+    decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors)),
+    child: Center(child: Text(name.trim().isEmpty ? 'A' : name.trim().characters.first.toUpperCase(),
+      style: TextStyle(color: Colors.white.withOpacity(.22), fontSize: 112, fontWeight: FontWeight.w900))),
+  );
+
+  Widget _liveBadge() => TweenAnimationBuilder<double>(
+    tween: Tween(begin: .92, end: 1),
+    duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 850),
+    curve: Curves.easeInOut,
+    builder: (_, v, child) => Transform.scale(scale: v, child: child),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      decoration: BoxDecoration(color: HomeVisualTokens.turquoise, borderRadius: BorderRadius.circular(30),
+        boxShadow: [BoxShadow(color: HomeVisualTokens.turquoise.withOpacity(.38), blurRadius: 15)]),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF063F3B), shape: BoxShape.circle)),
+        const SizedBox(width: 5),
+        Text(tr('مباشر','LIVE'), style: const TextStyle(color: Color(0xFF063F3B), fontSize: 10, fontWeight: FontWeight.w900)),
+      ]),
+    ),
+  );
+
+  Widget _miniAvatars(List<Map<String, dynamic>> members) => SizedBox(
+    width: 59, height: 25,
+    child: Stack(children: List.generate(members.take(3).length, (i) {
+      final p = members[i]['profile'] as Map<String, dynamic>? ?? members[i];
+      return Positioned(left: i * 17, child: Container(
+        width: 25, height: 25, padding: const EdgeInsets.all(1.5),
+        decoration: const BoxDecoration(shape: BoxShape.circle,
+          gradient: LinearGradient(colors: [HomeVisualTokens.pink, HomeVisualTokens.orange])),
+        child: ClipOval(child: _avatarImage(p['avatar_url']?.toString(), p['display_name']?.toString() ?? 'A')),
+      ));
+    })),
+  );
+
+  Widget _person(Map<String, dynamic> person) {
+    final name = (person['display_name'] ?? 'مستخدم #${person['user_code'] ?? ''}').toString();
+    return GestureDetector(
+      onTap: () { if (!demoMode) widget.onMember(person); },
+      child: SizedBox(width: 70, child: Column(children: [
+        _avatar(person['avatar_url']?.toString(), name, 58, online: person['is_online'] == true),
+        const SizedBox(height: 7),
+        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w700)),
+        if ((person['support_level'] ?? 1) is num)
+          Text('Lv.${person['support_level'] ?? 1}', style: const TextStyle(color: HomeVisualTokens.gold, fontSize: 9)),
+      ])),
+    );
+  }
+
+  Widget _avatar(String? url, String name, double size, {bool online = false}) => Stack(
+    children: [
+      Container(width: size, height: size, padding: const EdgeInsets.all(2.4),
+        decoration: const BoxDecoration(shape: BoxShape.circle,
+          gradient: LinearGradient(colors: [HomeVisualTokens.pink, HomeVisualTokens.orange, HomeVisualTokens.turquoise])),
+        child: ClipOval(child: _avatarImage(url, name))),
+      if (online) Positioned(bottom: 1, right: 1, child: Container(
+        width: size * .23, height: size * .23,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: HomeVisualTokens.turquoise,
+          border: Border.all(color: light ? Colors.white : HomeVisualTokens.midnightBottom, width: 2)),
+      )),
+    ],
+  );
+
+  Widget _avatarImage(String? url, String name) {
+    final initial = name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
+    final hue = name.hashCode.abs() % 360;
+    if (url != null && url.isNotEmpty) return Image.network(url, fit: BoxFit.cover,
+      errorBuilder: (_, __, ___) => _initial(initial, hue));
+    return _initial(initial, hue);
+  }
+
+  Widget _initial(String initial, int hue) => Container(
+    color: HSLColor.fromAHSL(1, hue.toDouble(), .42, .36).toColor(),
+    alignment: Alignment.center,
+    child: Text(initial, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
+  );
+
+  Widget _coinPill(String value) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    decoration: BoxDecoration(color: HomeVisualTokens.gold.withOpacity(light ? .22 : .16),
+      borderRadius: BorderRadius.circular(24), border: Border.all(color: HomeVisualTokens.gold.withOpacity(.25))),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Icons.monetization_on_rounded, color: HomeVisualTokens.gold, size: 17),
+      const SizedBox(width: 4),
+      Text(value, style: TextStyle(color: light ? const Color(0xFF77510B) : HomeVisualTokens.gold, fontWeight: FontWeight.w900, fontSize: 11)),
+    ]),
+  );
+
+  Widget _roundAction(IconData icon, Color color, VoidCallback onTap) => Material(
+    color: color.withOpacity(light ? .12 : .14), shape: const CircleBorder(),
+    child: InkWell(customBorder: const CircleBorder(), onTap: onTap,
+      child: SizedBox(width: 43, height: 43, child: Icon(icon, color: color, size: 21))),
+  );
+
+  Widget _shortcut({required String title, required String subtitle, required IconData icon, required List<Color> colors, required VoidCallback onTap}) {
+    return _PressScale(
+      onTap: onTap,
+      child: Container(height: 116, padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(22),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+          boxShadow: [BoxShadow(color: colors.first.withOpacity(.18), blurRadius: 16, offset: const Offset(0, 7))]),
+        child: Stack(children: [
+          Positioned(right: -8, top: -9, child: Icon(icon, size: 72, color: Colors.white.withOpacity(.13))),
+          Align(alignment: Alignment.bottomLeft, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(icon, color: Colors.white, size: 24),
+            const SizedBox(height: 7),
+            Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+            Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 9)),
+          ])),
+        ]),
+      ),
+    );
+  }
+
+  Widget _gradientButton(String label, VoidCallback onTap, {bool compact = false}) => _PressScale(
+    onTap: onTap,
+    child: Container(height: compact ? 40 : 52, padding: const EdgeInsets.symmetric(horizontal: 18),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(40),
+        gradient: const LinearGradient(colors: [HomeVisualTokens.pink, HomeVisualTokens.orange]),
+        boxShadow: [BoxShadow(color: HomeVisualTokens.pink.withOpacity(.28), blurRadius: 17, offset: const Offset(0, 6))]),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+        const SizedBox(width: 7), const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 16),
+      ]),
+    ),
+  );
+
+  Widget _glassCard({required Widget child, EdgeInsets padding = const EdgeInsets.all(18)}) => ClipRRect(
+    borderRadius: BorderRadius.circular(24),
+    child: BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+      child: Container(padding: padding, decoration: _glass(), child: child)),
+  );
+
+  BoxDecoration _glass({double radius = 22}) => BoxDecoration(
+    color: light ? HomeVisualTokens.lightGlass : HomeVisualTokens.darkGlass,
+    borderRadius: BorderRadius.circular(radius),
+    boxShadow: [BoxShadow(color: Colors.black.withOpacity(light ? .04 : .13), blurRadius: 20, offset: const Offset(0, 9))],
+  );
+
+  Widget _emptyRooms() => _glassCard(child: Column(children: [
+    const Icon(Icons.graphic_eq_rounded, size: 42, color: HomeVisualTokens.pink),
+    const SizedBox(height: 9),
+    Text(tr('المكان ينتظر أول حكاية','This space is waiting for its first story'),
+      style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
+    const SizedBox(height: 5),
+    Text(tr('أنشئ غرفة وابدأ جمعتك الأولى.','Create a room and host your first gathering.'),
+      textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11)),
+    const SizedBox(height: 13),
+    _gradientButton(tr('أنشئ أول غرفة','Create your first room'), widget.onOpenRooms, compact: true),
+  ]));
+
+  Widget _emptyPeople() => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 14),
+    child: Row(children: [
+      const Icon(Icons.groups_rounded, size: 30, color: HomeVisualTokens.turquoise),
+      const SizedBox(width: 10),
+      Expanded(child: Text(tr('مجتمعك يكبر بوجودك. كن أول من يرحّب بالأصدقاء.','Your community grows with you. Be the first to welcome friends.'),
+        style: TextStyle(color: muted, fontSize: 11))),
+    ]),
+  );
+
+  Widget _loadingRooms() => SizedBox(height: 210, child: ListView.builder(
+    scrollDirection: Axis.horizontal, itemCount: 3,
+    itemBuilder: (_, __) => Container(width: 300, margin: const EdgeInsets.only(right: 12),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(colors: [muted.withOpacity(.10), muted.withOpacity(.22), muted.withOpacity(.10)])),
+    ),
+  ));
+}
+
+class _PressScale extends StatefulWidget {
+  const _PressScale({required this.child, required this.onTap});
+  final Widget child;
+  final VoidCallback onTap;
+  @override State<_PressScale> createState() => _PressScaleState();
+}
+class _PressScaleState extends State<_PressScale> {
+  bool pressed = false;
+  @override Widget build(BuildContext context) => GestureDetector(
+    onTapDown: (_) => setState(() => pressed = true),
+    onTapCancel: () => setState(() => pressed = false),
+    onTapUp: (_) { setState(() => pressed = false); widget.onTap(); },
+    child: AnimatedScale(
+      scale: pressed && !MediaQuery.of(context).disableAnimations ? .96 : 1,
+      duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 180),
+      child: widget.child,
+    ),
+  );
+}
