@@ -198,7 +198,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       if(members.isEmpty)Text(tr('لا يوجد أعضاء حالياً.','No members yet.')),
       ...members.map((m){final profile=m['profile'] as Map<String,dynamic>?;final memberId=m['user_id'].toString();final memberName=(profile?['display_name']??'Member').toString();final role=(m['member_role']??'listener').toString();return ListTile(title:Text(memberName),subtitle:Text(role,style:const TextStyle(color:_muted)),trailing:PopupMenuButton<String>(onSelected:(action)async{
         try{
-          if(action=='remove'){await data.removeRoomMember(widget.room['id'],memberId);}
+          if(action=='remove'){await Supabase.instance.client.rpc('remove_room_member',params:{'p_room_id':widget.room['id'],'p_user_id':memberId});}
           else if(action=='speaker'){final used=members.map((x)=>x['seat_number']).whereType<int>().toSet();int? free;for(var i=1;i<=micCount;i++){if(!used.contains(i)){free=i;break;}}if(free==null){notice(tr('كل مقاعد المايك مشغولة.','All microphone seats are occupied.'));return;}await data.updateRoomMember(widget.room['id'],memberId,role:'speaker',seatNumber:free);}
           else if(action=='moderator'){await data.updateRoomMember(widget.room['id'],memberId,role:'moderator');}
           else if(action=='assistant'){await data.updateRoomMember(widget.room['id'],memberId,role:'assistant');}
