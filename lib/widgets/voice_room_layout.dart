@@ -74,7 +74,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
   Future<void> _emojiPicker()async{
     if(!_chatOpen)setState(()=>_chatOpen=true);
     const values=['😀','😂','😍','🥰','🔥','❤️','👏','🎉','🎁','🌹','💎','✨','😎','🥳','🤍','💜'];
-    final value=await showModalBottomSheet<String>(context:context,backgroundColor:AlfredoTokens.surface,builder:(c)=>SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Wrap(spacing:14,runSpacing:14,children:values.map((e)=>InkWell(onTap:()=>Navigator.pop(c,e),child:Padding(padding:const EdgeInsets.all(7),child:Text(e,style:const TextStyle(fontSize:27)))).toList()))));
+    final value=await showModalBottomSheet<String>(context:context,backgroundColor:AlfredoTokens.surface,builder:(c)=>SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Wrap(spacing:14,runSpacing:14,children:values.map((e)=>InkWell(onTap:()=>Navigator.pop(c,e),child:Padding(padding:const EdgeInsets.all(7),child:Text(e,style:const TextStyle(fontSize:27))))).toList()))));
     if(value==null)return;
     final c=widget.chatController;final old=c.value;final a=old.selection.start<0?old.text.length:old.selection.start;final b=old.selection.end<0?old.text.length:old.selection.end;
     final next=old.text.replaceRange(a,b,value);c.value=TextEditingValue(text:next,selection:TextSelection.collapsed(offset:a+value.length));
