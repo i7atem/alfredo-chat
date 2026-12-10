@@ -666,7 +666,7 @@ class _VipScreenState extends State<VipScreen>{
       [Color(0xFF8A8FA8), Color(0xFF27283D), Color(0xFFF0EEFF)],
       [Color(0xFFB58A24), Color(0xFF160E35), Color(0xFFFFF0B0)],
     ];
-    return palettes[level.clamp(1, 10) - 1];
+    return palettes[level.clamp(1, 10).toInt() - 1];
   }
 
   void preview(Map<String,dynamic> r,bool unlocked){showModalBottomSheet(context:context,backgroundColor:const Color(0xFF22060A),builder:(ctx)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(r['name'].toString(),style:const TextStyle(color:gold,fontSize:20,fontWeight:FontWeight.bold)),const SizedBox(height:14),SizedBox(width:190,child:art(r)),const SizedBox(height:12),Text(r['desc'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70)),Text(unlocked?tr('مفتوح ضمن مستواك','Unlocked at your level'):tr('يفتح عند SVIP '+selected.toString(),'Unlocks at SVIP '+selected.toString()),style:const TextStyle(color:gold)),TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close'),style:const TextStyle(color:gold)))]))));}
@@ -697,7 +697,7 @@ class _VipOrnamentPainter extends CustomPainter {
       Color(0xFFFFE7A0), Color(0xFFFFC49B), Color(0xFFF0EEFF),
       Color(0xFFFFF0B0),
     ];
-    final accent = accents[level.clamp(1, 10) - 1];
+    final accent = accents[level.clamp(1, 10).toInt() - 1];
     final stroke = Paint()
       ..color = accent.withOpacity(.58)
       ..style = PaintingStyle.stroke
