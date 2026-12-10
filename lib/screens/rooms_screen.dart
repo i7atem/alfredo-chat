@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/app_data_service.dart';
 import '../services/voice_audio_service.dart';
@@ -61,8 +62,20 @@ class _RoomsScreenState extends State<RoomsScreen> {
     if(ok==true){try{await data.deleteRoom(r['id']);await load();}catch(e){notice(e.toString());}}
   }
   Future<void> enter(Map<String,dynamic> r) async {
-    try{await data.joinRoom(r['id']);final fresh=await data.fetchRooms();final updated=fresh.firstWhere((x)=>x['id']==r['id']);if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>VoiceRoomScreen(room:updated,english:widget.english,isOwner:r['owner_id']==uid)));await load();}
-    catch(e){notice(e.toString());}
+    String? code;
+    if(r['is_locked']==true && r['owner_id']!=uid){
+      final controller=TextEditingController();
+      final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        backgroundColor:_panel,
+        title:Text(tr('الروم مقفل 🔒','Locked room 🔒')),
+        content:TextField(controller:controller,obscureText:true,keyboardType:TextInputType.visiblePassword,decoration:InputDecoration(labelText:tr('أدخل رمز الروم','Enter room code'))),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('دخول','Enter')))]
+      ));
+      if(accepted!=true){controller.dispose();return;}
+      code=controller.text;controller.dispose();
+    }
+    try{await data.joinRoom(r['id'],accessCode:code);final fresh=await data.fetchRooms();final updated=fresh.firstWhere((x)=>x['id']==r['id']);if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>VoiceRoomScreen(room:updated,english:widget.english,isOwner:r['owner_id']==uid)));await load();}
+    catch(e){notice(e.toString().contains('ROOM_CODE_REQUIRED')?tr('رمز الروم غير صحيح.','Incorrect room code.'):e.toString());}
   }
   @override Widget build(BuildContext context){
     final my=mine;
@@ -90,8 +103,15 @@ class VoiceRoomScreen extends StatefulWidget {
   @override State<VoiceRoomScreen> createState()=>_VoiceRoomScreenState();
 }
 class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
-  final data=AppDataService.instance; bool busy=false, audioReady=false, micOn=false; String? audioError; RealtimeChannel? roomChannel;
-  @override void initState(){super.initState();roomChannel=Supabase.instance.client.channel('room-members-'+widget.room['id'].toString()).onPostgresChanges(event:PostgresChangeEvent.all,schema:'public',table:'room_members',filter:PostgresChangeFilter(type:PostgresChangeFilterType.eq,column:'room_id',value:widget.room['id']),callback:(payload){refreshRoom();}).subscribe();connectAudio();}
+  final data=AppDataService.instance; final chatInput=TextEditingController();
+  bool busy=false, audioReady=false, micOn=false, following=false, sendingChat=false;
+  String? audioError; RealtimeChannel? roomChannel;
+  @override void initState(){super.initState();roomChannel=Supabase.instance.client.channel('room-members-'+widget.room['id'].toString()).onPostgresChanges(event:PostgresChangeEvent.all,schema:'public',table:'room_members',filter:PostgresChangeFilter(type:PostgresChangeFilterType.eq,column:'room_id',value:widget.room['id']),callback:(payload){refreshRoom();}).subscribe();connectAudio();loadFollow();}
+  @override void dispose(){chatInput.dispose();if(roomChannel!=null)Supabase.instance.client.removeChannel(roomChannel!);VoiceAudioService.instance.disconnect();super.dispose();}
+  Future<void> loadFollow()async{try{final value=await data.isFollowingRoom(widget.room['id']);if(mounted)setState(()=>following=value);}catch(_){}}
+  Future<void> toggleFollow()async{try{await data.followRoom(widget.room['id'],!following);if(mounted)setState(()=>following=!following);notice(following?tr('تم إلغاء متابعة الروم.','Room unfollowed.'):tr('أصبحت تتابع الروم.','You are following this room.'));}catch(e){notice(e.toString());}}
+  Future<void> sendRoomText()async{if(chatInput.text.trim().isEmpty||sendingChat)return;final value=chatInput.text;chatInput.clear();setState(()=>sendingChat=true);try{await data.sendRoomMessage(widget.room['id'],value);}catch(e){notice(e.toString());}finally{if(mounted)setState(()=>sendingChat=false);}}
+  Future<void> pushToTalk(bool enabled)async{if(!hasSeat||!audioReady)return;try{await VoiceAudioService.instance.setMicrophoneEnabled(enabled);if(mounted)setState(()=>micOn=enabled);}catch(e){notice(e.toString());}}
   Future<void> connectAudio({bool enableMic=false}) async{if(mounted)setState(() {audioReady=false;micOn=false;});try{await VoiceAudioService.instance.connect(widget.room['id'],enableMicrophone:enableMic);if(mounted)setState(() {audioReady=true;audioError=null;micOn=enableMic;});}catch(e){if(mounted)setState(() {audioReady=false;audioError=e.toString();});}}
   Future<void> refreshRoom() async{try{final list=await data.fetchRooms();final found=list.firstWhere((r)=>r['id']==widget.room['id']);if(mounted)setState(()=>widget.room.addAll(found));}catch(_){}}
   String tr(String a,String b)=>widget.english?b:a;
@@ -187,18 +207,31 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   }
   Future<void> toggleMic() async{if(micOn){try{await VoiceAudioService.instance.setMicrophoneEnabled(false);if(mounted)setState(()=>micOn=false);}catch(e){notice(e.toString());}}else{await connectAudio(enableMic:true);if(audioError!=null)notice(audioError!);}}
   Future<void> leave() async{try{await VoiceAudioService.instance.disconnect();await data.leaveRoom(widget.room['id']);}catch(_){}if(mounted)Navigator.pop(context);}
-  @override void dispose(){if(roomChannel!=null)Supabase.instance.client.removeChannel(roomChannel!);VoiceAudioService.instance.disconnect();super.dispose();}
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   @override Widget build(BuildContext context){
     final count=micCount; final members=List<Map<String,dynamic>>.from(widget.room['members'] as List? ?? const []); final seats=<int,Map<String,dynamic>>{}; for(final m in members){final n=m['seat_number'];if(n is int)seats[n]=m;}
+    final roomId=widget.room['id'].toString();
     return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
-      backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(widget.room['name']??''),actions:[IconButton(onPressed:refreshRoom,icon:const Icon(Icons.refresh)),if(widget.isOwner)IconButton(onPressed:manageMembers,icon:const Icon(Icons.people_alt)),if(widget.isOwner)IconButton(onPressed:manageSettings,icon:const Icon(Icons.settings))]),
+      backgroundColor:_bg,
+      appBar:AppBar(backgroundColor:_bg,title:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(widget.room['name']??'',style:const TextStyle(fontSize:16)),Text('ID: ${widget.room['owner']?['user_code']??widget.room['owner_id'].toString().substring(0,8)} • ${members.length} ${tr('عضو','members')}',style:const TextStyle(fontSize:10,color:_muted))]),actions:[IconButton(onPressed:toggleFollow,icon:Icon(following?Icons.favorite:Icons.favorite_border,color:_gold)),IconButton(onPressed:refreshRoom,icon:const Icon(Icons.refresh)),if(widget.isOwner)IconButton(onPressed:manageMembers,icon:const Icon(Icons.people_alt)),if(widget.isOwner)IconButton(onPressed:manageSettings,icon:const Icon(Icons.settings))]),
       body:Column(children:[
-        if(audioError!=null)Padding(padding:const EdgeInsets.fromLTRB(18,8,18,0),child:Row(children:[Expanded(child:Text(tr('الصوت غير متصل: ','Audio not connected: ')+audioError!,style:const TextStyle(color:Colors.orangeAccent,fontSize:11))),TextButton(onPressed:()=>connectAudio(),child:Text(tr('إعادة الاتصال','Retry')))])),
-        Container(width:double.infinity,margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),image:DecorationImage(image:NetworkImage(_roomBackgrounds[widget.room['background_key']?.toString()]??_roomBackgrounds['aurora']!),fit:BoxFit.cover),gradient:const LinearGradient(colors:[Color(0xCC15112F),Color(0xAA192B49)])),foregroundDecoration:BoxDecoration(borderRadius:BorderRadius.circular(22),color:Colors.black.withOpacity(.42)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(widget.room['description']??''),const SizedBox(height:10),Text(tr('مقاعد المايك: ','Microphone seats: ')+count.toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))])),
-        Expanded(child:GridView.builder(padding:const EdgeInsets.all(18),itemCount:count,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4,crossAxisSpacing:12,mainAxisSpacing:16,childAspectRatio:.8),itemBuilder:(c,i){final no=i+1;final member=seats[no];final p=member?['profile'] as Map<String,dynamic>?;final name=p?['display_name']?.toString()??tr('مقعد فارغ','Empty seat');return InkWell(onTap:member==null?()=>takeSeat(no):null,child:Column(children:[Container(width:58,height:58,decoration:BoxDecoration(color:member==null?_panel:_purple.withOpacity(.25),borderRadius:BorderRadius.circular(18),border:Border.all(color:member==null?_purple:_gold)),child:Icon(member==null?Icons.add:Icons.person,color:member==null?_gold:Colors.white)),const SizedBox(height:6),Text(name, maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted,fontSize:10))]));})),
-        Padding(padding:const EdgeInsets.all(18),child:Row(children:[Expanded(child:FilledButton.icon(onPressed:audioReady&&hasSeat?toggleMic:null,icon:Icon(micOn?Icons.mic:Icons.mic_off),label:Text(micOn?tr('إيقاف المايك','Mute mic'):tr('تشغيل المايك','Turn on mic')))),IconButton(onPressed:sendGift,icon:const Icon(Icons.card_giftcard,color:_gold)),const SizedBox(width:4),IconButton.filledTonal(onPressed:leave,icon:const Icon(Icons.call_end)),if(widget.isOwner)IconButton(onPressed:manageMembers,icon:const Icon(Icons.people_alt,color:_gold)),if(widget.isOwner)IconButton(onPressed:manageSettings,icon:const Icon(Icons.tune,color:_gold))]))
+        if(audioError!=null)Padding(padding:const EdgeInsets.fromLTRB(12,4,12,0),child:Row(children:[Expanded(child:Text(tr('الصوت غير متصل: ','Audio not connected: ')+audioError!,style:const TextStyle(color:Colors.orangeAccent,fontSize:10))),TextButton(onPressed:()=>connectAudio(),child:Text(tr('إعادة الاتصال','Retry')))])),
+        Container(width:double.infinity,margin:const EdgeInsets.fromLTRB(12,8,12,4),padding:const EdgeInsets.all(12),decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),image:widget.room['cover_url']!=null?DecorationImage(image:NetworkImage(widget.room['cover_url']),fit:BoxFit.cover):DecorationImage(image:NetworkImage(_roomBackgrounds[widget.room['background_key']?.toString()]??_roomBackgrounds['aurora']!),fit:BoxFit.cover),color:_panel),foregroundDecoration:BoxDecoration(borderRadius:BorderRadius.circular(18),color:Colors.black.withOpacity(.48)),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(widget.room['description']??'',maxLines:2,overflow:TextOverflow.ellipsis),Text(tr('المايكات: ','Mics: ')+count.toString()+' • '+tr('المتابعون: ','Followers: '),style:const TextStyle(color:_gold,fontSize:11)),if((widget.room['announcement']??'').toString().isNotEmpty)Text('📌 ${widget.room['announcement']}',maxLines:1,overflow:TextOverflow.ellipsis)])),if(widget.room['is_locked']==true)const Icon(Icons.lock,color:_gold)])),
+        SizedBox(height:count>12?150:130,child:GridView.builder(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),itemCount:count,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:5,crossAxisSpacing:6,mainAxisSpacing:4,childAspectRatio:1.12),itemBuilder:(c,i){final no=i+1;final member=seats[no];final p=member?['profile'] as Map<String,dynamic>?;final name=p?['display_name']?.toString()??tr('فارغ','Empty');final muted=member?['is_muted']==true;return InkWell(onTap:member==null?()=>takeSeat(no):null,child:Column(children:[Container(width:46,height:46,decoration:BoxDecoration(color:member==null?_panel:_purple.withOpacity(.25),shape:BoxShape.circle,border:Border.all(color:member==null?_purple:_gold,width:1.4)),child:Icon(member==null?Icons.add:Icons.person,color:member==null?_gold:Colors.white,size:21)),Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted,fontSize:9)),if(member!=null)Icon(muted?Icons.mic_off:Icons.mic,size:11,color:muted?Colors.redAccent:Colors.greenAccent)]));})),
+        Expanded(child:Container(margin:const EdgeInsets.fromLTRB(10,2,10,4),padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(14)),child:StreamBuilder<List<Map<String,dynamic>>>(stream:data.roomMessagesStream(roomId),builder:(ctx,snapshot){if(snapshot.hasError)return Center(child:Text(snapshot.error.toString(),style:const TextStyle(fontSize:10)));if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());final msgs=snapshot.data!;if(msgs.isEmpty)return Center(child:Text(tr('ابدأوا الحديث في الروم','Start chatting in the room'),style:const TextStyle(color:_muted)));return ListView.builder(itemCount:msgs.length,itemBuilder:(ctx,i){final m=msgs[i];final mine=m['sender_id']==uid;return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:mine?_purple.withOpacity(.24):_bg,borderRadius:BorderRadius.circular(12)),child:Text(m['body'].toString(),style:const TextStyle(fontSize:12)))));});}))),
+        Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:4),child:Row(children:[Expanded(child:TextField(controller:chatInput,minLines:1,maxLines:2,decoration:InputDecoration(hintText:following||widget.isOwner?tr('اكتب رسالة للمتابعين...','Message followers...'):tr('تابع الروم لتتمكن من الكتابة','Follow the room to chat'),filled:true,fillColor:_panel,contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:8),border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),enabled:following||widget.isOwner,onSubmitted:(_)=>sendRoomText())),IconButton.filled(onPressed:(following||widget.isOwner)&&!sendingChat?sendRoomText:null,icon:const Icon(Icons.send),style:IconButton.styleFrom(backgroundColor:_purple))])),
+        SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(8,4,8,8),child:Row(children:[
+          _bottomControl(Icons.card_giftcard,tr('الهدايا','Gifts'),sendGift),
+          _bottomControl(Icons.auto_awesome,tr('المؤثرات','Effects'),()=>showModalBottomSheet(context:context,backgroundColor:_panel,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[ListTile(title:Text(tr('مؤثرات الدخول','Entrance effects')),onTap:()=>Navigator.pop(ctx)),ListTile(title:Text(tr('إطارات المايك','Mic frames')),onTap:()=>Navigator.pop(ctx))])))),
+          _bottomControl(micOn?Icons.mic:Icons.mic_off,micOn?tr('كتم','Mute'):tr('فتح','Unmute'),audioReady&&hasSeat?toggleMic:null),
+          if(hasSeat&&!micOn)GestureDetector(onLongPressStart:(_)=>pushToTalk(true),onLongPressEnd:(_)=>pushToTalk(false),child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:_purple.withOpacity(.24),borderRadius:BorderRadius.circular(12),border:Border.all(color:_purple)),child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.touch_app,color:_gold),Text(tr('اضغط مطولاً','Hold to talk'),style:const TextStyle(fontSize:9))]))),
+          _bottomControl(Icons.tune,tr('الإعدادات','Settings'),widget.isOwner?manageSettings:null),
+          _bottomControl(Icons.more_horiz,tr('المزيد','More'),widget.isOwner?manageMembers:null),
+          IconButton.filledTonal(onPressed:leave,icon:const Icon(Icons.call_end,color:Colors.redAccent))
+        ])))
       ])
     ));
   }
+  Widget _bottomControl(IconData icon,String label,VoidCallback? action)=>Expanded(child:InkWell(onTap:action,borderRadius:BorderRadius.circular(12),child:Padding(padding:const EdgeInsets.symmetric(vertical:8,horizontal:2),child:Column(mainAxisSize:MainAxisSize.min,children:[Icon(icon,color:action==null?_muted:_gold,size:20),const SizedBox(height:3),Text(label,style:const TextStyle(fontSize:9),maxLines:1,overflow:TextOverflow.ellipsis)])))));
+
 }
