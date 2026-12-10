@@ -73,6 +73,37 @@ class AppDataService {
     return List<Map<String, dynamic>>.from(rows);
   }
 
+  Future<List<Map<String, dynamic>>> fetchConversations() async {
+    final memberships = await _db.from('conversation_members').select('conversation_id').eq('user_id', userId);
+    final ids = memberships.map((m) => m['conversation_id'] as String).toList();
+    if (ids.isEmpty) return [];
+    final conversations = await _db.from('conversations').select('id,title,is_group,created_at').inFilter('id', ids).order('created_at', ascending: false);
+    final members = await _db.from('conversation_members').select('conversation_id,user_id').inFilter('conversation_id', ids).neq('user_id', userId);
+    final otherIds = members.map((m) => m['user_id'] as String).toSet().toList();
+    final people = otherIds.isEmpty ? <Map<String,dynamic>>[] : List<Map<String,dynamic>>.from(await _db.from('member_directory').select('user_id,user_code,display_name,avatar_url').inFilter('user_id', otherIds));
+    final byId = {for (final p in people) p['user_id'] as String: p};
+    final messages = List<Map<String,dynamic>>.from(await _db.from('messages').select('conversation_id,body,sender_id,created_at').inFilter('conversation_id', ids).order('created_at', ascending: false).limit(300));
+    final participantByConversation = <String,String>{};
+    for (final m in members) { participantByConversation[m['conversation_id'] as String] = m['user_id'] as String; }
+    final latestByConversation = <String,Map<String,dynamic>>{};
+    for (final message in messages) {
+      final id = message['conversation_id'] as String;
+      latestByConversation.putIfAbsent(id, () => message);
+    }
+    final result = <Map<String,dynamic>>[];
+    for (final conversation in conversations) {
+      final id = conversation['id'] as String;
+      final otherId = participantByConversation[id];
+      result.add({...conversation, 'person': otherId == null ? null : byId[otherId], 'last_message': latestByConversation[id]});
+    }
+    result.sort((a,b) {
+      final at = (a['last_message'] as Map?)?['created_at']?.toString() ?? a['created_at'].toString();
+      final bt = (b['last_message'] as Map?)?['created_at']?.toString() ?? b['created_at'].toString();
+      return bt.compareTo(at);
+    });
+    return result;
+  }
+
   Future<String> getOrCreateDirectConversation(String otherUserId) async {
     final id = await _db.rpc('create_direct_conversation', params: {'p_other_user_id': otherUserId});
     return id as String;
