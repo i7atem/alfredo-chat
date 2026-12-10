@@ -1,4 +1,5 @@
 name: Build Android APK
+# Rebuild after the OAuth client invocation fix.
 
 on:
   workflow_dispatch:
