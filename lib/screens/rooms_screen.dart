@@ -4,7 +4,6 @@ import 'package:image_picker/image_picker.dart';
 import 'package:country_picker/country_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:livekit_client/livekit_client.dart';
-import 'package:flutter/foundation.dart';
 import '../l10n/app_localizations.dart';
 import '../widgets/voice_room_layout.dart';
 import '../services/app_data_service.dart';
@@ -123,7 +122,8 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   Room? _observedLiveKitRoom;
   Set<String> activeSpeakerIds = <String>{};
   int roomPoints = 0;
-  @override void initState(){super.initState();roomChannel=Supabase.instance.client.channel('room-members-'+widget.room['id'].toString()).onPostgresChanges(event:PostgresChangeEvent.all,schema:'public',table:'room_members',filter:PostgresChangeFilter(type:PostgresChangeFilterType.eq,column:'room_id',value:widget.room['id']),callback:(payload){refreshRoom();}).subscribe();connectAudio();loadFollow();loadRoomPoints();}
+  late final Stream<List<Map<String,dynamic>>> roomMessages;
+  @override void initState(){super.initState();roomMessages=data.roomMessagesStream(widget.room['id'].toString());roomChannel=Supabase.instance.client.channel('room-members-'+widget.room['id'].toString()).onPostgresChanges(event:PostgresChangeEvent.all,schema:'public',table:'room_members',filter:PostgresChangeFilter(type:PostgresChangeFilterType.eq,column:'room_id',value:widget.room['id']),callback:(payload){refreshRoom();}).subscribe();connectAudio();loadFollow();loadRoomPoints();}
   @override void dispose(){_detachLiveKitListener();chatInput.dispose();if(roomChannel!=null)Supabase.instance.client.removeChannel(roomChannel!);VoiceAudioService.instance.disconnect();super.dispose();}
   Future<void> loadFollow()async{try{final value=await data.isFollowingRoom(widget.room['id']);final count=await data.roomFollowerCount(widget.room['id']);final fav=await Supabase.instance.client.from('room_favorites').select('room_id').eq('room_id',widget.room['id']).eq('user_id',uid).maybeSingle();if(mounted)setState((){following=value;followerCount=count;favorite=fav!=null;});}catch(_){}}
   Future<void> toggleFollow()async{final next=!following;try{await data.followRoom(widget.room['id'],next);final count=await data.roomFollowerCount(widget.room['id']);if(mounted)setState((){following=next;followerCount=count;});notice(next?tr('أصبحت تتابع الروم.','You are following this room.'):tr('تم إلغاء متابعة الروم.','Room unfollowed.'));}catch(e){notice(e.toString());}}
@@ -392,6 +392,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       if(chosen==null)return;
       await Supabase.instance.client.rpc('send_gift',params:{'p_recipient_id':chosen['recipient'],'p_gift_id':chosen['gift'],'p_quantity':1,'p_room_id':widget.room['id']});
       notice(tr('تم إرسال الهدية.','Gift sent.'));
+      await loadRoomPoints();
     }catch(e){notice(e.toString());}
   }
   Future<void> toggleMic() async{if(micOn){try{await VoiceAudioService.instance.setMicrophoneEnabled(false);await data.setRoomMicMuted(widget.room['id'],true);if(mounted)setState(()=>micOn=false);}catch(e){notice(e.toString());}}else{await connectAudio(enableMic:true);if(audioError!=null)notice(audioError!);else{await data.setRoomMicMuted(widget.room['id'],false);}}}
@@ -406,7 +407,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         room: widget.room,
         members: List<Map<String,dynamic>>.from(widget.room['members'] as List? ?? const []),
         currentUserId: uid,
-        messagesStream: data.roomMessagesStream(widget.room['id'].toString()),
+        messagesStream: roomMessages,
         chatController: chatInput,
         activeSpeakerIds: activeSpeakerIds,
         followerCount: followerCount,
