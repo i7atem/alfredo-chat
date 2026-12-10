@@ -242,38 +242,450 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   Future<void> toggleMic() async{if(micOn){try{await VoiceAudioService.instance.setMicrophoneEnabled(false);await data.setRoomMicMuted(widget.room['id'],true);if(mounted)setState(()=>micOn=false);}catch(e){notice(e.toString());}}else{await connectAudio(enableMic:true);if(audioError!=null)notice(audioError!);else{await data.setRoomMicMuted(widget.room['id'],false);}}}
   Future<void> leave() async{try{await VoiceAudioService.instance.disconnect();await data.leaveRoom(widget.room['id']);}catch(_){}if(mounted)Navigator.pop(context);}
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
-  @override Widget build(BuildContext context){
-    final count=micCount; final members=List<Map<String,dynamic>>.from(widget.room['members'] as List? ?? const []); final seats=<int,Map<String,dynamic>>{}; for(final m in members){final n=m['seat_number'];if(n is int)seats[n]=m;}
-    final roomId=widget.room['id'].toString();
-    return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
-      backgroundColor:Theme.of(context).scaffoldBackgroundColor,
-      appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(widget.room['name']??'',style:const TextStyle(fontSize:16)),Text('ID: ${widget.room['owner']?['user_code']??widget.room['owner_id'].toString().substring(0,8)} • ${members.length} ${tr('عضو','members')} • ${followerCount} ${tr('متابع','followers')}',style:const TextStyle(fontSize:10,color:_muted))]),actions:[IconButton(onPressed:toggleFollow,icon:Icon(following?Icons.favorite:Icons.favorite_border,color:_gold)),IconButton(onPressed:refreshRoom,icon:const Icon(Icons.refresh)),if(canManageMembers)IconButton(onPressed:manageMembers,icon:const Icon(Icons.people_alt)),if(widget.isOwner)IconButton(onPressed:manageSettings,icon:const Icon(Icons.settings))]),
-      body:Stack(fit:StackFit.expand,children:[
-        Positioned.fill(child:Image.network(
-          (widget.room['cover_url']?.toString().isNotEmpty==true)
-            ? widget.room['cover_url'].toString()
-            : (_roomBackgrounds[widget.room['background_key']?.toString()]??_roomBackgrounds['aurora']!),
-          fit:BoxFit.cover,
-          errorBuilder:(_,__,___)=>Container(color:_bg),
-        )),
-        Positioned.fill(child:Container(color:Colors.black.withOpacity(.56))),
-        Column(children:[
-        if(audioError!=null)Padding(padding:const EdgeInsets.fromLTRB(12,4,12,0),child:Row(children:[Expanded(child:Text(tr('الصوت غير متصل: ','Audio not connected: ')+audioError!,style:const TextStyle(color:Colors.orangeAccent,fontSize:10))),TextButton(onPressed:()=>connectAudio(),child:Text(tr('إعادة الاتصال','Retry')))])),
-        Container(width:double.infinity,margin:const EdgeInsets.fromLTRB(12,8,12,4),padding:const EdgeInsets.all(12),decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),color:Colors.black.withOpacity(.22),border:Border.all(color:Colors.white.withOpacity(.12))),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(widget.room['description']??'',maxLines:2,overflow:TextOverflow.ellipsis),Text(tr('المايكات: ','Mics: ')+count.toString()+' • '+tr('المتابعون: ','Followers: '),style:const TextStyle(color:_gold,fontSize:11)),if((widget.room['welcome_message']??'').toString().isNotEmpty)Text('❤️ ${widget.room['welcome_message']}',maxLines:1,overflow:TextOverflow.ellipsis),if((widget.room['announcement']??'').toString().isNotEmpty)Text('📌 ${widget.room['announcement']}',maxLines:1,overflow:TextOverflow.ellipsis)])),if(widget.room['is_locked']==true)const Icon(Icons.lock,color:_gold)])),
-        SizedBox(height:count>12?150:130,child:GridView.builder(padding:const EdgeInsets.symmetric(horizontal:12,vertical:6),itemCount:count,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:5,crossAxisSpacing:6,mainAxisSpacing:4,childAspectRatio:1.12),itemBuilder:(c,i){final no=i+1;final member=seats[no];final p=member?['profile'] as Map<String,dynamic>?;final name=p?['display_name']?.toString()??tr('فارغ','Empty');final muted=member?['is_muted']==true;return InkWell(onTap:member==null?()=>takeSeat(no):null,child:Column(children:[Container(width:46,height:46,decoration:BoxDecoration(color:member==null?_panel:_purple.withOpacity(.25),shape:BoxShape.circle,border:Border.all(color:member==null?_purple:_gold,width:1.4)),child:Icon(member==null?Icons.add:Icons.person,color:member==null?_gold:Colors.white,size:21)),Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted,fontSize:9)),if(member!=null)Text('Lv.${p?['support_level']??1}',style:const TextStyle(color:_gold,fontSize:8)),if(member!=null)Icon(muted?Icons.mic_off:Icons.mic,size:11,color:muted?Colors.redAccent:Colors.greenAccent)]));})),
-        Expanded(child:Container(margin:const EdgeInsets.fromLTRB(10,2,10,4),padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(14)),child:StreamBuilder<List<Map<String,dynamic>>>(stream:data.roomMessagesStream(roomId),builder:(ctx,snapshot){if(snapshot.hasError)return Center(child:Text(snapshot.error.toString(),style:const TextStyle(fontSize:10)));if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());final msgs=snapshot.data!;if(msgs.isEmpty)return Center(child:Text(tr('ابدأوا الحديث في الروم','Start chatting in the room'),style:const TextStyle(color:_muted)));return ListView.builder(itemCount:msgs.length,itemBuilder:(ctx,i){final m=msgs[i];final mine=m['sender_id']==uid;return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),decoration:BoxDecoration(color:mine?_purple.withOpacity(.24):_bg,borderRadius:BorderRadius.circular(12)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[Text(mine?tr('أنت','You'):m['sender_id'].toString().substring(0,6),style:const TextStyle(color:_gold,fontSize:9,fontWeight:FontWeight.bold)),Text(m['body'].toString(),style:const TextStyle(fontSize:12))]))));});}))),
-        Padding(padding:const EdgeInsets.symmetric(horizontal:10,vertical:4),child:Row(children:[Expanded(child:TextField(controller:chatInput,minLines:1,maxLines:2,decoration:InputDecoration(hintText:following||widget.isOwner?tr('اكتب رسالة للمتابعين...','Message followers...'):tr('تابع الروم لتتمكن من الكتابة','Follow the room to chat'),filled:true,fillColor:_panel,contentPadding:const EdgeInsets.symmetric(horizontal:12,vertical:8),border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide.none)),enabled:following||widget.isOwner,onSubmitted:(_)=>sendRoomText())),IconButton.filled(onPressed:(following||widget.isOwner)&&!sendingChat?sendRoomText:null,icon:const Icon(Icons.send),style:IconButton.styleFrom(backgroundColor:_purple))])),
-        SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(8,4,8,8),child:Row(children:[
-          _bottomControl(Icons.card_giftcard,tr('الهدايا','Gifts'),sendGift),
-          _bottomControl(Icons.auto_awesome,tr('المؤثرات','Effects'),()=>showModalBottomSheet(context:context,backgroundColor:_panel,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[ListTile(title:Text(tr('مؤثرات الدخول','Entrance effects')),onTap:()=>Navigator.pop(ctx)),ListTile(title:Text(tr('إطارات المايك','Mic frames')),onTap:()=>Navigator.pop(ctx))])))),
-          _bottomControl(micOn?Icons.mic:Icons.mic_off,micOn?tr('كتم','Mute'):tr('فتح','Unmute'),audioReady&&hasSeat?toggleMic:null),
-          if(hasSeat&&!micOn)GestureDetector(onLongPressStart:(_)=>pushToTalk(true),onLongPressEnd:(_)=>pushToTalk(false),child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:10),decoration:BoxDecoration(color:_purple.withOpacity(.24),borderRadius:BorderRadius.circular(12),border:Border.all(color:_purple)),child:Column(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.touch_app,color:_gold),Text(tr('اضغط مطولاً','Hold to talk'),style:const TextStyle(fontSize:9))]))),
-          _bottomControl(Icons.tune,tr('الإعدادات','Settings'),widget.isOwner?manageSettings:null),
-          _bottomControl(Icons.more_horiz,tr('المزيد','More'),showMoreRoomTools),
-          IconButton.filledTonal(onPressed:leave,icon:const Icon(Icons.call_end,color:Colors.redAccent))
-        ])))
-      ])
-    ));
+  @override
+  Widget build(BuildContext context) {
+    final count = micCount;
+    final members = List<Map<String, dynamic>>.from(
+      widget.room['members'] as List? ?? const [],
+    );
+    final seats = <int, Map<String, dynamic>>{};
+    for (final member in members) {
+      final seatNumber = member['seat_number'];
+      if (seatNumber is int) seats[seatNumber] = member;
+    }
+    final roomId = widget.room['id'].toString();
+    final coverUrl = widget.room['cover_url']?.toString();
+    final backgroundUrl = (coverUrl != null && coverUrl.isNotEmpty)
+        ? coverUrl
+        : (_roomBackgrounds[widget.room['background_key']?.toString()] ??
+            _roomBackgrounds['aurora']!);
+
+    return Directionality(
+      textDirection: widget.english ? TextDirection.ltr : TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        appBar: AppBar(
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(widget.room['name'] ?? '',
+                  style: const TextStyle(fontSize: 16)),
+              Text(
+                'ID: ${widget.room['owner']?['user_code'] ?? widget.room['owner_id'].toString().substring(0, 8)} • ${members.length} ${tr('عضو', 'members')} • $followerCount ${tr('متابع', 'followers')}',
+                style: const TextStyle(fontSize: 10, color: _muted),
+              ),
+            ],
+          ),
+          actions: [
+            IconButton(
+              onPressed: toggleFollow,
+              icon: Icon(
+                following ? Icons.favorite : Icons.favorite_border,
+                color: _gold,
+              ),
+            ),
+            IconButton(onPressed: refreshRoom, icon: const Icon(Icons.refresh)),
+            if (canManageMembers)
+              IconButton(
+                onPressed: manageMembers,
+                icon: const Icon(Icons.people_alt),
+              ),
+            if (widget.isOwner)
+              IconButton(
+                onPressed: manageSettings,
+                icon: const Icon(Icons.settings),
+              ),
+          ],
+        ),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(
+              child: Image.network(
+                backgroundUrl,
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(color: _bg),
+              ),
+            ),
+            Positioned.fill(
+              child: Container(color: Colors.black.withOpacity(.56)),
+            ),
+            Column(
+              children: [
+                if (audioError != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            tr('الصوت غير متصل: ', 'Audio not connected: ') +
+                                audioError!,
+                            style: const TextStyle(
+                              color: Colors.orangeAccent,
+                              fontSize: 10,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => connectAudio(),
+                          child: Text(tr('إعادة الاتصال', 'Retry')),
+                        ),
+                      ],
+                    ),
+                  ),
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    color: Colors.black.withOpacity(.22),
+                    border: Border.all(color: Colors.white.withOpacity(.12)),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.room['description'] ?? '',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              tr('المايكات: ', 'Mics: ') +
+                                  count.toString() +
+                                  ' • ' +
+                                  tr('المتابعون: ', 'Followers: ') +
+                                  followerCount.toString(),
+                              style: const TextStyle(
+                                color: _gold,
+                                fontSize: 11,
+                              ),
+                            ),
+                            if ((widget.room['welcome_message'] ?? '')
+                                .toString()
+                                .isNotEmpty)
+                              Text(
+                                '❤️ ${widget.room['welcome_message']}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            if ((widget.room['announcement'] ?? '')
+                                .toString()
+                                .isNotEmpty)
+                              Text(
+                                '📌 ${widget.room['announcement']}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (widget.room['is_locked'] == true)
+                        const Icon(Icons.lock, color: _gold),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  height: count > 12 ? 150 : 130,
+                  child: GridView.builder(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    itemCount: count,
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 5,
+                      crossAxisSpacing: 6,
+                      mainAxisSpacing: 4,
+                      childAspectRatio: 1.12,
+                    ),
+                    itemBuilder: (context, index) {
+                      final seatNumber = index + 1;
+                      final member = seats[seatNumber];
+                      final profile =
+                          member?['profile'] as Map<String, dynamic>?;
+                      final name = profile?['display_name']?.toString() ??
+                          tr('فارغ', 'Empty');
+                      final muted = member?['is_muted'] == true;
+                      return InkWell(
+                        onTap: member == null ? () => takeSeat(seatNumber) : null,
+                        child: Column(
+                          children: [
+                            Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: member == null
+                                    ? _panel
+                                    : _purple.withOpacity(.25),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: member == null ? _purple : _gold,
+                                  width: 1.4,
+                                ),
+                              ),
+                              child: Icon(
+                                member == null ? Icons.add : Icons.person,
+                                color: member == null ? _gold : Colors.white,
+                                size: 21,
+                              ),
+                            ),
+                            Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: _muted,
+                                fontSize: 9,
+                              ),
+                            ),
+                            if (member != null)
+                              Text(
+                                'Lv.${profile?['support_level'] ?? 1}',
+                                style: const TextStyle(
+                                  color: _gold,
+                                  fontSize: 8,
+                                ),
+                              ),
+                            if (member != null)
+                              Icon(
+                                muted ? Icons.mic_off : Icons.mic,
+                                size: 11,
+                                color: muted
+                                    ? Colors.redAccent
+                                    : Colors.greenAccent,
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Expanded(
+                  child: Container(
+                    margin: const EdgeInsets.fromLTRB(10, 2, 10, 4),
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: _panel.withOpacity(.92),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: StreamBuilder<List<Map<String, dynamic>>>(
+                      stream: data.roomMessagesStream(roomId),
+                      builder: (context, snapshot) {
+                        if (snapshot.hasError) {
+                          return Center(
+                            child: Text(
+                              snapshot.error.toString(),
+                              style: const TextStyle(fontSize: 10),
+                            ),
+                          );
+                        }
+                        if (!snapshot.hasData) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        final messages = snapshot.data!;
+                        if (messages.isEmpty) {
+                          return Center(
+                            child: Text(
+                              tr('ابدأوا الحديث في الروم',
+                                  'Start chatting in the room'),
+                              style: const TextStyle(color: _muted),
+                            ),
+                          );
+                        }
+                        return ListView.builder(
+                          itemCount: messages.length,
+                          itemBuilder: (context, index) {
+                            final message = messages[index];
+                            final isMine = message['sender_id'] == uid;
+                            return Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 3),
+                              child: Align(
+                                alignment: isMine
+                                    ? Alignment.centerRight
+                                    : Alignment.centerLeft,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isMine
+                                        ? _purple.withOpacity(.24)
+                                        : _bg,
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        isMine
+                                            ? tr('أنت', 'You')
+                                            : message['sender_id']
+                                                .toString()
+                                                .substring(0, 6),
+                                        style: const TextStyle(
+                                          color: _gold,
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      Text(
+                                        message['body'].toString(),
+                                        style: const TextStyle(fontSize: 12),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: chatInput,
+                          minLines: 1,
+                          maxLines: 2,
+                          enabled: following || widget.isOwner,
+                          decoration: InputDecoration(
+                            hintText: following || widget.isOwner
+                                ? tr('اكتب رسالة للمتابعين...',
+                                    'Message followers...')
+                                : tr('تابع الروم لتتمكن من الكتابة',
+                                    'Follow the room to chat'),
+                            filled: true,
+                            fillColor: _panel,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                          onSubmitted: (_) => sendRoomText(),
+                        ),
+                      ),
+                      IconButton.filled(
+                        onPressed: (following || widget.isOwner) && !sendingChat
+                            ? sendRoomText
+                            : null,
+                        icon: const Icon(Icons.send),
+                        style: IconButton.styleFrom(backgroundColor: _purple),
+                      ),
+                    ],
+                  ),
+                ),
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                    child: Row(
+                      children: [
+                        _bottomControl(
+                          Icons.card_giftcard,
+                          tr('الهدايا', 'Gifts'),
+                          sendGift,
+                        ),
+                        _bottomControl(
+                          Icons.auto_awesome,
+                          tr('المؤثرات', 'Effects'),
+                          () => showModalBottomSheet(
+                            context: context,
+                            backgroundColor: _panel,
+                            builder: (context) => SafeArea(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  ListTile(
+                                    title: Text(tr('مؤثرات الدخول',
+                                        'Entrance effects')),
+                                    onTap: () => Navigator.pop(context),
+                                  ),
+                                  ListTile(
+                                    title: Text(
+                                        tr('إطارات المايك', 'Mic frames')),
+                                    onTap: () => Navigator.pop(context),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        _bottomControl(
+                          micOn ? Icons.mic : Icons.mic_off,
+                          micOn ? tr('كتم', 'Mute') : tr('فتح', 'Unmute'),
+                          audioReady && hasSeat ? toggleMic : null,
+                        ),
+                        if (hasSeat && !micOn)
+                          GestureDetector(
+                            onLongPressStart: (_) => pushToTalk(true),
+                            onLongPressEnd: (_) => pushToTalk(false),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _purple.withOpacity(.24),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: _purple),
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(Icons.touch_app, color: _gold),
+                                  Text(
+                                    tr('اضغط مطولاً', 'Hold to talk'),
+                                    style: const TextStyle(fontSize: 9),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        _bottomControl(
+                          Icons.tune,
+                          tr('الإعدادات', 'Settings'),
+                          widget.isOwner ? manageSettings : null,
+                        ),
+                        _bottomControl(
+                          Icons.more_horiz,
+                          tr('المزيد', 'More'),
+                          showMoreRoomTools,
+                        ),
+                        IconButton.filledTonal(
+                          onPressed: leave,
+                          icon: const Icon(Icons.call_end,
+                              color: Colors.redAccent),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
   Widget _bottomControl(IconData icon,String label,VoidCallback? action) {
     return Expanded(
