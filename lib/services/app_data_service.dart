@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AppDataService {
@@ -7,7 +8,7 @@ class AppDataService {
   String get userId => _db.auth.currentUser!.id;
 
   Future<List<Map<String, dynamic>>> fetchRooms() async {
-    final rows = await _db.from('rooms').select('id,owner_id,name,description,mic_count,status,is_public,background_key,created_at').or('status.eq.open,owner_id.eq.' + userId).order('created_at', ascending: false);
+    final rows = await _db.from('rooms').select('id,owner_id,name,description,mic_count,status,is_public,background_key,cover_url,is_locked,welcome_message,announcement,entrance_effect,mic_frame,created_at').or('status.eq.open,owner_id.eq.' + userId).order('created_at', ascending: false);
     final rooms = List<Map<String, dynamic>>.from(rows);
     if (rooms.isEmpty) return rooms;
     final ids = rooms.map((r) => r['id'] as String).toList();
@@ -60,8 +61,66 @@ class AppDataService {
     await _db.from('rooms').delete().eq('id', roomId).eq('owner_id', userId);
   }
 
-  Future<void> joinRoom(String roomId) async {
-    await _db.rpc('join_room', params: {'p_room_id': roomId});
+  Future<void> joinRoom(String roomId, {String? accessCode}) async {
+    await _db.rpc('join_room_with_code', params: {'p_room_id': roomId, 'p_access_code': accessCode});
+  }
+
+  Future<bool> isFollowingRoom(String roomId) async {
+    final row = await _db.from('room_followers').select('room_id').eq('room_id', roomId).eq('user_id', userId).maybeSingle();
+    return row != null;
+  }
+
+  Future<void> followRoom(String roomId, bool follow) async {
+    if (follow) {
+      await _db.from('room_followers').upsert({'room_id': roomId, 'user_id': userId});
+    } else {
+      await _db.from('room_followers').delete().eq('room_id', roomId).eq('user_id', userId);
+    }
+  }
+
+  Future<int> roomFollowerCount(String roomId) async {
+    final rows = await _db.from('room_followers').select('user_id').eq('room_id', roomId);
+    return rows.length;
+  }
+
+  Stream<List<Map<String,dynamic>>> roomMessagesStream(String roomId) {
+    return _db.from('room_messages').stream(primaryKey: ['id']).eq('room_id', roomId).order('created_at').map((rows) => List<Map<String,dynamic>>.from(rows));
+  }
+
+  Future<void> sendRoomMessage(String roomId, String body) async {
+    final text = body.trim();
+    if (text.isEmpty) return;
+    await _db.from('room_messages').insert({'room_id':roomId,'sender_id':userId,'body':text});
+  }
+
+  Future<Map<String,dynamic>> fetchMyProgress() async {
+    final result = await _db.rpc('get_my_progress');
+    return Map<String,dynamic>.from(result as Map);
+  }
+
+  Future<void> updatePreferences({required String theme, required String language}) async {
+    await _db.rpc('set_my_theme',params:{'p_theme':theme,'p_language':language});
+  }
+
+  Future<void> setRoomAccessCode(String roomId,String code) async {
+    await _db.rpc('set_room_access_code',params:{'p_room_id':roomId,'p_code':code});
+  }
+
+  Future<void> clearRoomAccessCode(String roomId) async {
+    await _db.rpc('clear_room_access_code',params:{'p_room_id':roomId});
+  }
+
+  Future<void> toggleRoomFavorite(String roomId,bool favorite) async {
+    if(favorite){await _db.from('room_favorites').upsert({'room_id':roomId,'user_id':userId});}
+    else{await _db.from('room_favorites').delete().eq('room_id',roomId).eq('user_id',userId);}
+  }
+
+  Future<void> updateRoomCover(String roomId,String localPath) async {
+    final file=File(localPath);
+    final path='$userId/$roomId-${DateTime.now().millisecondsSinceEpoch}.jpg';
+    await _db.storage.from('room-covers').upload(path,file, fileOptions:const FileOptions(upsert:true));
+    final url=_db.storage.from('room-covers').getPublicUrl(path);
+    await _db.from('rooms').update({'cover_url':url}).eq('id',roomId).eq('owner_id',userId);
   }
 
   Future<void> leaveRoom(String roomId) async {
