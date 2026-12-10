@@ -12,7 +12,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen>{
   final data=AppDataService.instance;
   int tab=0; bool en=false,loading=false;
-  List<Map<String,dynamic>> people=[],posts=[];
+  List<Map<String,dynamic>> people=[],posts=[],conversations=[];
   Map<String,dynamic>? profile; String role='member'; Map<String,dynamic>? accountRestriction;
   String tr(String a,String b)=>en?b:a;
   @override void initState(){super.initState();loadAll();}
@@ -23,15 +23,21 @@ class _HomeScreenState extends State<HomeScreen>{
       if(status is Map && status['banned']==true){if(mounted)setState(()=>accountRestriction=Map<String,dynamic>.from(status));return;}
       if(mounted)setState(()=>accountRestriction=null);
       final directory=await data.fetchDirectory();
+      final recentChats=await data.fetchConversations();
       final feed=await data.fetchPosts();
       final ownProfile=await Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,country_iso').eq('id',data.userId).single();
       final currentRole=await Supabase.instance.client.rpc('get_current_role');
-      if(mounted)setState(() { people=directory; posts=feed; profile=Map<String,dynamic>.from(ownProfile); role=currentRole.toString(); });
+      if(mounted)setState(() { people=directory; conversations=recentChats; posts=feed; profile=Map<String,dynamic>.from(ownProfile); role=currentRole.toString(); });
     }catch(e){debugPrint('Home data load: $e');}
     finally{if(mounted)setState(()=>loading=false);}
   }
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   void openRooms()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>RoomsScreen(english:en)));
+  Future<void> openConversation(Map<String,dynamic> conversation) async{
+    final person=conversation['person'] as Map<String,dynamic>?;
+    if(person==null)return;
+    Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(conversationId:conversation['id'] as String,person:person,english:en)));
+  }
   Future<void> startChat(Map<String,dynamic> person) async{
     try{final id=await data.getOrCreateDirectConversation(person['user_id'] as String);if(!mounted)return;Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(conversationId:id,person:person,english:en)));}
     catch(e){notice(e.toString());}
@@ -76,8 +82,11 @@ class _HomeScreenState extends State<HomeScreen>{
     actionTile(Icons.dynamic_feed,tr('المنشورات','Community feed'),tr('شارك أفكارك مع المجتمع','Share your thoughts'),()=>setState(()=>tab=2)),
   ]);
   Widget chats()=>ListView(children:[
-    header(tr('المحادثات','Chats'),tr('اختر عضواً لبدء محادثة خاصة','Choose a member to start a private chat')),
+    header(tr('المحادثات','Chats'),tr('رسائلك وأعضاء المجتمع','Your messages and community members')),
     if(loading)const Center(child:CircularProgressIndicator()),
+    if(conversations.isNotEmpty)section(tr('آخر المحادثات','Recent chats')),
+    ...conversations.map((chat){final person=chat['person'] as Map<String,dynamic>?;return ListTile(leading:avatar(person?['avatar_url'] as String?),title:Text((person?['display_name']??'Member').toString()),subtitle:Text((chat['last_message'] as Map?)?['body']?.toString()??tr('ابدأ المحادثة','Start chatting'),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted)),trailing:const Icon(Icons.chevron_right,color:_gold),onTap:()=>openConversation(chat));}),
+    section(tr('أعضاء جدد','Discover members')),
     if(people.isEmpty&&!loading)Padding(padding:const EdgeInsets.all(30),child:Text(tr('لا يوجد أعضاء آخرون بعد.','No other members yet.'),textAlign:TextAlign.center,style:const TextStyle(color:_muted))),
     ...people.map((p)=>ListTile(leading:avatar(p['avatar_url'] as String?),title:Text((p['display_name']??'Member').toString()),subtitle:Text('ID: '+(p['user_code']??'').toString(),style:const TextStyle(color:_muted)),trailing:const Icon(Icons.chat_bubble_outline,color:_gold),onTap:()=>startChat(p)))
   ]);
