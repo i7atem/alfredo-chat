@@ -118,7 +118,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
           ),
           if(widget.audioError!=null)Container(
             margin:const EdgeInsets.fromLTRB(12,4,12,6),padding:const EdgeInsets.all(9),
-            decoration:BoxDecoration(color:AlfredoTokens.coral.withOpacity(.16),borderRadius:BorderRadius.circular(12),border:Border.all(color:AlfredoTokens.coral.withOpacity(.4))),
+            decoration:BoxDecoration(color:Theme.of(context).colorScheme.error.withOpacity(.16),borderRadius:BorderRadius.circular(12),border:Border.all(color:Theme.of(context).colorScheme.error.withOpacity(.4))),
             child:Text(widget.audioError!,maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:10)),
           ),
           if(!_minimized)...[
