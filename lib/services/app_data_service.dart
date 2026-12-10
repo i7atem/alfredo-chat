@@ -106,7 +106,11 @@ class AppDataService {
     await _db.rpc('set_room_access_code',params:{'p_room_id':roomId,'p_code':code});
   }
 
-  Future<void> setRoomMicMuted(String roomId,bool muted) async {\n    await _db.rpc('set_my_room_mic_state',params:{'p_room_id':roomId,'p_muted':muted});\n  }\n\n  Future<void> clearRoomAccessCode(String roomId) async {
+  Future<void> setRoomMicMuted(String roomId,bool muted) async {
+    await _db.rpc('set_my_room_mic_state',params:{'p_room_id':roomId,'p_muted':muted});
+  }
+
+  Future<void> clearRoomAccessCode(String roomId) async {
     await _db.rpc('clear_room_access_code',params:{'p_room_id':roomId});
   }
 
