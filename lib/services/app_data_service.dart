@@ -14,7 +14,7 @@ class AppDataService {
     final ids = rooms.map((r) => r['id'] as String).toList();
     final members = await _db.from('room_members').select('room_id,user_id,member_role,seat_number,is_muted,can_chat').inFilter('room_id', ids);
     final userIds = <String>{...rooms.map((r) => r['owner_id'] as String), ...members.map((m) => m['user_id'] as String)}.toList();
-    final people = await _db.from('member_directory').select('user_id,display_name,avatar_url,user_code').inFilter('user_id', userIds);
+    final people = await _db.from('member_directory').select('user_id,display_name,avatar_url,user_code,support_level').inFilter('user_id', userIds);
     final byId = {for (final p in people) p['user_id'] as String: p};
     final grouped = <String, List<Map<String, dynamic>>>{};
     for (final member in members) {
