@@ -1,5 +1,6 @@
 name: Build Android APK
 # Build bilingual authentication and voice room screens.
+# Analyze source and theme checks before packaging.
 
 on:
   workflow_dispatch:
