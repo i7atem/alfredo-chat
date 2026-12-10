@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:country_picker/country_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:livekit_client/livekit_client.dart';
-import '../l10n/app_localizations.dart';
 import '../widgets/voice_room_layout.dart';
 import '../services/app_data_service.dart';
 import '../services/voice_audio_service.dart';
 
-const _bg = Color(0xFF050308), _panel = Color(0xFF100B18), _purple = Color(0xFFB65CFF), _gold = Color(0xFFFFD36E), _muted = Color(0xFFC6B9D3);
+const _panel = Color(0xFF100B18), _purple = Color(0xFFB65CFF), _gold = Color(0xFFFFD36E), _muted = Color(0xFFC6B9D3);
 
 
 const Map<String,String> _roomBackgrounds = {
@@ -96,7 +94,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
         const SizedBox(height:20),Text(tr('اختر الدولة','Choose a country'),style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
         const SizedBox(height:9),SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,children:[
           Padding(padding:const EdgeInsets.only(left:6,right:6),child:ChoiceChip(label:Text(tr('الكل','All')),selected:selectedCountry=='ALL',onSelected:(_)=>setState(()=>selectedCountry='ALL'))),
-          ...countryCodes.map((iso){final country=CountryParser.parseCountryCode(iso);return Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:ChoiceChip(label:Text('${country?.flagEmoji??'🌍'} ${country?.name??iso}'),selected:selectedCountry==iso,onSelected:(_)=>setState(()=>selectedCountry=iso)));})
+          ...countryCodes.map((iso){final country=CountryParser.parseCountryCode(iso);return Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:ChoiceChip(label:Text('${country.flagEmoji} ${country.name}'),selected:selectedCountry==iso,onSelected:(_)=>setState(()=>selectedCountry=iso)));})
         ])),
         const SizedBox(height:18),Text(tr('الغرف المتاحة','Available rooms'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
         ...visibleRooms.where((r)=>r['owner_id']!=uid).map((r)=>roomTile(r,false,()=>enter(r),null)),
