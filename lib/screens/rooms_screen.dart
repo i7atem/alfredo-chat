@@ -54,7 +54,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
           const SizedBox(height: 20),
           TextField(controller: name, maxLength: 30, decoration: InputDecoration(labelText: tr('اسم الغرفة','Room name'), prefixIcon: Icon(Icons.meeting_room_rounded))),
           const SizedBox(height: 10),
-          TextField(controller: topic, maxLength: 80, decoration: const InputDecoration(labelText: tr('وصف مختصر','Short description'), prefixIcon: Icon(Icons.edit_note_rounded))),
+          TextField(controller: topic, maxLength: 80, decoration: InputDecoration(labelText: tr('وصف مختصر','Short description'), prefixIcon: Icon(Icons.edit_note_rounded))),
           const SizedBox(height: 12),
           Text(tr('عدد المايكات: ','Microphone seats: ') + selectedMics.toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
           Slider(value: selectedMics.toDouble(), min: 1, max: 30, divisions: 29, activeColor: const Color(0xFFE7C77A), label: selectedMics.toString(), onChanged: (v) => setSheetState(() => selectedMics = v.round())),
@@ -68,7 +68,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
     );
     if (result == true && name.text.trim().isNotEmpty && mounted) {
       setState(() => _rooms.insert(0, VoiceRoom(name: name.text.trim(), topic: topic.text.trim().isEmpty ? tr('غرفتي الصوتية','My voice room') : topic.text.trim(), owner: 'أنت', isMine: true, micCount: selectedMics)));
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(tr('تم إنشاء الغرفة التجريبية بنجاح.','Demo room created successfully.'))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('تم إنشاء الغرفة التجريبية بنجاح.','Demo room created successfully.'))));
     }
     name.dispose();
     topic.dispose();
