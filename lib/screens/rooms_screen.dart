@@ -183,9 +183,14 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
           else if(action=='speaker'){final used=members.map((x)=>x['seat_number']).whereType<int>().toSet();int? free;for(var i=1;i<=micCount;i++){if(!used.contains(i)){free=i;break;}}if(free==null){notice(tr('كل مقاعد المايك مشغولة.','All microphone seats are occupied.'));return;}await data.updateRoomMember(widget.room['id'],memberId,role:'speaker',seatNumber:free);}
           else if(action=='moderator'){await data.updateRoomMember(widget.room['id'],memberId,role:'moderator');}
           else if(action=='listener'){await data.updateRoomMember(widget.room['id'],memberId,role:'listener');}
+          else if(action=='mute'){await Supabase.instance.client.rpc('set_room_member_controls',params:{'p_room_id':widget.room['id'],'p_user_id':memberId,'p_can_chat':m['can_chat']!=false,'p_is_muted':true,'p_banned':false});}
+          else if(action=='unmute'){await Supabase.instance.client.rpc('set_room_member_controls',params:{'p_room_id':widget.room['id'],'p_user_id':memberId,'p_can_chat':m['can_chat']!=false,'p_is_muted':false,'p_banned':false});}
+          else if(action=='block_chat'){await Supabase.instance.client.rpc('set_room_member_controls',params:{'p_room_id':widget.room['id'],'p_user_id':memberId,'p_can_chat':false,'p_is_muted':m['is_muted']==true,'p_banned':false});}
+          else if(action=='allow_chat'){await Supabase.instance.client.rpc('set_room_member_controls',params:{'p_room_id':widget.room['id'],'p_user_id':memberId,'p_can_chat':true,'p_is_muted':m['is_muted']==true,'p_banned':false});}
+          else if(action=='ban'){await Supabase.instance.client.rpc('set_room_member_controls',params:{'p_room_id':widget.room['id'],'p_user_id':memberId,'p_can_chat':false,'p_is_muted':true,'p_banned':true});}
           await refreshRoom();if(mounted){Navigator.pop(ctx);manageMembers();}
         }catch(e){notice(e.toString());}
-      },itemBuilder:(_)=>[PopupMenuItem(value:'speaker',child:Text(tr('منح المايك','Make speaker'))),PopupMenuItem(value:'moderator',child:Text(tr('تعيين مشرف','Make moderator'))),PopupMenuItem(value:'listener',child:Text(tr('إزالة صلاحية المايك','Remove speaker role'))),PopupMenuItem(value:'remove',child:Text(tr('إزالة من الغرفة','Remove member')))]));}),
+      },itemBuilder:(_)=>[PopupMenuItem(value:'speaker',child:Text(tr('منح المايك','Make speaker'))),PopupMenuItem(value:'moderator',child:Text(tr('تعيين مشرف','Make moderator'))),PopupMenuItem(value:'listener',child:Text(tr('إزالة صلاحية المايك','Remove speaker role'))),PopupMenuItem(value:'mute',child:Text(tr('كتم العضو','Mute member'))),PopupMenuItem(value:'unmute',child:Text(tr('إلغاء كتم العضو','Unmute member'))),PopupMenuItem(value:'block_chat',child:Text(tr('منع الكتابة','Block chat'))),PopupMenuItem(value:'allow_chat',child:Text(tr('السماح بالكتابة','Allow chat'))),PopupMenuItem(value:'ban',child:Text(tr('حظر من الروم','Ban from room'))),PopupMenuItem(value:'remove',child:Text(tr('إزالة من الغرفة','Remove member')))]));}),
       const SizedBox(height:8),TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close')))
     ]))));
   }
