@@ -19,8 +19,11 @@ class _HomeScreenState extends State<HomeScreen>{
   Future<void> loadAll() async{
     setState(()=>loading=true);
     try{
-      final results=await Future.wait([data.fetchDirectory(),data.fetchPosts(),Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,country_iso').eq('id',data.userId).single(),Supabase.instance.client.rpc('get_current_role')]);
-      if(mounted)setState(() { people=List<Map<String,dynamic>>.from(results[0] as List); posts=List<Map<String,dynamic>>.from(results[1] as List); profile=Map<String,dynamic>.from(results[2] as Map); role=results[3].toString(); });
+      final directory=await data.fetchDirectory();
+      final feed=await data.fetchPosts();
+      final ownProfile=await Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,country_iso').eq('id',data.userId).single();
+      final currentRole=await Supabase.instance.client.rpc('get_current_role');
+      if(mounted)setState(() { people=directory; posts=feed; profile=Map<String,dynamic>.from(ownProfile); role=currentRole.toString(); });
     }catch(e){debugPrint('Home data load: $e');}
     finally{if(mounted)setState(()=>loading=false);}
   }
