@@ -1,23 +1,126 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/app_data_service.dart';
 import 'rooms_screen.dart';
-const bg=Color(0xFF0B1020), panel=Color(0xFF151D33), purple=Color(0xFF8872FF), gold=Color(0xFFE7C77A), muted=Color(0xFF98A4BE);
-class HomeScreen extends StatefulWidget{const HomeScreen({super.key});@override State<HomeScreen> createState()=>_HomeScreenState();}
+
+const _bg=Color(0xFF0B1020),_panel=Color(0xFF151D33),_purple=Color(0xFF8872FF),_gold=Color(0xFFE7C77A),_muted=Color(0xFF98A4BE);
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+  @override State<HomeScreen> createState()=>_HomeScreenState();
+}
 class _HomeScreenState extends State<HomeScreen>{
- int tab=0; bool en=false;
- String tr(String a,String b)=>en?b:a;
- static const people=[['Layan','https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=240'],['Adam','https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=240'],['Noor','https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=240']];
- static const rooms=[['Late Night Talks','12','https://images.unsplash.com/photo-1516280440614-37939bbacd81?w=900'],['Music World','8','https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=900'],['Alfredo Friends','21','https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=900']];
- @override Widget build(BuildContext context){final u=Supabase.instance.client.auth.currentUser;final account=u?.phone??u?.email??'Alfredo member';return Directionality(textDirection:en?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:bg,body:SafeArea(child:IndexedStack(index:tab,children:[trending(account),chats(),posts(),profile(account)])),bottomNavigationBar:NavigationBar(backgroundColor:const Color(0xFF11182A),indicatorColor:gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:[NavigationDestination(icon:const Icon(Icons.local_fire_department_outlined),label:tr('الرائجة','Trending')),NavigationDestination(icon:const Icon(Icons.chat_bubble_outline),label:tr('المحادثات','Chats')),NavigationDestination(icon:const Icon(Icons.dynamic_feed_outlined),label:tr('المنشورات','Posts')),NavigationDestination(icon:const Icon(Icons.person_outline),label:tr('أنا','Me'))])));}
- Widget header(String a,String b)=>Padding(padding:const EdgeInsets.all(18),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),Text(b,style:const TextStyle(color:muted,fontSize:12))])),IconButton(onPressed:()=>setState(()=>en=!en),icon:const Icon(Icons.language,color:gold),tooltip:'العربية / English')]));
- Widget trending(String account)=>ListView(children:[header('ALFREDO',tr('مجتمعك الصوتي في مكان واحد','Your voice community in one place')),Container(margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),height:150,decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:const LinearGradient(colors:[Color(0xFF60458F),Color(0xFF202A49)]),border:Border.all(color:gold.withOpacity(.3))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr('مرحباً بك في عالم ألفريدو','Welcome to Alfredo'),style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),Text(account,style:const TextStyle(color:gold)),const Spacer(),FilledButton.icon(onPressed:openRooms,icon:const Icon(Icons.mic),label:Text(tr('استكشف الرومات','Explore rooms')),style:FilledButton.styleFrom(backgroundColor:gold,foregroundColor:bg))])),section(tr('المتصلون الآن','Online now')),SizedBox(height:100,child:ListView(scrollDirection:Axis.horizontal,children:people.map((p)=>Padding(padding:const EdgeInsets.all(10),child:Column(children:[avatar(p[1]),Text(p[0])]))).toList())),section(tr('الرومات الرائجة','Trending rooms')),SizedBox(height:185,child:ListView(scrollDirection:Axis.horizontal,children:rooms.map((r)=>Container(width:230,margin:const EdgeInsets.all(8),decoration:BoxDecoration(color:panel,borderRadius:BorderRadius.circular(18)),child:Stack(fit:StackFit.expand,children:[ClipRRect(borderRadius:BorderRadius.circular(18),child:Image.network(r[2],fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox())),Align(alignment:Alignment.bottomCenter,child:Container(width:230,padding:const EdgeInsets.all(12),color:Colors.black54,child:Text(r[0]+' • '+r[1]+' '+tr('متصل','online'),style:const TextStyle(fontWeight:FontWeight.bold))))]))).toList()))]);
- Widget chats()=>ListView(children:[header(tr('المحادثات','Chats'),tr('تواصل مع أصدقائك','Connect with friends')),section(tr('المتصلون الآن','Online now')),SizedBox(height:90,child:ListView(scrollDirection:Axis.horizontal,children:people.map((p)=>Padding(padding:const EdgeInsets.all(10),child:Column(children:[avatar(p[1]),Text(p[0])]))).toList())),section(tr('الرسائل','Messages')),...people.map((p)=>ListTile(leading:avatar(p[1]),title:Text(p[0]),subtitle:Text(tr('ابدأ محادثة جديدة','Start a conversation'),style:const TextStyle(color:muted)),onTap:()=>notice(tr('المحادثات قيد التجهيز.','Messaging is coming soon.'))))]);
- Widget posts()=>ListView(children:[header(tr('المنشورات','Posts'),tr('آخر ما يشاركه المجتمع','Latest community updates')),Container(margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(18),decoration:box(),child:Row(children:[Expanded(child:Text(tr('شارك فكرة أو لحظة مع الأصدقاء','Share a thought or moment'))),IconButton(onPressed:()=>notice(tr('النشر قيد التجهيز.','Posting is coming soon.')),icon:const Icon(Icons.add_circle,color:gold))])),...['أجمل اللحظات تبدأ بكلمة طيبة ✨','مساء مليء بالموسيقى والأصدقاء.'].map((s)=>Container(margin:const EdgeInsets.fromLTRB(18,0,18,12),padding:const EdgeInsets.all(18),decoration:box(),child:Text(s)))]);
- Widget profile(String account)=>ListView(children:[header(tr('أنا','Me'),tr('ملفك الشخصي وإدارة حسابك','Your profile and account')),Container(margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),decoration:box(),child:Column(children:[const CircleAvatar(radius:38,child:Icon(Icons.person,size:40)),const SizedBox(height:10),Text(tr('عضو ألفريدو','Alfredo Member')),Text(account,style:const TextStyle(color:muted))])),option(Icons.inventory_2,tr('ممتلكاتي','My Assets')),option(Icons.account_balance_wallet,tr('الشحن','Top Up')),option(Icons.settings,tr('الإعدادات','Settings')),option(Icons.workspace_premium,'VIP'),option(Icons.card_giftcard,tr('دعوة الأصدقاء','Invite Friends'))]);
- Widget option(IconData i,String s)=>Container(margin:const EdgeInsets.fromLTRB(18,0,18,10),decoration:box(),child:ListTile(leading:Icon(i,color:gold),title:Text(s),trailing:const Icon(Icons.chevron_left),onTap:()=>notice(tr('هذا القسم قيد التجهيز.','This section is coming soon.'))));
- Widget section(String s)=>Padding(padding:const EdgeInsets.all(18),child:Text(s,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17)));
- Widget avatar(String url)=>ClipRRect(borderRadius:BorderRadius.circular(40),child:Image.network(url,width:54,height:54,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const CircleAvatar(child:Icon(Icons.person))));
- BoxDecoration box()=>BoxDecoration(color:panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFF30334A)));
- void openRooms()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>RoomsScreen(english:en)));
- void notice(String s)=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));
+  final data=AppDataService.instance;
+  int tab=0; bool en=false,loading=false;
+  List<Map<String,dynamic>> people=[],posts=[];
+  Map<String,dynamic>? profile;
+  String tr(String a,String b)=>en?b:a;
+  @override void initState(){super.initState();loadAll();}
+  Future<void> loadAll() async{
+    setState(()=>loading=true);
+    try{
+      final results=await Future.wait([data.fetchDirectory(),data.fetchPosts(),Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,country_iso').eq('id',data.userId).single()]);
+      if(mounted)setState(()=>{people=results[0] as List<Map<String,dynamic>>,posts=results[1] as List<Map<String,dynamic>>,profile=Map<String,dynamic>.from(results[2] as Map)});
+    }catch(e){debugPrint('Home data load: $e');}
+    finally{if(mounted)setState(()=>loading=false);}
+  }
+  void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
+  void openRooms()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>RoomsScreen(english:en)));
+  Future<void> startChat(Map<String,dynamic> person) async{
+    try{final id=await data.getOrCreateDirectConversation(person['user_id'] as String);if(!mounted)return;Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(conversationId:id,person:person,english:en)));}
+    catch(e){notice(e.toString());}
+  }
+  Future<void> createPost() async{
+    final c=TextEditingController();
+    final ok=await showModalBottomSheet<bool>(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(ctx)=>Padding(padding:EdgeInsets.fromLTRB(18,20,18,MediaQuery.of(ctx).viewInsets.bottom+20),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(tr('منشور جديد','New post'),style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),const SizedBox(height:14),TextField(controller:c,maxLines:5,maxLength:3000,decoration:InputDecoration(hintText:tr('ماذا تريد أن تشارك؟','What would you like to share?'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('نشر','Publish')))])));
+    if(ok==true){try{await data.createPost(c.text);await loadAll();}catch(e){notice(e.toString());}}
+    c.dispose();
+  }
+  @override Widget build(BuildContext context){
+    final u=Supabase.instance.client.auth.currentUser;
+    final account=(profile?['display_name'] as String?)?.trim().isNotEmpty==true?profile!['display_name']:((profile?['user_code']??u?.phone??'Member').toString());
+    return Directionality(textDirection:en?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
+      backgroundColor:_bg,
+      body:SafeArea(child:IndexedStack(index:tab,children:[trending(account.toString()),chats(),feed(),me(account.toString())])),
+      bottomNavigationBar:NavigationBar(backgroundColor:const Color(0xFF11182A),indicatorColor:_gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:[
+        NavigationDestination(icon:const Icon(Icons.local_fire_department_outlined),label:tr('الرائجة','Trending')),
+        NavigationDestination(icon:const Icon(Icons.chat_bubble_outline),label:tr('المحادثات','Chats')),
+        NavigationDestination(icon:const Icon(Icons.dynamic_feed_outlined),label:tr('المنشورات','Posts')),
+        NavigationDestination(icon:const Icon(Icons.person_outline),label:tr('أنا','Me')),
+      ])
+    ));
+  }
+  Widget header(String title,String sub)=>Padding(padding:const EdgeInsets.all(18),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),Text(sub,style:const TextStyle(color:_muted,fontSize:12))])),IconButton(onPressed:()=>setState(()=>en=!en),icon:const Icon(Icons.language,color:_gold))]));
+  Widget trending(String account)=>ListView(children:[
+    header('ALFREDO',tr('مجتمعك الصوتي والاجتماعي','Your voice and social community')),
+    Container(margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),height:160,decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:const LinearGradient(colors:[Color(0xFF60458F),Color(0xFF202A49)]),border:Border.all(color:_gold.withOpacity(.3))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Text(tr('مرحباً بك في عالم ألفريدو','Welcome to Alfredo'),style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),Text(account,style:const TextStyle(color:_gold)),const Spacer(),FilledButton.icon(onPressed:openRooms,icon:const Icon(Icons.mic),label:Text(tr('استكشف الرومات','Explore rooms')),style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:_bg))
+    ])),
+    section(tr('أعضاء المجتمع','Community members')),
+    SizedBox(height:108,child:loading?const Center(child:CircularProgressIndicator()):ListView(scrollDirection:Axis.horizontal,children:people.take(12).map((p)=>GestureDetector(onTap:()=>startChat(p),child:Padding(padding:const EdgeInsets.symmetric(horizontal:10),child:Column(children:[avatar(p['avatar_url'] as String?),Text((p['display_name']??'Member').toString(),style:const TextStyle(fontSize:11))])))).toList())),
+    section(tr('ابدأ من هنا','Get started')),
+    actionTile(Icons.meeting_room,tr('الغرف الصوتية','Voice rooms'),tr('أنشئ غرفة أو انضم إلى أصدقائك','Create a room or join your friends'),openRooms),
+    actionTile(Icons.chat,tr('المحادثات','Messages'),tr('ابدأ محادثة خاصة','Start a private conversation'),()=>setState(()=>tab=1)),
+    actionTile(Icons.dynamic_feed,tr('المنشورات','Community feed'),tr('شارك أفكارك مع المجتمع','Share your thoughts'),()=>setState(()=>tab=2)),
+  ]);
+  Widget chats()=>ListView(children:[
+    header(tr('المحادثات','Chats'),tr('اختر عضواً لبدء محادثة خاصة','Choose a member to start a private chat')),
+    if(loading)const Center(child:CircularProgressIndicator()),
+    if(people.isEmpty&&!loading)Padding(padding:const EdgeInsets.all(30),child:Text(tr('لا يوجد أعضاء آخرون بعد.','No other members yet.'),textAlign:TextAlign.center,style:const TextStyle(color:_muted))),
+    ...people.map((p)=>ListTile(leading:avatar(p['avatar_url'] as String?),title:Text((p['display_name']??'Member').toString()),subtitle:Text('ID: '+(p['user_code']??'').toString(),style:const TextStyle(color:_muted)),trailing:const Icon(Icons.chat_bubble_outline,color:_gold),onTap:()=>startChat(p)))
+  ]);
+  Widget feed()=>RefreshIndicator(onRefresh:loadAll,child:ListView(children:[
+    header(tr('المنشورات','Posts'),tr('آخر ما يشاركه مجتمع ألفريدو','Latest from the Alfredo community')),
+    Padding(padding:const EdgeInsets.fromLTRB(18,0,18,14),child:FilledButton.icon(onPressed:createPost,icon:const Icon(Icons.add),label:Text(tr('إنشاء منشور','Create post')),style:FilledButton.styleFrom(backgroundColor:_purple))),
+    if(loading)const Center(child:CircularProgressIndicator()),
+    if(posts.isEmpty&&!loading)Padding(padding:const EdgeInsets.all(30),child:Text(tr('لا توجد منشورات بعد. ابدأ أول منشور!','No posts yet. Create the first one!'),textAlign:TextAlign.center,style:const TextStyle(color:_muted))),
+    ...posts.map((p)=>postCard(p))
+  ]));
+  Widget postCard(Map<String,dynamic> p){
+    final author=p['author'] as Map<String,dynamic>?;
+    final liked=p['liked_by_me']==true;
+    return Container(margin:const EdgeInsets.fromLTRB(16,0,16,12),padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFF293653))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[avatar(author?['avatar_url'] as String?),const SizedBox(width:10),Expanded(child:Text((author?['display_name']??'Member').toString(),style:const TextStyle(fontWeight:FontWeight.bold))),Text((author?['user_code']??'').toString(),style:const TextStyle(color:_muted,fontSize:11))]),
+      const SizedBox(height:14),Text((p['body']??'').toString(),style:const TextStyle(fontSize:15,height:1.5)),
+      const SizedBox(height:8),Row(children:[IconButton(onPressed:()async{try{await data.togglePostLike(p['id'] as String,liked);await loadAll();}catch(e){notice(e.toString());}},icon:Icon(liked?Icons.favorite:Icons.favorite_border,color:liked?Colors.pink:_gold)),Text((p['likes_count']??0).toString(),style:const TextStyle(color:_muted)),const Spacer(),Text((p['created_at']??'').toString().substring(0,10),style:const TextStyle(color:_muted,fontSize:10))])
+    ]));
+  }
+  Widget me(String account)=>ListView(children:[
+    header(tr('ملفي الشخصي','My profile'),tr('حسابك وإعداداتك','Your account and settings')),
+    Container(margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),decoration:box(),child:Column(children:[avatar(profile?['avatar_url'] as String?,size:76),const SizedBox(height:10),Text(account,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text('ID: '+(profile?['user_code']??'').toString(),style:const TextStyle(color:_gold))])),
+    actionTile(Icons.inventory_2,tr('ممتلكاتي','My Assets'),tr('الهدايا والأرصدة','Gifts and balances'),()=>notice(tr('قسم الأصول قيد الربط.','Assets are being connected.'))),
+    actionTile(Icons.account_balance_wallet,tr('الشحن','Top Up'),tr('شحن رصيد العملات','Top up coins'),()=>notice(tr('الشحن المالي يحتاج ربط بوابة دفع.','Top-up requires a payment provider.'))),
+    actionTile(Icons.settings,tr('الإعدادات','Settings'),tr('اللغة والخصوصية والحساب','Language, privacy and account'),()=>setState(()=>en=!en)),
+    actionTile(Icons.workspace_premium,'VIP',tr('مزايا العضوية','Membership benefits'),()=>notice(tr('مزايا VIP قيد التجهيز.','VIP benefits are being built.'))),
+    actionTile(Icons.card_giftcard,tr('دعوة الأصدقاء','Invite Friends'),tr('شارك ألفريدو مع أصدقائك','Share Alfredo with friends'),()=>notice(tr('ميزة الدعوات قيد التجهيز.','Invites are being built.'))),
+  ]);
+  Widget section(String s)=>Padding(padding:const EdgeInsets.all(18),child:Text(s,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17)));
+  Widget avatar(String? url,{double size=52})=>ClipRRect(borderRadius:BorderRadius.circular(50),child:url!=null&&url.isNotEmpty?Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>CircleAvatar(radius:size/2,child:const Icon(Icons.person))):CircleAvatar(radius:size/2,backgroundColor:_purple.withOpacity(.2),child:const Icon(Icons.person,color:_gold)));
+  Widget box()=>BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0xFF30334A)));
+  Widget actionTile(IconData icon,String title,String sub,VoidCallback tap)=>Container(margin:const EdgeInsets.fromLTRB(18,0,18,10),decoration:box(),child:ListTile(leading:Icon(icon,color:_gold),title:Text(title),subtitle:Text(sub,style:const TextStyle(color:_muted,fontSize:11)),trailing:const Icon(Icons.chevron_right),onTap:tap));
+}
+
+class ChatScreen extends StatefulWidget{
+  const ChatScreen({super.key,required this.conversationId,required this.person,required this.english});
+  final String conversationId;final Map<String,dynamic> person;final bool english;
+  @override State<ChatScreen> createState()=>_ChatScreenState();
+}
+class _ChatScreenState extends State<ChatScreen>{
+  final data=AppDataService.instance;final input=TextEditingController();bool sending=false;
+  String tr(String a,String b)=>widget.english?b:a;
+  @override void dispose(){input.dispose();super.dispose();}
+  Future<void> send()async{if(input.text.trim().isEmpty||sending)return;final text=input.text;input.clear();setState(()=>sending=true);try{await data.sendMessage(widget.conversationId,text);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>sending=false);}}
+  @override Widget build(BuildContext context){
+    final uid=Supabase.instance.client.auth.currentUser!.id;
+    return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text((widget.person['display_name']??'Member').toString())),body:Column(children:[
+      Expanded(child:StreamBuilder<List<Map<String,dynamic>>>(stream:data.messagesStream(widget.conversationId),builder:(context,snapshot){
+        if(snapshot.hasError)return Center(child:Text(snapshot.error.toString()));
+        if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());
+        final messages=snapshot.data!;
+        if(messages.isEmpty)return Center(child:Text(tr('ابدأ المحادثة برسالة لطيفة.','Start the conversation with a friendly message.'),style:const TextStyle(color:_muted)));
+        return ListView.builder(reverse:false,padding:const EdgeInsets.all(14),itemCount:messages.length,itemBuilder:(context,index){final m=messages[index];final mine=m['sender_id']==uid;return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(margin:const EdgeInsets.symmetric(vertical:4),padding:const EdgeInsets.all(12),constraints:const BoxConstraints(maxWidth:300),decoration:BoxDecoration(color:mine?_purple.withOpacity(.28):_panel,borderRadius:BorderRadius.circular(15)),child:Text(m['body']??'')));});
+      })),
+      SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Expanded(child:TextField(controller:input,minLines:1,maxLines:4,decoration:InputDecoration(hintText:tr('اكتب رسالة...','Write a message...'),filled:true,fillColor:_panel,border:OutlineInputBorder(borderRadius:BorderRadius.circular(18),borderSide:BorderSide.none)))),const SizedBox(width:8),IconButton.filled(onPressed:sending?null:send,icon:const Icon(Icons.send),style:IconButton.styleFrom(backgroundColor:_purple))])))
+    ])));
+  }
 }
