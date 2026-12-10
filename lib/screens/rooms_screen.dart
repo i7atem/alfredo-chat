@@ -138,7 +138,127 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     final title=TextEditingController(),description=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تحدي جديد','New challenge')),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:title,decoration:InputDecoration(labelText:tr('عنوان التحدي','Challenge title'))),TextField(controller:description,decoration:InputDecoration(labelText:tr('الوصف','Description')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إنشاء','Create')))]));if(ok==true&&title.text.trim().length>=2){try{await Supabase.instance.client.from('room_challenges').insert({'room_id':widget.room['id'],'title':title.text.trim(),'description':description.text.trim(),'created_by':uid});notice(tr('تم إنشاء التحدي.','Challenge created.'));}catch(e){notice(e.toString());}}title.dispose();description.dispose();
   }
   Future<void> sendRoomText()async{if(chatInput.text.trim().isEmpty||sendingChat)return;final value=chatInput.text;chatInput.clear();setState(()=>sendingChat=true);try{await data.sendRoomMessage(widget.room['id'],value);}catch(e){notice(e.toString());}finally{if(mounted)setState(()=>sendingChat=false);}}
-  Future<void> pushToTalk(bool enabled)async{if(!hasSeat||!audioReady)return;try{await VoiceAudioService.instance.setMicrophoneEnabled(enabled);await data.setRoomMicMuted(widget.room['id'],!enabled);if(mounted)setState(()=>micOn=enabled);}catch(e){notice(e.toString());}}
+  Future<void> _micStateQueue = Future<void>.value();
+  bool _pttPressed = false;
+  void pushToTalk(bool enabled) {
+    if (!hasSeat || !audioReady || _pttPressed == enabled) return;
+    _pttPressed = enabled;
+    if (mounted) setState(() {});
+    _micStateQueue = _micStateQueue.then((_) async {
+      if (!audioReady || !hasSeat) return;
+      await VoiceAudioService.instance.setMicrophoneEnabled(enabled);
+      await data.setRoomMicMuted(widget.room['id'], !enabled);
+      if (mounted) setState(() => micOn = enabled);
+    }).catchError((Object e) {
+      if (mounted) {
+        setState(() {
+          _pttPressed = false;
+          micOn = false;
+        });
+        notice(e.toString());
+      }
+    });
+  }
+
+  void showMemberInfo(Map<String, dynamic> member, int seatNumber) {
+    final profile = Map<String, dynamic>.from(
+      member['profile'] as Map? ?? const {},
+    );
+    final name = profile['display_name']?.toString() ??
+        tr('عضو Alfredo', 'Alfredo member');
+    final avatar = profile['avatar_url']?.toString();
+    final userCode = profile['user_code']?.toString() ?? '—';
+    final role = member['member_role']?.toString() ?? 'member';
+    final supportLevel = profile['support_level'] ?? 1;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: _panel,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 42, height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              const SizedBox(height: 18),
+              CircleAvatar(
+                radius: 42,
+                backgroundColor: _purple.withOpacity(.25),
+                backgroundImage: avatar != null && avatar.isNotEmpty
+                    ? NetworkImage(avatar) : null,
+                child: avatar == null || avatar.isEmpty
+                    ? const Icon(Icons.person, color: _gold, size: 38)
+                    : null,
+              ),
+              const SizedBox(height: 10),
+              Text(name, style: const TextStyle(
+                color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold,
+              )),
+              const SizedBox(height: 5),
+              Text('ID: $userCode',
+                style: const TextStyle(color: _gold, fontSize: 12)),
+              const SizedBox(height: 18),
+              _memberInfoRow(Icons.mic, tr('مقعد المايك', 'Microphone seat'),
+                  seatNumber.toString()),
+              _memberInfoRow(Icons.workspace_premium,
+                  tr('مستوى الدعم', 'Support level'), supportLevel.toString()),
+              _memberInfoRow(Icons.shield_outlined,
+                  tr('الصفة داخل الروم', 'Room role'), role),
+              _memberInfoRow(
+                member['is_muted'] == true ? Icons.mic_off : Icons.mic,
+                tr('حالة المايك', 'Microphone status'),
+                member['is_muted'] == true
+                    ? tr('مكتوم', 'Muted') : tr('مفتوح', 'Live'),
+              ),
+              if ((profile['country_iso'] ?? '').toString().isNotEmpty)
+                _memberInfoRow(Icons.flag_outlined,
+                    tr('الدولة', 'Country'),
+                    profile['country_iso'].toString().toUpperCase()),
+              if ((profile['bio'] ?? '').toString().trim().isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(profile['bio'].toString(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: _muted)),
+              ],
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  style: FilledButton.styleFrom(backgroundColor: _purple),
+                  child: Text(tr('إغلاق', 'Close')),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _memberInfoRow(IconData icon, String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(children: [
+        Icon(icon, color: _gold, size: 18),
+        const SizedBox(width: 10),
+        Expanded(child: Text(label, style: const TextStyle(color: _muted))),
+        Text(value, style: const TextStyle(
+          color: Colors.white, fontWeight: FontWeight.w600,
+        )),
+      ]),
+    );
+  }
   Future<void> connectAudio({bool enableMic=false}) async{if(mounted)setState(() {audioReady=false;micOn=false;});try{await VoiceAudioService.instance.connect(widget.room['id'],enableMicrophone:enableMic);if(mounted)setState(() {audioReady=true;audioError=null;micOn=enableMic;});}catch(e){if(mounted)setState(() {audioReady=false;audioError=e.toString();});}}
   Future<void> refreshRoom() async{try{final list=await data.fetchRooms();final found=list.firstWhere((r)=>r['id']==widget.room['id']);if(mounted)setState(()=>widget.room.addAll(found));}catch(_){}}
   String tr(String a,String b)=>widget.english?b:a;
@@ -422,7 +542,10 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
                           tr('فارغ', 'Empty');
                       final muted = member?['is_muted'] == true;
                       return InkWell(
-                        onTap: member == null ? () => takeSeat(seatNumber) : null,
+                        onTap: member == null
+                            ? () => takeSeat(seatNumber)
+                            : () => showMemberInfo(member, seatNumber),
+                        borderRadius: BorderRadius.circular(14),
                         child: Column(
                           children: [
                             Container(
@@ -438,11 +561,20 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
                                   width: 1.4,
                                 ),
                               ),
-                              child: Icon(
-                                member == null ? Icons.add : Icons.person,
-                                color: member == null ? _gold : Colors.white,
-                                size: 21,
-                              ),
+                              child: member != null &&
+                                      (profile?['avatar_url'] ?? '').toString().isNotEmpty
+                                  ? ClipOval(child: Image.network(
+                                      profile!['avatar_url'].toString(),
+                                      width: 46, height: 46, fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => const Icon(
+                                        Icons.person, color: Colors.white,
+                                      ),
+                                    ))
+                                  : Icon(
+                                      member == null ? Icons.add : Icons.person,
+                                      color: member == null ? _gold : Colors.white,
+                                      size: 21,
+                                    ),
                             ),
                             Text(
                               name,
@@ -646,28 +778,51 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
                           audioReady && hasSeat ? toggleMic : null,
                         ),
                         if (hasSeat && !micOn)
-                          GestureDetector(
-                            onLongPressStart: (_) => pushToTalk(true),
-                            onLongPressEnd: (_) => pushToTalk(false),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 9,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: _purple.withOpacity(.24),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: _purple),
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(Icons.touch_app, color: _gold),
-                                  Text(
-                                    tr('اضغط مطولاً', 'Hold to talk'),
-                                    style: const TextStyle(fontSize: 9),
+                          Expanded(
+                            flex: 2,
+                            child: Listener(
+                              behavior: HitTestBehavior.opaque,
+                              onPointerDown: (_) => pushToTalk(true),
+                              onPointerUp: (_) => pushToTalk(false),
+                              onPointerCancel: (_) => pushToTalk(false),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 120),
+                                margin: const EdgeInsets.symmetric(horizontal: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 9,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _pttPressed
+                                      ? const Color(0xFF245B49)
+                                      : _purple.withOpacity(.30),
+                                  borderRadius: BorderRadius.circular(13),
+                                  border: Border.all(
+                                    color: _pttPressed
+                                        ? Colors.greenAccent : _gold,
+                                    width: 1.3,
                                   ),
-                                ],
+                                ),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      _pttPressed ? Icons.mic : Icons.touch_app,
+                                      color: _pttPressed
+                                          ? Colors.greenAccent : _gold,
+                                      size: 21,
+                                    ),
+                                    Text(
+                                      _pttPressed
+                                          ? tr('تتكلم الآن', 'Speaking')
+                                          : tr('اضغط باستمرار', 'Hold to talk'),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 9, fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
