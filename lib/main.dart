@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'services/auth_service.dart';
 import 'screens/home_screen.dart';
+import 'services/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,10 +17,19 @@ Future<void> main() async {
 class AlfredoChatApp extends StatelessWidget {
   const AlfredoChatApp({super.key});
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
+    valueListenable: appThemeMode,
+    builder: (context, mode, _) => MaterialApp(
     debugShowCheckedModeBanner: false,
     title: 'ALFREDO CHAT',
+    themeMode: mode,
     theme: ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.light,
+      scaffoldBackgroundColor: const Color(0xFFF4F1FA),
+      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF8067F5), brightness: Brightness.light, surface: Colors.white),
+    ),
+    darkTheme: ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
       scaffoldBackgroundColor: const Color(0xFF10182B),
@@ -35,7 +45,7 @@ class AlfredoChatApp extends StatelessWidget {
       ),
     ),
     home: const WelcomeScreen(),
-  );
+  ));
 }
 
 class WelcomeScreen extends StatefulWidget {
