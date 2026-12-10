@@ -84,10 +84,45 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   String get uid=>Supabase.instance.client.auth.currentUser!.id;
   bool get hasSeat=>(widget.room['members'] as List? ?? const []).any((m)=>m is Map && m['user_id']==uid && m['seat_number']!=null);
   int get micCount=>widget.room['mic_count'] as int;
-  Future<void> changeMics() async{
-    int n=micCount;
-    final value=await showModalBottomSheet<int>(context:context,backgroundColor:_panel,builder:(c)=>StatefulBuilder(builder:(c,ss)=>Padding(padding:const EdgeInsets.all(22),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(tr('عدد المايكات','Microphone seats')),Text(n.toString()+' / 30'),Slider(value:n.toDouble(),min:1,max:30,divisions:29,activeColor:_gold,onChanged:(v)=>ss(()=>n=v.round())),FilledButton(onPressed:()=>Navigator.pop(c,n),child:Text(tr('حفظ','Save')))]))));
-    if(value!=null){try{await data.updateRoomMicCount(widget.room['id'],value);setState(()=>widget.room['mic_count']=value);}catch(e){notice(e.toString());}}
+  Future<void> manageSettings() async{
+    final name=TextEditingController(text:widget.room['name']?.toString()??'');
+    final description=TextEditingController(text:widget.room['description']?.toString()??'');
+    int count=micCount; bool isPublic=widget.room['is_public']!=false; String status=widget.room['status']?.toString()??'open';
+    final saved=await showModalBottomSheet<bool>(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(ctx)=>StatefulBuilder(builder:(ctx,ss)=>Padding(
+      padding:EdgeInsets.fromLTRB(20,20,20,MediaQuery.of(ctx).viewInsets.bottom+20),
+      child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text(tr('إعدادات الغرفة','Room settings'),style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
+        TextField(controller:name,maxLength:50,decoration:InputDecoration(labelText:tr('اسم الغرفة','Room name'))),
+        TextField(controller:description,maxLength:300,decoration:InputDecoration(labelText:tr('الوصف','Description'))),
+        Text(tr('عدد المايكات: ','Microphone seats: ')+count.toString()),
+        Slider(value:count.toDouble(),min:1,max:30,divisions:29,activeColor:_gold,onChanged:(v)=>ss(()=>count=v.round())),
+        SwitchListTile(value:isPublic,onChanged:(v)=>ss(()=>isPublic=v),title:Text(tr('غرفة عامة','Public room'))),
+        DropdownButtonFormField<String>(value:status,decoration:InputDecoration(labelText:tr('حالة الغرفة','Room status')),items:[DropdownMenuItem(value:'open',child:Text(tr('مفتوحة','Open'))),DropdownMenuItem(value:'closed',child:Text(tr('مغلقة','Closed')))],onChanged:(v)=>ss(()=>status=v??'open')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ التغييرات','Save changes')))
+      ]),
+    )));
+    if(saved==true){try{await data.updateRoomDetails(widget.room['id'],name:name.text,description:description.text,micCount:count,isPublic:isPublic,status:status);await refreshRoom();if(mounted)setState((){});}catch(e){notice(e.toString());}}
+    name.dispose();description.dispose();
+  }
+  Future<void> manageMembers() async{
+    await refreshRoom();
+    if(!mounted)return;
+    final members=List<Map<String,dynamic>>.from(widget.room['members'] as List? ?? const []);
+    await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,children:[
+      Text(tr('إدارة أعضاء الغرفة','Manage room members'),style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
+      const SizedBox(height:12),
+      if(members.isEmpty)Text(tr('لا يوجد أعضاء حالياً.','No members yet.')),
+      ...members.map((m){final profile=m['profile'] as Map<String,dynamic>?;final memberId=m['user_id'].toString();final memberName=(profile?['display_name']??'Member').toString();final role=(m['member_role']??'listener').toString();return ListTile(title:Text(memberName),subtitle:Text(role,style:const TextStyle(color:_muted)),trailing:PopupMenuButton<String>(onSelected:(action)async{
+        try{
+          if(action=='remove'){await data.removeRoomMember(widget.room['id'],memberId);}
+          else if(action=='speaker'){final used=members.map((x)=>x['seat_number']).whereType<int>().toSet();int? free;for(var i=1;i<=micCount;i++){if(!used.contains(i)){free=i;break;}}if(free==null){notice(tr('كل مقاعد المايك مشغولة.','All microphone seats are occupied.'));return;}await data.updateRoomMember(widget.room['id'],memberId,role:'speaker',seatNumber:free);}
+          else if(action=='moderator'){await data.updateRoomMember(widget.room['id'],memberId,role:'moderator');}
+          else if(action=='listener'){await data.updateRoomMember(widget.room['id'],memberId,role:'listener');}
+          await refreshRoom();if(mounted){Navigator.pop(ctx);manageMembers();}
+        }catch(e){notice(e.toString());}
+      },itemBuilder:(_)=>[PopupMenuItem(value:'speaker',child:Text(tr('منح المايك','Make speaker'))),PopupMenuItem(value:'moderator',child:Text(tr('تعيين مشرف','Make moderator'))),PopupMenuItem(value:'listener',child:Text(tr('إزالة صلاحية المايك','Remove speaker role'))),PopupMenuItem(value:'remove',child:Text(tr('إزالة من الغرفة','Remove member')))]));}),
+      const SizedBox(height:8),TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close')))
+    ]))));
   }
   Future<void> takeSeat(int n) async{
     if(busy)return;setState(()=>busy=true);
@@ -102,12 +137,12 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   @override Widget build(BuildContext context){
     final count=micCount; final members=List<Map<String,dynamic>>.from(widget.room['members'] as List? ?? const []); final seats=<int,Map<String,dynamic>>{}; for(final m in members){final n=m['seat_number'];if(n is int)seats[n]=m;}
     return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
-      backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(widget.room['name']??''),actions:[if(widget.isOwner)IconButton(onPressed:changeMics,icon:const Icon(Icons.settings))]),
+      backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(widget.room['name']??''),actions:[if(widget.isOwner)IconButton(onPressed:manageMembers,icon:const Icon(Icons.people_alt)),if(widget.isOwner)IconButton(onPressed:manageSettings,icon:const Icon(Icons.settings))]),
       body:Column(children:[
         if(audioError!=null)Padding(padding:const EdgeInsets.fromLTRB(18,8,18,0),child:Row(children:[Expanded(child:Text(tr('الصوت غير متصل: ','Audio not connected: ')+audioError!,style:const TextStyle(color:Colors.orangeAccent,fontSize:11))),TextButton(onPressed:()=>connectAudio(),child:Text(tr('إعادة الاتصال','Retry')))])),
         Container(width:double.infinity,margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF40347E),Color(0xFF192B49)])),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(widget.room['description']??''),const SizedBox(height:10),Text(tr('مقاعد المايك: ','Microphone seats: ')+count.toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))])),
         Expanded(child:GridView.builder(padding:const EdgeInsets.all(18),itemCount:count,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4,crossAxisSpacing:12,mainAxisSpacing:16,childAspectRatio:.8),itemBuilder:(c,i){final no=i+1;final member=seats[no];final p=member?['profile'] as Map<String,dynamic>?;final name=p?['display_name']?.toString()??tr('مقعد فارغ','Empty seat');return InkWell(onTap:member==null?()=>takeSeat(no):null,child:Column(children:[Container(width:58,height:58,decoration:BoxDecoration(color:member==null?_panel:_purple.withOpacity(.25),borderRadius:BorderRadius.circular(18),border:Border.all(color:member==null?_purple:_gold)),child:Icon(member==null?Icons.add:Icons.person,color:member==null?_gold:Colors.white)),const SizedBox(height:6),Text(name, maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted,fontSize:10))]));})),
-        Padding(padding:const EdgeInsets.all(18),child:Row(children:[Expanded(child:FilledButton.icon(onPressed:audioReady&&hasSeat?toggleMic:null,icon:Icon(micOn?Icons.mic:Icons.mic_off),label:Text(micOn?tr('إيقاف المايك','Mute mic'):tr('تشغيل المايك','Turn on mic')))),const SizedBox(width:8),IconButton.filledTonal(onPressed:leave,icon:const Icon(Icons.call_end)),if(widget.isOwner)IconButton(onPressed:changeMics,icon:const Icon(Icons.tune,color:_gold))]))
+        Padding(padding:const EdgeInsets.all(18),child:Row(children:[Expanded(child:FilledButton.icon(onPressed:audioReady&&hasSeat?toggleMic:null,icon:Icon(micOn?Icons.mic:Icons.mic_off),label:Text(micOn?tr('إيقاف المايك','Mute mic'):tr('تشغيل المايك','Turn on mic')))),const SizedBox(width:8),IconButton.filledTonal(onPressed:leave,icon:const Icon(Icons.call_end)),if(widget.isOwner)IconButton(onPressed:manageMembers,icon:const Icon(Icons.people_alt,color:_gold)),if(widget.isOwner)IconButton(onPressed:manageSettings,icon:const Icon(Icons.tune,color:_gold))]))
       ])
     ));
   }
