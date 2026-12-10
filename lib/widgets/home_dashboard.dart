@@ -320,7 +320,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
         width: 25, height: 25, padding: const EdgeInsets.all(1.5),
         decoration: const BoxDecoration(shape: BoxShape.circle,
           gradient: LinearGradient(colors: [HomeVisualTokens.pink, HomeVisualTokens.orange])),
-        child: ClipOval(child: _avatarImage(p['avatar_url']?.toString(), p['display_name']?.toString() ?? 'A', seed: p['user_id']?.toString() ?? id)),
+        child: ClipOval(child: _avatarImage(p['avatar_url']?.toString(), p['display_name']?.toString() ?? 'A', seed: p['user_id']?.toString() ?? p['user_code']?.toString() ?? p['display_name']?.toString() ?? 'guest')),
       ));
     })),
   );
