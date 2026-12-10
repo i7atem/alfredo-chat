@@ -20,7 +20,7 @@ class _HomeScreenState extends State<HomeScreen>{
     setState(()=>loading=true);
     try{
       final results=await Future.wait([data.fetchDirectory(),data.fetchPosts(),Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,country_iso').eq('id',data.userId).single()]);
-      if(mounted)setState(()=>{people=results[0] as List<Map<String,dynamic>>,posts=results[1] as List<Map<String,dynamic>>,profile=Map<String,dynamic>.from(results[2] as Map)});
+      if(mounted)setState(() { people=List<Map<String,dynamic>>.from(results[0] as List); posts=List<Map<String,dynamic>>.from(results[1] as List); profile=Map<String,dynamic>.from(results[2] as Map); });
     }catch(e){debugPrint('Home data load: $e');}
     finally{if(mounted)setState(()=>loading=false);}
   }
