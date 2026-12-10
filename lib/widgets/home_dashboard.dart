@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/home_visual_tokens.dart';
 
-// Main social dashboard, kept independent from account and voice services.\nclass HomeDashboard extends StatefulWidget {
+// Main social dashboard, kept independent from account and voice services.
+class HomeDashboard extends StatefulWidget {
   const HomeDashboard({
     super.key,
     required this.english,
@@ -461,7 +462,13 @@ class _HomeDashboardState extends State<HomeDashboard> {
   ));
 }
 
-int _stableHash(String value) {\n  var hash = 0;\n  for (final unit in value.codeUnits) { hash = (hash * 31 + unit) & 0x7fffffff; }\n  return hash;\n}\n\nclass _PressScale extends StatefulWidget {
+int _stableHash(String value) {
+  var hash = 0;
+  for (final unit in value.codeUnits) { hash = (hash * 31 + unit) & 0x7fffffff; }
+  return hash;
+}
+
+class _PressScale extends StatefulWidget {
   const _PressScale({required this.child, required this.onTap});
   final Widget child;
   final VoidCallback onTap;
