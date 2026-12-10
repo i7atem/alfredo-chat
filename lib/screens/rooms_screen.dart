@@ -1,246 +1,105 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/app_data_service.dart';
 
-const _roomBg = Color(0xFF0B1020);
-const _roomPanel = Color(0xFF151D33);
-const _roomPurple = Color(0xFF8872FF);
-const _roomMuted = Color(0xFF98A4BE);
-
-class VoiceRoom {
-  VoiceRoom({required this.name, required this.topic, required this.owner, this.isMine = false, this.members = 1, this.micCount = 8});
-  final String name;
-  final String topic;
-  final String owner;
-  final bool isMine;
-  int members;
-  int micCount;
-}
+const _bg = Color(0xFF0B1020), _panel = Color(0xFF151D33), _purple = Color(0xFF8872FF), _gold = Color(0xFFE7C77A), _muted = Color(0xFF98A4BE);
 
 class RoomsScreen extends StatefulWidget {
   const RoomsScreen({super.key, this.english = false});
   final bool english;
-  @override
-  State<RoomsScreen> createState() => _RoomsScreenState();
+  @override State<RoomsScreen> createState() => _RoomsScreenState();
 }
-
 class _RoomsScreenState extends State<RoomsScreen> {
-  String tr(String ar, String en) => widget.english ? en : ar;
-  final List<VoiceRoom> _rooms = [
-    VoiceRoom(name: 'سوالف آخر الليل', topic: 'تعالوا نسولف ونتعرف', owner: 'ليان', members: 12),
-    VoiceRoom(name: 'عالم الموسيقى', topic: 'أغاني وذكريات حلوة', owner: 'آدم', members: 8),
-    VoiceRoom(name: 'أصدقاء ألفريدو', topic: 'أهلاً بكل الأصدقاء', owner: 'نور', members: 21),
-  ];
-
-  bool get _hasRoom => _rooms.any((room) => room.isMine);
-
-  Future<void> _createRoom() async {
-    if (_hasRoom) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('لديك غرفة حالياً. احذفها أولاً لإنشاء غرفة جديدة.','You already have a room. Delete it before creating another.'))));
-      return;
-    }
-    final name = TextEditingController();
-    final topic = TextEditingController();
-    int selectedMics = 8;
-    final result = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: _roomPanel,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-      builder: (context) => StatefulBuilder(builder: (context, setSheetState) => Padding(
-        padding: EdgeInsets.fromLTRB(20, 22, 20, MediaQuery.of(context).viewInsets.bottom + 24),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(tr('إنشاء غرفة صوتية','Create voice room'), style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Text(tr('غرفة خاصة بمجتمعك. يمكنك حذفها وإنشاء غرفة أخرى في أي وقت.','Your own room. Delete it and create another whenever you like.'), style: TextStyle(color: _roomMuted, fontSize: 13)),
-          const SizedBox(height: 20),
-          TextField(controller: name, maxLength: 30, decoration: InputDecoration(labelText: tr('اسم الغرفة','Room name'), prefixIcon: Icon(Icons.meeting_room_rounded))),
-          const SizedBox(height: 10),
-          TextField(controller: topic, maxLength: 80, decoration: InputDecoration(labelText: tr('وصف مختصر','Short description'), prefixIcon: Icon(Icons.edit_note_rounded))),
-          const SizedBox(height: 12),
-          Text(tr('عدد المايكات: ','Microphone seats: ') + selectedMics.toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
-          Slider(value: selectedMics.toDouble(), min: 1, max: 30, divisions: 29, activeColor: const Color(0xFFE7C77A), label: selectedMics.toString(), onChanged: (v) => setSheetState(() => selectedMics = v.round())),
-          const SizedBox(height: 10),
-          FilledButton(onPressed: () {
-            if (name.text.trim().isEmpty) return;
-            Navigator.pop(context, true);
-          }, child: Text(tr('إنشاء الغرفة','Create room'))),
-        ]),
-      )),
-    );
-    if (result == true && name.text.trim().isNotEmpty && mounted) {
-      setState(() => _rooms.insert(0, VoiceRoom(name: name.text.trim(), topic: topic.text.trim().isEmpty ? tr('غرفتي الصوتية','My voice room') : topic.text.trim(), owner: 'أنت', isMine: true, micCount: selectedMics)));
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('تم إنشاء الغرفة التجريبية بنجاح.','Demo room created successfully.'))));
-    }
-    name.dispose();
-    topic.dispose();
+  final data = AppDataService.instance;
+  List<Map<String,dynamic>> rooms = [];
+  bool loading = true;
+  String? error;
+  String tr(String a,String b)=>widget.english?b:a;
+  String get uid=>Supabase.instance.client.auth.currentUser!.id;
+  Map<String,dynamic>? get mine { for(final r in rooms){if(r['owner_id']==uid)return r;} return null; }
+  @override void initState(){super.initState();load();}
+  Future<void> load() async {
+    setState(()=>loading=true);
+    try { final result=await data.fetchRooms(); if(mounted)setState(()=>rooms=result); }
+    catch(e){if(mounted)setState(()=>error=e.toString());}
+    finally{if(mounted)setState(()=>loading=false);}
   }
-
-  Future<void> _deleteRoom(VoiceRoom room) async {
-    final confirm = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-      backgroundColor: _roomPanel,
-      title: Text(tr('حذف الغرفة؟','Delete room?')),
-      content: Text(tr('سيتم حذف غرفتك الحالية، وبعدها يمكنك إنشاء غرفة جديدة. سيبقى حسابك ومعرّفك كما هما.','Your current room will be deleted. You can then create another one. Your account and ID will remain unchanged.')),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(tr('إلغاء','Cancel'))),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(tr('حذف','Delete'))),
-      ],
+  void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
+  Future<void> createRoom() async {
+    if(mine!=null){notice(tr('لديك غرفة واحدة بالفعل.','You already have one room.'));return;}
+    final n=TextEditingController(), d=TextEditingController(); int m=8;
+    final ok=await showModalBottomSheet<bool>(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(c)=>StatefulBuilder(builder:(c,ss)=>Padding(
+      padding:EdgeInsets.fromLTRB(20,20,20,MediaQuery.of(c).viewInsets.bottom+24),
+      child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+        Text(tr('إنشاء غرفة صوتية','Create voice room'),style:const TextStyle(fontSize:21,fontWeight:FontWeight.bold)),
+        const SizedBox(height:14),TextField(controller:n,maxLength:50,decoration:InputDecoration(labelText:tr('اسم الغرفة','Room name'))),
+        TextField(controller:d,maxLength:300,decoration:InputDecoration(labelText:tr('الوصف','Description'))),
+        Text(tr('عدد المايكات: ','Microphones: ')+m.toString()),
+        Slider(value:m.toDouble(),min:1,max:30,divisions:29,activeColor:_gold,onChanged:(v)=>ss(()=>m=v.round())),
+        FilledButton(onPressed:()=>n.text.trim().length>=2?Navigator.pop(c,true):null,child:Text(tr('إنشاء','Create')))
+      ]))));
+    if(ok==true){try{await data.createRoom(name:n.text,description:d.text,micCount:m);await load();}catch(e){notice(e.toString());}}
+    n.dispose();d.dispose();
+  }
+  Future<void> deleteRoom(Map<String,dynamic> r) async {
+    final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(backgroundColor:_panel,title:Text(tr('حذف الغرفة؟','Delete room?')),content:Text(tr('سيتم حذف الغرفة نهائياً.','This room will be deleted.')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(c,true),child:Text(tr('حذف','Delete')))]));
+    if(ok==true){try{await data.deleteRoom(r['id']);await load();}catch(e){notice(e.toString());}}
+  }
+  Future<void> enter(Map<String,dynamic> r) async {
+    try{if(r['owner_id']!=uid)await data.joinRoom(r['id']);if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>VoiceRoomScreen(room:r,english:widget.english,isOwner:r['owner_id']==uid)));await load();}
+    catch(e){notice(e.toString());}
+  }
+  @override Widget build(BuildContext context){
+    final my=mine;
+    return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
+      backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(tr('الرومات الصوتية','Voice rooms')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
+      floatingActionButton:FloatingActionButton.extended(onPressed:loading?null:createRoom,backgroundColor:_purple,icon:const Icon(Icons.add),label:Text(tr('إنشاء غرفة','Create room'))),
+      body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error!,textAlign:TextAlign.center),TextButton(onPressed:load,child:Text(tr('إعادة المحاولة','Retry')))])):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(18),children:[
+        Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF40347E),Color(0xFF192B49)])),child:Text(tr('مساحتك الصوتية 🎙️ اختر من 1 إلى 30 مقعداً للمايك.','Your voice space 🎙️ Choose 1 to 30 microphone seats.'),style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold))),
+        if(my!=null)...[const SizedBox(height:20),Text(tr('غرفتي','My room'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),roomTile(my,true,()=>enter(my),()=>deleteRoom(my))],
+        const SizedBox(height:20),Text(tr('الغرف المتاحة','Available rooms'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+        ...rooms.where((r)=>r['owner_id']!=uid).map((r)=>roomTile(r,false,()=>enter(r),null)),
+        if(rooms.where((r)=>r['owner_id']!=uid).isEmpty)Padding(padding:const EdgeInsets.all(24),child:Text(tr('لا توجد غرف مفتوحة حالياً.','No open rooms yet.'),textAlign:TextAlign.center,style:const TextStyle(color:_muted)))
+      ]))
     ));
-    if (confirm == true && mounted) setState(() => _rooms.remove(room));
   }
-
-  void _enterRoom(VoiceRoom room) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => VoiceRoomScreen(room: room, english: widget.english, onDelete: room.isMine ? () => _deleteRoom(room) : null)));
+  Widget roomTile(Map<String,dynamic> r,bool own,VoidCallback tap,VoidCallback? del){
+    final owner=r['owner'] as Map<String,dynamic>?;
+    return Card(color:_panel,child:ListTile(onTap:tap,leading:const Icon(Icons.graphic_eq,color:_gold),title:Text(r['name']??''),subtitle:Text((r['description']??'')+' • '+(owner?['display_name']??'Member')+' • '+(r['mic_count']??8).toString()+' mics'),trailing:own?PopupMenuButton(itemBuilder:(_)=>[PopupMenuItem(value:'delete',child:Text(tr('حذف الغرفة','Delete room')))],onSelected:(_)=>del?.call()):const Icon(Icons.chevron_right)));
   }
-
-  @override
-  Widget build(BuildContext context) {
-    final mine = _rooms.where((r) => r.isMine).toList();
-    final publicRooms = _rooms.where((r) => !r.isMine).toList();
-    return Directionality(
-      textDirection: TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: _roomBg,
-        appBar: AppBar(backgroundColor: _roomBg, title: const Text('الغرف الصوتية'), centerTitle: false),
-        floatingActionButton: FloatingActionButton.extended(
-          onPressed: _createRoom,
-          backgroundColor: _roomPurple,
-          icon: const Icon(Icons.add_rounded),
-          label: Text(_hasRoom ? 'إدارة غرفتي' : 'إنشاء غرفة'),
-        ),
-        body: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 100), children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), gradient: const LinearGradient(colors: [Color(0xFF40347E), Color(0xFF192B49)])),
-            child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('مساحتك الصوتية 🎙️', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-              SizedBox(height: 7),
-              Text('ادخل غرفة، تعرّف على ناس جدد، أو أنشئ غرفتك الخاصة.', style: TextStyle(color: Color(0xFFD4D0F5), height: 1.5)),
-            ]),
-          ),
-          const SizedBox(height: 24),
-          if (mine.isNotEmpty) ...[
-            const _SectionHeading('غرفتي'),
-            ...mine.map((room) => _RoomTile(room: room, onTap: () => _enterRoom(room), onDelete: () => _deleteRoom(room))),
-            const SizedBox(height: 18),
-          ],
-          const _SectionHeading('غرف تگدر تنضم إلها'),
-          ...publicRooms.map((room) => _RoomTile(room: room, onTap: () => _enterRoom(room))),
-          const SizedBox(height: 20),
-          const Text('ملاحظة: الغرف والأعضاء هنا بيانات تجريبية مؤقتة، وليست متصلة بقاعدة البيانات بعد.', style: TextStyle(color: _roomMuted, fontSize: 11, height: 1.5)),
-        ]),
-      ),
-    );
-  }
-}
-
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading(this.label);
-  final String label;
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 12),
-    child: Text(label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-  );
-}
-
-class _RoomTile extends StatelessWidget {
-  const _RoomTile({required this.room, required this.onTap, this.onDelete});
-  final VoiceRoom room;
-  final VoidCallback onTap;
-  final VoidCallback? onDelete;
-  @override
-  Widget build(BuildContext context) => Container(
-    margin: const EdgeInsets.only(bottom: 11),
-    decoration: BoxDecoration(color: _roomPanel, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF293653))),
-    child: ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      leading: Container(width: 48, height: 48, decoration: BoxDecoration(color: _roomPurple.withOpacity(.18), borderRadius: BorderRadius.circular(15)), child: const Icon(Icons.graphic_eq_rounded, color: Color(0xFFB9ACFF))),
-      title: Text(room.name, style: const TextStyle(fontWeight: FontWeight.bold)),
-      subtitle: Text('${room.topic}\n${room.owner}  •  ${room.members} متصل', maxLines: 2, style: const TextStyle(color: _roomMuted, height: 1.5, fontSize: 12)),
-      isThreeLine: true,
-      trailing: onDelete == null ? const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: _roomMuted) : PopupMenuButton<String>(
-        onSelected: (value) { if (value == 'delete') onDelete?.call(); },
-        itemBuilder: (_) => const [PopupMenuItem(value: 'delete', child: Text('حذف الغرفة'))],
-      ),
-    ),
-  );
 }
 
 class VoiceRoomScreen extends StatefulWidget {
-  const VoiceRoomScreen({super.key, required this.room, this.onDelete, this.english = false});
-  final VoiceRoom room;
-  final bool english;
-  final VoidCallback? onDelete;
-  @override
-  State<VoiceRoomScreen> createState() => _VoiceRoomScreenState();
+  const VoiceRoomScreen({super.key,required this.room,required this.english,required this.isOwner});
+  final Map<String,dynamic> room; final bool english,isOwner;
+  @override State<VoiceRoomScreen> createState()=>_VoiceRoomScreenState();
 }
-
-class _VoiceRoomScreenState extends State<VoiceRoomScreen> {
-  String tr(String ar, String en) => widget.english ? en : ar;
-  bool _micOn = false;
-  Future<void> _roomSettings() async {
-    int count = widget.room.micCount;
-    await showModalBottomSheet(context: context, backgroundColor: _roomPanel, builder: (context) => StatefulBuilder(builder: (context, setSheetState) => Padding(padding: const EdgeInsets.all(22), child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Text(tr('إعدادات الغرفة','Room settings'), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 16),
-      Text(tr('عدد المايكات: ','Microphone seats: ') + count.toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
-      Slider(value: count.toDouble(), min: 1, max: 30, divisions: 29, activeColor: const Color(0xFFE7C77A), onChanged: (v) => setSheetState(() => count = v.round())),
-      FilledButton(onPressed: () { setState(() => widget.room.micCount = count); Navigator.pop(context); }, child: Text(tr('حفظ التغييرات','Save changes'))),
-    ]))));
+class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
+  final data=AppDataService.instance; bool busy=false;
+  String tr(String a,String b)=>widget.english?b:a;
+  int get micCount=>widget.room['mic_count'] as int;
+  Future<void> changeMics() async{
+    int n=micCount;
+    final value=await showModalBottomSheet<int>(context:context,backgroundColor:_panel,builder:(c)=>StatefulBuilder(builder:(c,ss)=>Padding(padding:const EdgeInsets.all(22),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(tr('عدد المايكات','Microphone seats')),Text(n.toString()+' / 30'),Slider(value:n.toDouble(),min:1,max:30,divisions:29,activeColor:_gold,onChanged:(v)=>ss(()=>n=v.round())),FilledButton(onPressed:()=>Navigator.pop(c,n),child:Text(tr('حفظ','Save')))]))));
+    if(value!=null){try{await data.updateRoomMicCount(widget.room['id'],value);setState(()=>widget.room['mic_count']=value);}catch(e){notice(e.toString());}}
   }
-  bool _onSeat = false;
-  @override
-  Widget build(BuildContext context) {
-    final room = widget.room;
-    return Directionality(
-      textDirection: widget.english ? TextDirection.ltr : TextDirection.rtl,
-      child: Scaffold(
-        backgroundColor: _roomBg,
-        appBar: AppBar(backgroundColor: _roomBg, title: Text(room.name), actions: [
-          if (room.isMine) IconButton(tooltip: tr('إعدادات الغرفة','Room settings'), onPressed: () => _roomSettings(), icon: const Icon(Icons.settings_rounded)),
-        ]),
-        body: Column(children: [
-          Container(
-            margin: const EdgeInsets.all(18), padding: const EdgeInsets.all(20), width: double.infinity,
-            decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), gradient: const LinearGradient(colors: [Color(0xFF40347E), Color(0xFF192B49)])),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [const Icon(Icons.circle, color: Color(0xFF39D98A), size: 9), const SizedBox(width: 7), Text(tr('غرفة مباشرة','Live room'), style: const TextStyle(color: Color(0xFFD4D0F5), fontSize: 12)), const Spacer(), Text('${room.members} متصل', style: const TextStyle(color: Colors.white70, fontSize: 12))]),
-              const SizedBox(height: 15),
-              Text(room.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              Text(room.topic, style: const TextStyle(color: Color(0xFFD4D0F5))),
-              const SizedBox(height: 12),
-              Text(tr('المنظّم: ','Host: ') + room.owner, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-            ]),
-          ),
-          const Padding(padding: EdgeInsets.symmetric(horizontal: 20), child: Align(alignment: Alignment.centerRight, child: Text('مقاعد المايك', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)))),
-          Expanded(child: GridView.builder(
-            padding: const EdgeInsets.all(18), itemCount: room.micCount, gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, crossAxisSpacing: 12, mainAxisSpacing: 18, childAspectRatio: .78),
-            itemBuilder: (context, index) {
-              final mine = index == 0 && _onSeat;
-              return InkWell(
-                onTap: () => setState(() => _onSeat = !_onSeat),
-                borderRadius: BorderRadius.circular(18),
-                child: Column(children: [
-                  Container(width: 58, height: 58, decoration: BoxDecoration(color: mine ? _roomPurple.withOpacity(.28) : _roomPanel, borderRadius: BorderRadius.circular(19), border: Border.all(color: mine ? _roomPurple : const Color(0xFF293653))), child: Icon(mine ? Icons.person_rounded : Icons.add_rounded, color: mine ? Colors.white : _roomMuted, size: 27)),
-                  const SizedBox(height: 7),
-                  Text(mine ? tr('أنت','You') : tr('مقعد ','Seat ') + '${index + 1}', style: const TextStyle(color: _roomMuted, fontSize: 10)),
-                ]),
-              );
-            },
-          )),
-          Container(
-            padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
-            decoration: const BoxDecoration(color: Color(0xFF11182A), border: Border(top: BorderSide(color: Color(0xFF252F49)))),
-            child: Row(children: [
-              Expanded(child: FilledButton.icon(onPressed: () => setState(() => _micOn = !_micOn), icon: Icon(_micOn ? Icons.mic_rounded : Icons.mic_off_rounded), label: Text(_micOn ? tr('إغلاق المايك','Mute microphone') : tr('تشغيل المايك','Turn on microphone')), style: FilledButton.styleFrom(backgroundColor: _micOn ? const Color(0xFF269B72) : _roomPurple))),
-              const SizedBox(width: 10),
-              IconButton.filledTonal(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.call_end_rounded), tooltip: tr('مغادرة الغرفة','Leave room')),
-            ]),
-          ),
-          if (widget.onDelete != null) Padding(padding: const EdgeInsets.only(bottom: 12), child: TextButton.icon(onPressed: widget.onDelete, icon: const Icon(Icons.delete_outline_rounded), label: Text(tr('حذف غرفتي','Delete my room')))),
-        ]),
-      ),
-    );
+  Future<void> takeSeat(int n) async{
+    if(busy)return;setState(()=>busy=true);
+    try{await Supabase.instance.client.rpc('take_room_seat',params:{'p_room_id':widget.room['id'],'p_seat_number':n});notice(tr('تم حجز المقعد. الصوت المباشر قيد ربط خادم الصوت.','Seat reserved. Live audio server is being connected.'));}
+    catch(e){notice(tr('المقعد غير متاح أو محجوز.','Seat unavailable or already taken.'));}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  Future<void> leave() async{try{await data.leaveRoom(widget.room['id']);}catch(_){}if(mounted)Navigator.pop(context);}
+  void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
+  @override Widget build(BuildContext context){
+    final count=micCount;
+    return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
+      backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(widget.room['name']??''),actions:[if(widget.isOwner)IconButton(onPressed:changeMics,icon:const Icon(Icons.settings))]),
+      body:Column(children:[
+        Container(width:double.infinity,margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF40347E),Color(0xFF192B49)])),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(widget.room['description']??''),const SizedBox(height:10),Text(tr('مقاعد المايك: ','Microphone seats: ')+count.toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))])),
+        Expanded(child:GridView.builder(padding:const EdgeInsets.all(18),itemCount:count,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:4,crossAxisSpacing:12,mainAxisSpacing:16,childAspectRatio:.8),itemBuilder:(c,i)=>InkWell(onTap:()=>takeSeat(i+1),child:Column(children:[Container(width:58,height:58,decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:_purple)),child:const Icon(Icons.add,color:_gold)),const SizedBox(height:6),Text(tr('مقعد ','Seat ')+(i+1).toString(),style:const TextStyle(color:_muted,fontSize:11))])))),
+        Padding(padding:const EdgeInsets.all(18),child:Row(children:[Expanded(child:FilledButton.icon(onPressed:leave,icon:const Icon(Icons.call_end),label:Text(tr('مغادرة الغرفة','Leave room')))),if(widget.isOwner)IconButton(onPressed:changeMics,icon:const Icon(Icons.tune,color:_gold))]))
+      ])
+    ));
   }
 }
