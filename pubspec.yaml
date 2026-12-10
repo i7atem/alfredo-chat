@@ -12,6 +12,7 @@ dependencies:
   country_picker: ^2.0.28
   phone_numbers_parser: ^9.2.5
   livekit_client: ^2.15.0
+  image_picker: ^1.1.2
 dev_dependencies:
   flutter_test:
     sdk: flutter
