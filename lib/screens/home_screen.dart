@@ -619,6 +619,11 @@ class _VipScreenState extends State<VipScreen>{
 
   Widget levelArtwork(int level) {
     final colors = vipPalette(level);
+    const emblems = <IconData>[
+      Icons.star, Icons.shield, Icons.military_tech, Icons.auto_awesome,
+      Icons.diamond, Icons.workspace_premium, Icons.local_fire_department,
+      Icons.bolt, Icons.verified, Icons.diamond,
+    ];
     return Container(
       height: 154, margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
@@ -636,8 +641,7 @@ class _VipScreenState extends State<VipScreen>{
         Center(child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(level == 10 ? Icons.diamond : Icons.workspace_premium,
-              size: 48, color: colors.last),
+            Icon(emblems[level - 1], size: 48, color: colors.last),
             const SizedBox(height: 4),
             Text('SVIP '+level.toString().padLeft(2, '0'),
               style: TextStyle(
