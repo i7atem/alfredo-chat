@@ -81,6 +81,15 @@ class _HomeScreenState extends State<HomeScreen>{
     actionTile(Icons.chat,tr('المحادثات','Messages'),tr('ابدأ محادثة خاصة','Start a private conversation'),()=>setState(()=>tab=1)),
     actionTile(Icons.search,tr('البحث عن شخص','Find a person'),tr('ابحث باستخدام ID العضو','Search by member ID'),()=>setState(()=>tab=1)),
   ]);
+  Widget searchMembers()=>MemberSearchPanel(english:en,onOpenChat:startChat);
+  Widget roomsHub()=>RefreshIndicator(onRefresh:loadAll,child:ListView(padding:const EdgeInsets.only(bottom:18),children:[
+    header(tr('الرومات الصوتية','Voice rooms'),tr('اكتشف الغرف المباشرة وانضم فوراً','Discover live rooms and join')),
+    Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:const LinearGradient(colors:[Color(0xFF54217F),Color(0xFF251044)])),child:Row(children:[const Icon(Icons.graphic_eq_rounded,size:42,color:Color(0xFFFF79D1)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr('صوتك يجمعنا','Your voice brings us together'),style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold)),Text(tr('أنشئ رومك أو ادخل إلى روم مفتوح','Create your room or enter an open room'),style:const TextStyle(color:_muted,fontSize:11))])),FilledButton(onPressed:openRooms,child:Text(tr('دخول','Open')))]))),
+    section(tr('الرومات المتاحة','Available rooms')),
+    if(loading)const Center(child:CircularProgressIndicator()),
+    if(rooms.isEmpty&&!loading)Padding(padding:const EdgeInsets.all(28),child:Text(tr('ماكو رومات معروضة حالياً. أنشئ أول روم!','No rooms are listed yet. Create the first one!'),textAlign:TextAlign.center,style:const TextStyle(color:_muted))),
+    ...rooms.map((r)=>Container(margin:const EdgeInsets.fromLTRB(16,0,16,12),decoration:box(),child:ListTile(contentPadding:const EdgeInsets.all(12),leading:ClipRRect(borderRadius:BorderRadius.circular(14),child:(r['cover_url'] as String?)?.isNotEmpty==true?Image.network(r['cover_url'],width:58,height:58,fit:BoxFit.cover):Container(width:58,height:58,color:_purple.withOpacity(.2),child:const Icon(Icons.graphic_eq,color:Color(0xFFFF79D1),size:30))),title:Text((r['name']??tr('روم صوتي','Voice room')).toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text((r['description']??'').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted,fontSize:11)),trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.circle,size:9,color:Colors.greenAccent),Text('${r['member_count']??0}',style:const TextStyle(color:_muted,fontSize:10))]),onTap:openRooms))),
+  ]));
   Widget chats()=>ListView(children:[
     header(tr('المحادثات','Chats'),tr('رسائلك وأعضاء المجتمع','Your messages and community members')),
     if(loading)const Center(child:CircularProgressIndicator()),
@@ -121,6 +130,46 @@ class _HomeScreenState extends State<HomeScreen>{
   Widget avatar(String? url,{double size=52})=>ClipRRect(borderRadius:BorderRadius.circular(50),child:url!=null&&url.isNotEmpty?Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>CircleAvatar(radius:size/2,child:const Icon(Icons.person))):CircleAvatar(radius:size/2,backgroundColor:_purple.withOpacity(.2),child:const Icon(Icons.person,color:_gold)));
   BoxDecoration box()=>BoxDecoration(color:Theme.of(context).brightness==Brightness.light?Colors.white:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).brightness==Brightness.light?const Color(0xFFE3DDF0):const Color(0xFF30334A)));
   Widget actionTile(IconData icon,String title,String sub,VoidCallback tap)=>Container(margin:const EdgeInsets.fromLTRB(18,0,18,10),decoration:box(),child:ListTile(leading:Icon(icon,color:_gold),title:Text(title),subtitle:Text(sub,style:const TextStyle(color:_muted,fontSize:11)),trailing:const Icon(Icons.chevron_right),onTap:tap));
+}
+
+class MemberSearchPanel extends StatefulWidget {
+  const MemberSearchPanel({super.key,required this.english,required this.onOpenChat});
+  final bool english;
+  final Future<void> Function(Map<String,dynamic>) onOpenChat;
+  @override State<MemberSearchPanel> createState()=>_MemberSearchPanelState();
+}
+class _MemberSearchPanelState extends State<MemberSearchPanel> {
+  final controller=TextEditingController();
+  Map<String,dynamic>? result;
+  bool loading=false,searched=false;
+  String? error;
+  String tr(String a,String b)=>widget.english?b:a;
+  Future<void> search() async {
+    final code=controller.text.trim();
+    if(code.isEmpty){setState(()=>error=tr('اكتب ID العضو أولاً','Enter a member ID first'));return;}
+    setState(()=>{loading=true,error=null,result=null,searched=false});
+    try {
+      final row=await Supabase.instance.client.from('member_directory').select('user_id,user_code,display_name,avatar_url,country_iso,bio,support_level').eq('user_code',code).maybeSingle();
+      if(mounted)setState(()=>{result=row==null?null:Map<String,dynamic>.from(row),searched=true});
+    } catch(e) { if(mounted)setState(()=>error=e.toString()); }
+    finally { if(mounted)setState(()=>loading=false); }
+  }
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,body:SafeArea(child:ListView(padding:const EdgeInsets.all(18),children:[
+    Text(tr('ابحث عن شخص','Find someone'),style:const TextStyle(fontSize:25,fontWeight:FontWeight.w900)),
+    const SizedBox(height:6),Text(tr('اكتب رقم ID للوصول إلى الملف الشخصي','Enter a member ID to find their profile'),style:const TextStyle(color:_muted)),
+    const SizedBox(height:20),
+    Container(padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(20),border:Border.all(color:_purple.withOpacity(.35))),child:Row(children:[Expanded(child:TextField(controller:controller,textDirection:TextDirection.ltr,keyboardType:TextInputType.number,onSubmitted:(_)=>search(),decoration:InputDecoration(hintText:tr('أدخل ID هنا','Enter ID here'),border:InputBorder.none,filled:false,prefixIcon:const Icon(Icons.badge_outlined)))) ,const SizedBox(width:8),IconButton.filled(onPressed:loading?null:search,style:IconButton.styleFrom(backgroundColor:_purple),icon:loading?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.search))])),
+    if(error!=null)Padding(padding:const EdgeInsets.only(top:12),child:Text(error!,style:const TextStyle(color:Colors.redAccent))),
+    if(searched&&result==null)Padding(padding:const EdgeInsets.only(top:28),child:Column(children:[const Icon(Icons.person_search_rounded,size:56,color:_muted),const SizedBox(height:10),Text(tr('ما لكينا عضو بهذا الـ ID','No member found with this ID'),style:const TextStyle(color:_muted))])),
+    if(result!=null)Container(margin:const EdgeInsets.only(top:22),padding:const EdgeInsets.all(18),decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:const LinearGradient(colors:[Color(0xFF49206D),Color(0xFF211039)]),border:Border.all(color:_purple.withOpacity(.45))),child:Column(children:[
+      CircleAvatar(radius:43,backgroundColor:_purple.withOpacity(.25),backgroundImage:(result!['avatar_url'] as String?)?.isNotEmpty==true?NetworkImage(result!['avatar_url']):null,child:(result!['avatar_url'] as String?)?.isNotEmpty==true?null:const Icon(Icons.person,size:42,color:Colors.white)),
+      const SizedBox(height:12),Text((result!['display_name']??'Member').toString(),style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),const SizedBox(height:4),
+      Text('ID: ${result!['user_code']}',textDirection:TextDirection.ltr,style:const TextStyle(color:Color(0xFFFFD36E))),
+      if((result!['bio']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(result!['bio'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:_muted))),
+      const SizedBox(height:16),SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>widget.onOpenChat(result!),icon:const Icon(Icons.chat_bubble_outline),label:Text(tr('مراسلة العضو','Message member'))))
+    ]))
+  ]))));
 }
 
 class ChatScreen extends StatefulWidget{
