@@ -13,12 +13,15 @@ class _HomeScreenState extends State<HomeScreen>{
   final data=AppDataService.instance;
   int tab=0; bool en=false,loading=false;
   List<Map<String,dynamic>> people=[],posts=[];
-  Map<String,dynamic>? profile; String role='member';
+  Map<String,dynamic>? profile; String role='member'; Map<String,dynamic>? accountRestriction;
   String tr(String a,String b)=>en?b:a;
   @override void initState(){super.initState();loadAll();}
   Future<void> loadAll() async{
     setState(()=>loading=true);
     try{
+      final status=await Supabase.instance.client.rpc('get_my_account_status');
+      if(status is Map && status['banned']==true){if(mounted)setState(()=>accountRestriction=Map<String,dynamic>.from(status));return;}
+      if(mounted)setState(()=>accountRestriction=null);
       final directory=await data.fetchDirectory();
       final feed=await data.fetchPosts();
       final ownProfile=await Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,country_iso').eq('id',data.userId).single();
@@ -44,7 +47,7 @@ class _HomeScreenState extends State<HomeScreen>{
     final account=(profile?['display_name'] as String?)?.trim().isNotEmpty==true?profile!['display_name']:((profile?['user_code']??u?.phone??'Member').toString());
     return Directionality(textDirection:en?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
       backgroundColor:_bg,
-      body:SafeArea(child:IndexedStack(index:tab,children:[trending(account.toString()),chats(),feed(),me(account.toString())])),
+      body:SafeArea(child:accountRestriction!=null?accountBlocked():IndexedStack(index:tab,children:[trending(account.toString()),chats(),feed(),me(account.toString())])),
       bottomNavigationBar:NavigationBar(backgroundColor:const Color(0xFF11182A),indicatorColor:_gold.withOpacity(.16),selectedIndex:tab,onDestinationSelected:(v)=>setState(()=>tab=v),destinations:[
         NavigationDestination(icon:const Icon(Icons.local_fire_department_outlined),label:tr('الرائجة','Trending')),
         NavigationDestination(icon:const Icon(Icons.chat_bubble_outline),label:tr('المحادثات','Chats')),
@@ -53,6 +56,12 @@ class _HomeScreenState extends State<HomeScreen>{
       ])
     ));
   }
+  Widget accountBlocked()=>Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
+    const Icon(Icons.gpp_bad_outlined,size:58,color:Colors.orangeAccent),
+    const SizedBox(height:14),Text(tr('تم تقييد هذا الحساب','This account is restricted'),style:const TextStyle(fontSize:21,fontWeight:FontWeight.bold)),
+    const SizedBox(height:8),Text((accountRestriction?['reason']??'').toString(),textAlign:TextAlign.center,style:const TextStyle(color:_muted)),
+    const SizedBox(height:16),FilledButton(onPressed:loadAll,child:Text(tr('تحديث الحالة','Refresh status')))
+  ])));
   Widget header(String title,String sub)=>Padding(padding:const EdgeInsets.all(18),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),Text(sub,style:const TextStyle(color:_muted,fontSize:12))])),IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en))),icon:const Icon(Icons.notifications_none,color:_gold)),IconButton(onPressed:()=>setState(()=>en=!en),icon:const Icon(Icons.language,color:_gold))]));
   Widget trending(String account)=>ListView(children:[
     header('ALFREDO',tr('مجتمعك الصوتي والاجتماعي','Your voice and social community')),
@@ -137,7 +146,7 @@ class AdminScreen extends StatefulWidget{
  @override State<AdminScreen> createState()=>_AdminScreenState();
 }
 class _AdminScreenState extends State<AdminScreen>{
- List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[];bool loading=true;
+ List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],restrictions=[];bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
  @override void initState(){super.initState();load();}
  Future<void> load()async{
@@ -148,7 +157,8 @@ class _AdminScreenState extends State<AdminScreen>{
    final r=await db.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100);
    final rs=await db.from('rooms').select('id,name,owner_id,status,mic_count').order('created_at',ascending:false).limit(100);
    final gs=await db.from('gifts').select('id,name,coin_price,is_active').order('sort_order');
-   if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);});
+   final bans=await db.from('user_restrictions').select('user_id,status,reason,expires_at');
+   if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);restrictions=List<Map<String,dynamic>>.from(bans);});
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
   finally{if(mounted)setState(()=>loading=false);}
  }
@@ -163,6 +173,12 @@ class _AdminScreenState extends State<AdminScreen>{
   n.dispose();p.dispose();
  }
  Future<void> toggleGift(Map<String,dynamic> g)async{await Supabase.instance.client.from('gifts').update({'is_active':!(g['is_active']==true)}).eq('id',g['id']);await load();}
+ bool isBanned(Map<String,dynamic> m)=>restrictions.any((r)=>r['user_id']==m['user_id']&&r['status']=='banned'&&(r['expires_at']==null||DateTime.tryParse(r['expires_at'].toString())?.isAfter(DateTime.now().toUtc())==true));
+ Future<void> toggleBan(Map<String,dynamic> m)async{
+  final banned=isBanned(m);String reason='';
+  if(!banned){final c=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('حظر العضو','Ban member')),content:TextField(controller:c,maxLines:3,decoration:InputDecoration(hintText:tr('سبب الحظر','Reason for ban'))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حظر','Ban')))]));if(ok!=true||c.text.trim().length<3){c.dispose();return;}reason=c.text.trim();c.dispose();}
+  try{await Supabase.instance.client.rpc('set_user_ban',params:{'p_user_id':m['user_id'],'p_banned':!banned,'p_reason':banned?'Unbanned by administration':reason,'p_expires_at':null});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
  Future<void> adjustWallet(Map<String,dynamic> m,int sign)async{
   final amount=TextEditingController(),reason=TextEditingController();
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تعديل رصيد العضو','Adjust member balance')),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:amount,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('المبلغ','Amount'))),TextField(controller:reason,maxLength:300,decoration:InputDecoration(labelText:tr('سبب العملية','Reason')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تأكيد','Confirm')))]));
@@ -174,7 +190,7 @@ class _AdminScreenState extends State<AdminScreen>{
   body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(14),children:[
    Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(16)),child:Text(tr('صلاحيتك: ','Your role: ')+widget.role,style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))),
    const SizedBox(height:16),Text(tr('إدارة الأعضاء','Member management'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-   ...members.map((m)=>Card(color:_panel,child:ListTile(title:Text((m['display_name']??'Member').toString()),subtitle:Text('ID: '+(m['user_code']??'').toString()+' • '+(m['role']??'member').toString(),style:const TextStyle(color:_muted)),trailing:PopupMenuButton<String>(onSelected:(v){if(v=='credit')adjustWallet(m,1);else if(v=='debit')adjustWallet(m,-1);else changeRole(m,v);},itemBuilder:(_)=>[if(widget.role=='admin'||widget.role=='super_admin')... [PopupMenuItem(value:'member',child:Text(tr('عضو','Member'))),PopupMenuItem(value:'support',child:Text(tr('دعم فني','Support')))],if(widget.role=='super_admin')const PopupMenuItem(value:'admin',child:Text('Admin')),if(widget.role=='super_admin')PopupMenuItem(value:'credit',child:Text(tr('إضافة رصيد','Credit wallet'))),if(widget.role=='super_admin')PopupMenuItem(value:'debit',child:Text(tr('خصم رصيد','Debit wallet')))])))),
+   ...members.map((m)=>Card(color:_panel,child:ListTile(title:Text((m['display_name']??'Member').toString()),subtitle:Text('ID: '+(m['user_code']??'').toString()+' • '+(m['role']??'member').toString(),style:const TextStyle(color:_muted)),trailing:PopupMenuButton<String>(onSelected:(v){if(v=='credit')adjustWallet(m,1);else if(v=='debit')adjustWallet(m,-1);else if(v=='ban'||v=='unban')toggleBan(m);else changeRole(m,v);},itemBuilder:(_)=>[if(widget.role=='admin'||widget.role=='super_admin')... [PopupMenuItem(value:'member',child:Text(tr('عضو','Member'))),PopupMenuItem(value:'support',child:Text(tr('دعم فني','Support')))],if(widget.role=='super_admin')const PopupMenuItem(value:'admin',child:Text('Admin')),if(widget.role=='super_admin')PopupMenuItem(value:'credit',child:Text(tr('إضافة رصيد','Credit wallet'))),if(widget.role=='super_admin')PopupMenuItem(value:'debit',child:Text(tr('خصم رصيد','Debit wallet'))),if(widget.role=='admin'||widget.role=='super_admin')PopupMenuItem(value:isBanned(m)?'unban':'ban',child:Text(isBanned(m)?tr('إلغاء الحظر','Unban'):tr('حظر العضو','Ban member')))])))),
    const SizedBox(height:18),Text(tr('إدارة الرومات','Room management'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
    ...rooms.map((r)=>Card(color:_panel,child:ListTile(title:Text((r['name']??'').toString()),subtitle:Text((r['status']??'').toString()+' • '+(r['mic_count']??8).toString()+' mics',style:const TextStyle(color:_muted)),trailing:PopupMenuButton<String>(onSelected:(v){if(v=='delete')deleteRoom(r);else changeRoom(r,v);},itemBuilder:(_)=>[PopupMenuItem(value:'open',child:Text(tr('فتح الغرفة','Open room'))),PopupMenuItem(value:'closed',child:Text(tr('إغلاق الغرفة','Close room'))),PopupMenuItem(value:'suspended',child:Text(tr('تعليق الغرفة','Suspend room'))),PopupMenuItem(value:'delete',child:Text(tr('حذف الغرفة','Delete room')))])))),
    const SizedBox(height:18),Text(tr('كتالوج الهدايا','Gift catalog'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
