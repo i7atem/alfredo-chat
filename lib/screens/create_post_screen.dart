@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -114,8 +115,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           if (_image != null)
             ClipRRect(
               borderRadius: BorderRadius.circular(18),
-              child: Image.network(
-                _image!.path,
+              child: Image.file(
+                File(_image!.path),
                 height: 230,
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => Container(
