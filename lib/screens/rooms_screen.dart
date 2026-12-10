@@ -112,7 +112,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   Future<void> loadFollow()async{try{final value=await data.isFollowingRoom(widget.room['id']);if(mounted)setState(()=>following=value);}catch(_){}}
   Future<void> toggleFollow()async{try{await data.followRoom(widget.room['id'],!following);if(mounted)setState(()=>following=!following);notice(following?tr('تم إلغاء متابعة الروم.','Room unfollowed.'):tr('أصبحت تتابع الروم.','You are following this room.'));}catch(e){notice(e.toString());}}
   Future<void> sendRoomText()async{if(chatInput.text.trim().isEmpty||sendingChat)return;final value=chatInput.text;chatInput.clear();setState(()=>sendingChat=true);try{await data.sendRoomMessage(widget.room['id'],value);}catch(e){notice(e.toString());}finally{if(mounted)setState(()=>sendingChat=false);}}
-  Future<void> pushToTalk(bool enabled)async{if(!hasSeat||!audioReady)return;try{await VoiceAudioService.instance.setMicrophoneEnabled(enabled);if(mounted)setState(()=>micOn=enabled);}catch(e){notice(e.toString());}}
+  Future<void> pushToTalk(bool enabled)async{if(!hasSeat||!audioReady)return;try{await VoiceAudioService.instance.setMicrophoneEnabled(enabled);await data.setRoomMicMuted(widget.room['id'],!enabled);if(mounted)setState(()=>micOn=enabled);}catch(e){notice(e.toString());}}
   Future<void> connectAudio({bool enableMic=false}) async{if(mounted)setState(() {audioReady=false;micOn=false;});try{await VoiceAudioService.instance.connect(widget.room['id'],enableMicrophone:enableMic);if(mounted)setState(() {audioReady=true;audioError=null;micOn=enableMic;});}catch(e){if(mounted)setState(() {audioReady=false;audioError=e.toString();});}}
   Future<void> refreshRoom() async{try{final list=await data.fetchRooms();final found=list.firstWhere((r)=>r['id']==widget.room['id']);if(mounted)setState(()=>widget.room.addAll(found));}catch(_){}}
   String tr(String a,String b)=>widget.english?b:a;
@@ -191,7 +191,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   }
   Future<void> takeSeat(int n) async{
     if(busy)return;setState(()=>busy=true);
-    try{await Supabase.instance.client.rpc('take_room_seat',params:{'p_room_id':widget.room['id'],'p_seat_number':n});await refreshRoom();await connectAudio(enableMic:true);if(audioError==null)notice(tr('تم حجز المقعد وتشغيل المايك.','Seat reserved and microphone enabled.'));}
+    try{await Supabase.instance.client.rpc('take_room_seat',params:{'p_room_id':widget.room['id'],'p_seat_number':n});await refreshRoom();await connectAudio(enableMic:true);await data.setRoomMicMuted(widget.room['id'],false);if(audioError==null)notice(tr('تم حجز المقعد وتشغيل المايك.','Seat reserved and microphone enabled.'));}
     catch(e){notice(tr('المقعد غير متاح أو محجوز.','Seat unavailable or already taken.'));}
     finally{if(mounted)setState(()=>busy=false);}
   }
@@ -213,7 +213,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       notice(tr('تم إرسال الهدية.','Gift sent.'));
     }catch(e){notice(e.toString());}
   }
-  Future<void> toggleMic() async{if(micOn){try{await VoiceAudioService.instance.setMicrophoneEnabled(false);if(mounted)setState(()=>micOn=false);}catch(e){notice(e.toString());}}else{await connectAudio(enableMic:true);if(audioError!=null)notice(audioError!);}}
+  Future<void> toggleMic() async{if(micOn){try{await VoiceAudioService.instance.setMicrophoneEnabled(false);await data.setRoomMicMuted(widget.room['id'],true);if(mounted)setState(()=>micOn=false);}catch(e){notice(e.toString());}}else{await connectAudio(enableMic:true);if(audioError!=null)notice(audioError!);}}
   Future<void> leave() async{try{await VoiceAudioService.instance.disconnect();await data.leaveRoom(widget.room['id']);}catch(_){}if(mounted)Navigator.pop(context);}
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   @override Widget build(BuildContext context){
