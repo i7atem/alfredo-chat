@@ -53,7 +53,7 @@ class _HomeScreenState extends State<HomeScreen>{
       ])
     ));
   }
-  Widget header(String title,String sub)=>Padding(padding:const EdgeInsets.all(18),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),Text(sub,style:const TextStyle(color:_muted,fontSize:12))])),IconButton(onPressed:()=>setState(()=>en=!en),icon:const Icon(Icons.language,color:_gold))]));
+  Widget header(String title,String sub)=>Padding(padding:const EdgeInsets.all(18),child:Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),Text(sub,style:const TextStyle(color:_muted,fontSize:12))])),IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en))),icon:const Icon(Icons.notifications_none,color:_gold)),IconButton(onPressed:()=>setState(()=>en=!en),icon:const Icon(Icons.language,color:_gold))]));
   Widget trending(String account)=>ListView(children:[
     header('ALFREDO',tr('مجتمعك الصوتي والاجتماعي','Your voice and social community')),
     Container(margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),height:160,decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:const LinearGradient(colors:[Color(0xFF60458F),Color(0xFF202A49)]),border:Border.all(color:_gold.withOpacity(.3))),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -113,10 +113,11 @@ class _ChatScreenState extends State<ChatScreen>{
   final data=AppDataService.instance;final input=TextEditingController();bool sending=false;
   String tr(String a,String b)=>widget.english?b:a;
   @override void dispose(){input.dispose();super.dispose();}
+  Future<void> reportUser()async{final c=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('الإبلاغ عن العضو','Report member')),content:TextField(controller:c,maxLines:3,decoration:InputDecoration(hintText:tr('اكتب سبب البلاغ','Describe the issue'))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إرسال','Submit')))]));if(ok==true&&c.text.trim().length>=3){try{await Supabase.instance.client.from('user_reports').insert({'reporter_id':data.userId,'target_user_id':widget.person['user_id'],'reason':c.text.trim()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم إرسال البلاغ.','Report submitted.'))));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}c.dispose();}
   Future<void> send()async{if(input.text.trim().isEmpty||sending)return;final text=input.text;input.clear();setState(()=>sending=true);try{await data.sendMessage(widget.conversationId,text);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>sending=false);}}
   @override Widget build(BuildContext context){
     final uid=Supabase.instance.client.auth.currentUser!.id;
-    return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text((widget.person['display_name']??'Member').toString())),body:Column(children:[
+    return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text((widget.person['display_name']??'Member').toString()),actions:[IconButton(onPressed:reportUser,icon:const Icon(Icons.flag_outlined,color:_gold))]),body:Column(children:[
       Expanded(child:StreamBuilder<List<Map<String,dynamic>>>(stream:data.messagesStream(widget.conversationId),builder:(context,snapshot){
         if(snapshot.hasError)return Center(child:Text(snapshot.error.toString()));
         if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());
@@ -135,14 +136,31 @@ class AdminScreen extends StatefulWidget{
  @override State<AdminScreen> createState()=>_AdminScreenState();
 }
 class _AdminScreenState extends State<AdminScreen>{
- List<Map<String,dynamic>> members=[];bool loading=true;
+ List<Map<String,dynamic>> members=[],reports=[];bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
  @override void initState(){super.initState();load();}
- Future<void> load()async{setState(()=>loading=true);try{final rows=await Supabase.instance.client.rpc('admin_list_members');if(mounted)setState(()=>members=List<Map<String,dynamic>>.from(rows));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
+ Future<void> load()async{setState(()=>loading=true);try{final rows=await Supabase.instance.client.rpc('admin_list_members');final r=await Supabase.instance.client.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100);if(mounted)setState(()=>{members=List<Map<String,dynamic>>.from(rows),reports=List<Map<String,dynamic>>.from(r)});}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
  Future<void> changeRole(Map<String,dynamic> m,String role)async{try{await Supabase.instance.client.rpc('set_member_role',params:{'p_user_id':m['user_id'],'p_role':role});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+ Future<void> changeReport(Map<String,dynamic> r,String status)async{try{await Supabase.instance.client.from('user_reports').update({'status':status,'resolved_at':status=='resolved'||status=='dismissed'?DateTime.now().toUtc().toIso8601String():null}).eq('id',r['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
  @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(tr('لوحة الإدارة','Admin panel')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(14),children:[
   Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(16)),child:Text(tr('صلاحيتك: ','Your role: ')+widget.role,style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))),
-  const SizedBox(height:12),Text(tr('إدارة الأعضاء','Member management'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+  const SizedBox(height:16),Text(tr('إدارة الأعضاء','Member management'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
   ...members.map((m)=>Card(color:_panel,child:ListTile(title:Text((m['display_name']??'Member').toString()),subtitle:Text('ID: '+(m['user_code']??'').toString()+' • '+(m['role']??'member').toString(),style:const TextStyle(color:_muted)),trailing:widget.role=='super_admin'||widget.role=='admin'?PopupMenuButton<String>(onSelected:(v)=>changeRole(m,v),itemBuilder:(_)=>[PopupMenuItem(value:'member',child:Text(tr('عضو','Member'))),PopupMenuItem(value:'support',child:Text(tr('دعم فني','Support'))),if(widget.role=='super_admin')const PopupMenuItem(value:'admin',child:Text('Admin'))]):null))),
+  const SizedBox(height:18),Text(tr('البلاغات','Reports'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+  if(reports.isEmpty)Padding(padding:const EdgeInsets.all(16),child:Text(tr('لا توجد بلاغات.','No reports.'))),
+  ...reports.map((r)=>Card(color:_panel,child:ListTile(title:Text((r['reason']??'').toString()),subtitle:Text((r['status']??'open').toString(),style:const TextStyle(color:_muted)),trailing:PopupMenuButton<String>(onSelected:(v)=>changeReport(r,v),itemBuilder:(_)=>[PopupMenuItem(value:'reviewing',child:Text(tr('قيد المراجعة','Reviewing'))),PopupMenuItem(value:'resolved',child:Text(tr('تم الحل','Resolved'))),PopupMenuItem(value:'dismissed',child:Text(tr('رفض البلاغ','Dismiss')))])))),
  ])));
+}
+
+class NotificationsScreen extends StatefulWidget{
+ const NotificationsScreen({super.key,required this.english});final bool english;
+ @override State<NotificationsScreen> createState()=>_NotificationsScreenState();
+}
+class _NotificationsScreenState extends State<NotificationsScreen>{
+ List<Map<String,dynamic>> rows=[];bool loading=true;
+ String tr(String a,String b)=>widget.english?b:a;
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{try{final uid=Supabase.instance.client.auth.currentUser!.id;final r=await Supabase.instance.client.from('notifications').select('id,title,body,notification_type,is_read,created_at').eq('user_id',uid).order('created_at',ascending:false).limit(100);if(mounted)setState(()=>rows=List<Map<String,dynamic>>.from(r));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
+ Future<void> markRead(Map<String,dynamic> n)async{await Supabase.instance.client.from('notifications').update({'is_read':true}).eq('id',n['id']);await load();}
+ @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(tr('الإشعارات','Notifications')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):rows.isEmpty?Center(child:Text(tr('لا توجد إشعارات حالياً.','No notifications yet.'))):ListView(children:rows.map((n)=>ListTile(leading:Icon(n['notification_type']=='gift'?Icons.card_giftcard:Icons.notifications,color:n['is_read']==true?_muted:_gold),title:Text((n['title']??'').toString()),subtitle:Text((n['body']??'').toString(),style:const TextStyle(color:_muted)),onTap:()=>markRead(n))).toList())));
 }
