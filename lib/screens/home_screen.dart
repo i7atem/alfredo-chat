@@ -5,7 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'dart:io';
 import '../services/app_theme.dart';
 import '../services/app_data_service.dart';
-import '../widgets/home_dashboard.dart';
+import '../widgets/home_dashboard.dart' show HomeDashboard;
 import 'rooms_screen.dart';
 
 const _bg=Color(0xFF050308),_panel=Color(0xFF100B18),_purple=Color(0xFFB65CFF),_gold=Color(0xFFFFD36E),_muted=Color(0xFFC6B9D3);
