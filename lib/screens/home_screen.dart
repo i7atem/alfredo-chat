@@ -91,7 +91,8 @@ class _HomeScreenState extends State<HomeScreen>{
   Widget me(String account)=>ListView(children:[
     header(tr('ملفي الشخصي','My profile'),tr('حسابك وإعداداتك','Your account and settings')),
     Container(margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(20),decoration:box(),child:Column(children:[avatar(profile?['avatar_url'] as String?,size:76),const SizedBox(height:10),Text(account,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text('ID: '+(profile?['user_code']??'').toString(),style:const TextStyle(color:_gold))])),
-    actionTile(Icons.inventory_2,tr('ممتلكاتي','My Assets'),tr('الهدايا والأرصدة','Gifts and balances'),()=>notice(tr('قسم الأصول قيد الربط.','Assets are being connected.'))),
+    actionTile(Icons.edit,tr('تعديل الملف الشخصي','Edit profile'),tr('الاسم والسيرة الذاتية','Name and bio'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>EditProfileScreen(english:en)))),
+    actionTile(Icons.inventory_2,tr('ممتلكاتي','My Assets'),tr('الهدايا والأرصدة وسجل العمليات','Gifts, balance and transactions'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AssetsScreen(english:en)))),
     actionTile(Icons.account_balance_wallet,tr('الشحن','Top Up'),tr('شحن رصيد العملات','Top up coins'),()=>notice(tr('الشحن المالي يحتاج ربط بوابة دفع.','Top-up requires a payment provider.'))),
     actionTile(Icons.settings,tr('الإعدادات','Settings'),tr('اللغة والخصوصية والحساب','Language, privacy and account'),()=>setState(()=>en=!en)),
     actionTile(Icons.workspace_premium,'VIP',tr('مزايا العضوية','Membership benefits'),()=>notice(tr('مزايا VIP قيد التجهيز.','VIP benefits are being built.'))),
@@ -163,4 +164,37 @@ class _NotificationsScreenState extends State<NotificationsScreen>{
  Future<void> load()async{try{final uid=Supabase.instance.client.auth.currentUser!.id;final r=await Supabase.instance.client.from('notifications').select('id,title,body,notification_type,is_read,created_at').eq('user_id',uid).order('created_at',ascending:false).limit(100);if(mounted)setState(()=>rows=List<Map<String,dynamic>>.from(r));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
  Future<void> markRead(Map<String,dynamic> n)async{await Supabase.instance.client.from('notifications').update({'is_read':true}).eq('id',n['id']);await load();}
  @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(tr('الإشعارات','Notifications')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):rows.isEmpty?Center(child:Text(tr('لا توجد إشعارات حالياً.','No notifications yet.'))):ListView(children:rows.map((n)=>ListTile(leading:Icon(n['notification_type']=='gift'?Icons.card_giftcard:Icons.notifications,color:n['is_read']==true?_muted:_gold),title:Text((n['title']??'').toString()),subtitle:Text((n['body']??'').toString(),style:const TextStyle(color:_muted)),onTap:()=>markRead(n))).toList())));
+}
+
+class EditProfileScreen extends StatefulWidget{
+ const EditProfileScreen({super.key,required this.english});final bool english;
+ @override State<EditProfileScreen> createState()=>_EditProfileScreenState();
+}
+class _EditProfileScreenState extends State<EditProfileScreen>{
+ final name=TextEditingController(),bio=TextEditingController();bool loading=true,saving=false;
+ String tr(String a,String b)=>widget.english?b:a;
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{try{final uid=Supabase.instance.client.auth.currentUser!.id;final p=await Supabase.instance.client.from('profiles').select('display_name,bio').eq('id',uid).single();name.text=p['display_name']??'';bio.text=p['bio']??'';}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
+ Future<void> save()async{if(name.text.trim().length<2)return;setState(()=>saving=true);try{final uid=Supabase.instance.client.auth.currentUser!.id;await Supabase.instance.client.from('profiles').update({'display_name':name.text.trim(),'bio':bio.text.trim()}).eq('id',uid);if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم حفظ الملف الشخصي.','Profile saved.'))));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>saving=false);}}
+ @override void dispose(){name.dispose();bio.dispose();super.dispose();}
+ @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(tr('تعديل الملف الشخصي','Edit profile'))),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(18),children:[TextField(controller:name,maxLength:40,decoration:InputDecoration(labelText:tr('الاسم الظاهر','Display name'))),const SizedBox(height:14),TextField(controller:bio,maxLength:300,maxLines:5,decoration:InputDecoration(labelText:tr('السيرة الذاتية','Bio'))),const SizedBox(height:20),FilledButton(onPressed:saving?null:save,child:saving?const CircularProgressIndicator():Text(tr('حفظ التغييرات','Save changes')))])));
+}
+
+class AssetsScreen extends StatefulWidget{
+ const AssetsScreen({super.key,required this.english});final bool english;
+ @override State<AssetsScreen> createState()=>_AssetsScreenState();
+}
+class _AssetsScreenState extends State<AssetsScreen>{
+ bool loading=true;int balance=0;List<Map<String,dynamic>> transactions=[],gifts=[];
+ String tr(String a,String b)=>widget.english?b:a;
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{try{final uid=Supabase.instance.client.auth.currentUser!.id;final w=await Supabase.instance.client.from('wallet_accounts').select('balance').eq('user_id',uid).maybeSingle();final t=await Supabase.instance.client.from('wallet_transactions').select('amount,transaction_type,description,created_at').eq('user_id',uid).order('created_at',ascending:false).limit(50);final g=await Supabase.instance.client.from('gifts').select('name,coin_price').eq('is_active',true).order('sort_order');if(mounted)setState((){balance=(w?['balance'] as num?)?.toInt()??0;transactions=List<Map<String,dynamic>>.from(t);gifts=List<Map<String,dynamic>>.from(g);});}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
+ @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:_bg,appBar:AppBar(backgroundColor:_bg,title:Text(tr('ممتلكاتي','My Assets')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
+  Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xFF60458F),Color(0xFF202A49)])),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr('رصيد العملات','Coin balance')),const SizedBox(height:8),Text(balance.toString(),style:const TextStyle(fontSize:32,fontWeight:FontWeight.w900,color:_gold)),const SizedBox(height:12),FilledButton.icon(onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('الشحن سيُفعّل بعد ربط بوابة الدفع.','Top-up will be enabled after payment provider setup.')))),icon:const Icon(Icons.add_card),label:Text(tr('شحن الرصيد','Top up')))])),
+  const SizedBox(height:20),Text(tr('الهدايا المتاحة','Available gifts'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+  ...gifts.map((g)=>ListTile(leading:const Icon(Icons.card_giftcard,color:_gold),title:Text(g['name'].toString()),trailing:Text(g['coin_price'].toString()+' coins',style:const TextStyle(color:_gold)))),
+  const SizedBox(height:20),Text(tr('سجل العمليات','Transaction history'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+  if(transactions.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Text(tr('لا توجد عمليات حتى الآن.','No transactions yet.'),style:const TextStyle(color:_muted))),
+  ...transactions.map((t)=>ListTile(leading:Icon((t['amount'] as num)>0?Icons.south_west:Icons.north_east,color:(t['amount'] as num)>0?Colors.greenAccent:Colors.orangeAccent),title:Text((t['description']??t['transaction_type']).toString()),trailing:Text((t['amount'] as num)>0?'+':'')+Text((t['amount']??0).toString(),style:const TextStyle(color:_gold))))
+ ])));
 }
