@@ -128,6 +128,7 @@ class _HomeScreenState extends State<HomeScreen>{
     onMember:startChat,
     onNotifications:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en))),
     onLanguage:()=>setState(()=>en=!en),
+    onVip:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en))),
     onRefresh:loadAll,
   );
   Widget searchMembers()=>MemberSearchPanel(english:en,onOpenChat:startChat);
