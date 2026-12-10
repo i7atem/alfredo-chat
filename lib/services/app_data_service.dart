@@ -229,7 +229,7 @@ class AppDataService {
 
   Future<void> followMember(String memberId, bool follow) async {
     if (follow) {
-      await _db.from('user_follows').upsert({'follower_id': userId, 'followed_id': memberId});
+      await _db.from('user_follows').insert({'follower_id': userId, 'followed_id': memberId});
     } else {
       await _db.from('user_follows').delete().eq('follower_id', userId).eq('followed_id', memberId);
     }
@@ -305,7 +305,7 @@ class AppDataService {
   }
 
   Future<void> blockMember(String memberId) async {
-    await _db.from('user_blocks').upsert({'blocker_id': userId, 'blocked_id': memberId});
+    await _db.from('user_blocks').insert({'blocker_id': userId, 'blocked_id': memberId});
   }
 
   Future<void> unblockMember(String memberId) async {
@@ -344,6 +344,20 @@ class AppDataService {
       'p_post_id': postId,
       'p_pinned': pinned,
     });
+  }
+
+
+  Future<List<Map<String, dynamic>>> fetchFollowMembers({required bool followers}) async {
+    final rows = followers
+      ? await _db.from('user_follows').select('follower_id').eq('followed_id', userId).order('created_at', ascending: false)
+      : await _db.from('user_follows').select('followed_id').eq('follower_id', userId).order('created_at', ascending: false);
+    final ids = rows.map((r) => (followers ? r['follower_id'] : r['followed_id']) as String).toList();
+    if (ids.isEmpty) return [];
+    final people = await _db.from('member_directory')
+      .select('user_id,user_code,display_name,avatar_url,support_level')
+      .inFilter('user_id', ids);
+    final byId = {for (final p in people) p['user_id'] as String: p};
+    return ids.where(byId.containsKey).map((id) => Map<String,dynamic>.from(byId[id]!)).toList();
   }
 
 }

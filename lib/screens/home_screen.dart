@@ -18,7 +18,7 @@ class _HomeScreenState extends State<HomeScreen>{
   final data=AppDataService.instance;
   int tab=0; bool en=false,loading=false;
   List<Map<String,dynamic>> people=[],conversations=[],rooms=[];
-  Map<String,dynamic>? profile; Map<String,dynamic> progress={}; String role='member'; Map<String,dynamic>? accountRestriction;
+  Map<String,dynamic>? profile; Map<String,dynamic> progress={}; String role='member'; int followers=0,followingCount=0; Map<String,dynamic>? accountRestriction;
   String tr(String a,String b)=>en?b:a;
   @override void initState(){super.initState();loadAll();}
   Future<void> loadAll() async{
@@ -34,7 +34,9 @@ class _HomeScreenState extends State<HomeScreen>{
       final ownProfile=await Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,cover_url,country_iso,date_of_birth,created_at,theme_mode,app_language,support_level,vip_level').eq('id',data.userId).single();
       final currentRole=await Supabase.instance.client.rpc('get_current_role');
       final ownProgress=await data.fetchMyProgress();
-      if(mounted)setState(() { people=directory; conversations=recentChats; rooms=roomRows; profile=Map<String,dynamic>.from(ownProfile); progress=ownProgress; role=currentRole.toString(); en=ownProfile['app_language']=='en'; appThemeMode.value=ownProfile['theme_mode']=='light'?ThemeMode.light:ownProfile['theme_mode']=='system'?ThemeMode.system:ThemeMode.dark; });
+      final followerRows=await Supabase.instance.client.from('user_follows').select('follower_id').eq('followed_id',data.userId);
+      final followingRows=await Supabase.instance.client.from('user_follows').select('followed_id').eq('follower_id',data.userId);
+      if(mounted)setState(() { people=directory; conversations=recentChats; rooms=roomRows; profile=Map<String,dynamic>.from(ownProfile); progress=ownProgress; followers=(followerRows as List).length; followingCount=(followingRows as List).length; role=currentRole.toString(); en=ownProfile['app_language']=='en'; appThemeMode.value=ownProfile['theme_mode']=='light'?ThemeMode.light:ownProfile['theme_mode']=='system'?ThemeMode.system:ThemeMode.dark; });
     }catch(e){debugPrint('Home data load: $e');}
     finally{if(mounted)setState(()=>loading=false);}
   }
@@ -156,6 +158,12 @@ class _HomeScreenState extends State<HomeScreen>{
       const SizedBox(height:10),avatar(profile?['avatar_url'] as String?,size:82),const SizedBox(height:10),
       Text(account,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
       Text('ID: '+(profile?['user_code']??'').toString(),style:const TextStyle(color:_gold)),
+      const SizedBox(height:8),
+      Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+        InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FollowListsScreen(english:en,initialFollowers:true))),child:Padding(padding:const EdgeInsets.all(7),child:Text('$followers ${tr('متابع','followers')}',style:const TextStyle(color:_gold,fontWeight:FontWeight.bold)))),
+        const SizedBox(width:10),
+        InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FollowListsScreen(english:en,initialFollowers:false))),child:Padding(padding:const EdgeInsets.all(7),child:Text('$followingCount ${tr('أتابع','following')}',style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))))
+      ]),
       if((profile?['bio']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:6),child:Text(profile!['bio'].toString(),textAlign:TextAlign.center)),
       const SizedBox(height:8),Row(mainAxisAlignment:MainAxisAlignment.center,children:[Chip(label:Text('VIP ${progress['vip_level']??1}')),const SizedBox(width:6),Chip(label:Text('Support Lv.${progress['support_level']??1}'))])
     ])),
@@ -261,11 +269,15 @@ class _ChatScreenState extends State<ChatScreen>{
   final data=AppDataService.instance;final input=TextEditingController();bool sending=false;
   String tr(String a,String b)=>widget.english?b:a;
   @override void dispose(){input.dispose();super.dispose();}
+  Future<void> blockUser()async{
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('حظر هذا العضو؟','Block this member?')),content:Text(tr('لن يتمكن أي منكما من بدء مراسلة جديدة.','Neither of you will be able to start a new chat.')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حظر','Block')))]));
+    if(ok==true){try{await data.blockMember(widget.person['user_id'].toString());if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم حظر العضو.','Member blocked.'))));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  }
   Future<void> reportUser()async{final c=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('الإبلاغ عن العضو','Report member')),content:TextField(controller:c,maxLines:3,decoration:InputDecoration(hintText:tr('اكتب سبب البلاغ','Describe the issue'))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إرسال','Submit')))]));if(ok==true&&c.text.trim().length>=3){try{await Supabase.instance.client.from('user_reports').insert({'reporter_id':data.userId,'target_user_id':widget.person['user_id'],'reason':c.text.trim()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم إرسال البلاغ.','Report submitted.'))));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}c.dispose();}
   Future<void> send()async{if(input.text.trim().isEmpty||sending)return;final text=input.text;input.clear();setState(()=>sending=true);try{await data.sendMessage(widget.conversationId,text);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>sending=false);}}
   @override Widget build(BuildContext context){
     final uid=Supabase.instance.client.auth.currentUser!.id;
-    return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text((widget.person['display_name']??'Member').toString()),actions:[IconButton(onPressed:reportUser,icon:const Icon(Icons.flag_outlined,color:_gold))]),body:Column(children:[
+    return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text((widget.person['display_name']??'Member').toString()),actions:[IconButton(onPressed:blockUser,tooltip:tr('حظر','Block'),icon:const Icon(Icons.block,color:_gold)),IconButton(onPressed:reportUser,tooltip:tr('إبلاغ','Report'),icon:const Icon(Icons.flag_outlined,color:_gold))]),body:Column(children:[
       Expanded(child:StreamBuilder<List<Map<String,dynamic>>>(stream:data.messagesStream(widget.conversationId),builder:(context,snapshot){
         if(snapshot.hasError)return Center(child:Text(snapshot.error.toString()));
         if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());
