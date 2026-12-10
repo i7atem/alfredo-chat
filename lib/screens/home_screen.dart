@@ -136,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen>{
   Widget me(String account)=>ListView(children:[
     header(tr('ملفي الشخصي','My profile'),tr('حسابك وإعداداتك','Your account and settings')),
     Container(margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(18),decoration:box(),child:Column(children:[
-      ClipRRect(borderRadius:BorderRadius.circular(16),child:profile?['cover_url']!=null?Image.network(profile!['cover_url'],height:92,width:double.infinity,fit:BoxFit.cover):Container(height:56,width:double.infinity,decoration:const BoxDecoration(gradient:LinearGradient(colors:[Color(0xFF55418D),Color(0xFF222B4A)]))),
+      ClipRRect(borderRadius:BorderRadius.circular(16),child:profile?['cover_url']!=null?Image.network(profile!['cover_url'],height:92,width:double.infinity,fit:BoxFit.cover):Container(height:56,width:double.infinity,decoration:const BoxDecoration(gradient:LinearGradient(colors:[Color(0xFF55418D),Color(0xFF222B4A)])))),
       const SizedBox(height:10),avatar(profile?['avatar_url'] as String?,size:82),const SizedBox(height:10),
       Text(account,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
       Text('ID: '+(profile?['user_code']??'').toString(),style:const TextStyle(color:_gold)),
