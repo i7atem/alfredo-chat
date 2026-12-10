@@ -400,7 +400,8 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
                   ),
                 ),
                 SizedBox(
-                  height: count > 12 ? 150 : 130,
+                  height: (((count + 4) ~/ 5) * 82.0).clamp(150.0, 360.0),
+                  if ((widget.room['welcome_message'] ?? '').toString().trim().isNotEmpty) Padding(padding:const EdgeInsets.fromLTRB(16,10,16,4),child:Container(width:double.infinity,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFF120B1C).withOpacity(.88),borderRadius:BorderRadius.circular(14),border:Border.all(color:_gold.withOpacity(.45))),child:Row(children:[const Icon(Icons.waving_hand_rounded,color:_gold),const SizedBox(width:9),Expanded(child:Text(widget.room['welcome_message'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w600)))]))),
                   child: GridView.builder(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
