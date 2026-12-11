@@ -62,6 +62,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     finally{if(mounted)setState(()=>loading=false);}
   }
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
+  Future<void> toggleLanguage() async{
+    final next=!en;
+    setState(()=>en=next);
+    try{
+      await data.updatePreferences(theme:(profile?['theme_mode']??'dark').toString(),language:next?'en':'ar');
+      if(mounted) setState(()=>profile={...?profile,'app_language':next?'en':'ar'});
+    }catch(e){
+      if(mounted){setState(()=>en=!next);notice(tr('تعذر حفظ اللغة. حاول مرة أخرى.','Could not save language. Please try again.'));}
+    }
+  }
   void openRooms(){changeTab(2);}
   void openCommunity(){changeTab(1);}
   void openFriendsChats(){changeTab(5,friendsTab:1);}
@@ -178,7 +188,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     onMessages:openFriendsChats,
     onMember:startChat,
     onNotifications:openNotifications,
-    onLanguage:()=>setState(()=>en=!en),
+    onLanguage:toggleLanguage,
     onVip:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en))),
     onRefresh:loadAll,
     onCommunity:openCommunity,
