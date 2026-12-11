@@ -1546,12 +1546,19 @@ class StoreScreen extends StatefulWidget {
 }
 class _StoreScreenState extends State<StoreScreen>{
  List<Map<String,dynamic>> gifts=[],storeItems=[];
- bool loading=true,buying=false;
+ bool loading=true,buying=false,walletUnavailable=false;
  int walletBalance=0;
  Set<String> ownedItemIds=<String>{};
  String query='';
  String category='all';
  String tr(String a,String b)=>widget.english?b:a;
+ static const _storeCategories=<Map<String,String>>[
+  {'id':'all','ar':'الكل','en':'All'},
+  {'id':'profile_frame','ar':'إطارات الصور','en':'Profile frames'},
+  {'id':'room_background','ar':'خلفيات الغرف','en':'Room backgrounds'},
+  {'id':'mic_frame','ar':'إطارات المايك','en':'Mic frames'},
+  {'id':'post_background','ar':'خلفيات المنشورات','en':'Post backgrounds'},
+ ];
  String itemName(Map<String,dynamic> item){final englishName=(item['name_en']??'').toString().trim();return widget.english&&englishName.isNotEmpty?englishName:item['name'].toString();}
 
  @override void initState(){super.initState();load();}
@@ -1576,14 +1583,15 @@ class _StoreScreenState extends State<StoreScreen>{
     final inventory=await db.from('user_inventory').select('item_id').eq('user_id',uid);
     if(mounted)setState((){
      walletBalance=(wallet?['balance'] as num?)?.toInt()??0;
+     walletUnavailable=false;
      ownedItemIds=List<Map<String,dynamic>>.from(inventory).map((x)=>x['item_id'].toString()).toSet();
     });
    }
-  }catch(e){debugPrint('Store wallet/inventory load: $e');}
+  }catch(e){walletUnavailable=true;debugPrint('Store wallet/inventory load: $e');}
   if(mounted)setState(()=>loading=false);
  }
  List<Map<String,dynamic>> get visibleGifts=>gifts.where((g)=>g['name'].toString().toLowerCase().contains(query.trim().toLowerCase())).toList();
- List<Map<String,dynamic>> get visibleStoreItems=>storeItems.where((x)=>x['name'].toString().toLowerCase().contains(query.trim().toLowerCase())||(x['name_en']??'').toString().toLowerCase().contains(query.trim().toLowerCase())).toList();
+ List<Map<String,dynamic>> get visibleStoreItems=>storeItems.where((x)=>(category=='all'||x['category']==category)&&(x['name'].toString().toLowerCase().contains(query.trim().toLowerCase())||(x['name_en']??'').toString().toLowerCase().contains(query.trim().toLowerCase()))).toList();
  Future<void> purchaseItem(Map<String,dynamic> item)async{
   if(buying||ownedItemIds.contains(item['id'].toString()))return;
   final price=(item['coin_price'] as num).toInt();
@@ -1696,7 +1704,22 @@ class _StoreScreenState extends State<StoreScreen>{
        Text(tr('رصيدك: ','Balance: ')+walletBalance.toString()+' 💎',style:const TextStyle(color:_gold,fontSize:11,fontWeight:FontWeight.w900)),
       ]),
       const SizedBox(height:10),
-      if(visibleStoreItems.isEmpty)
+      SizedBox(height:38,child:ListView(scrollDirection:Axis.horizontal,children:_storeCategories.map((cat)=>Padding(
+       padding:const EdgeInsetsDirectional.only(end:7),
+       child:ChoiceChip(
+        label:Text(widget.english?cat['en']!:cat['ar']!),
+        selected:category==cat['id'],
+        onSelected:(_)=>setState(()=>category=cat['id']!),
+        selectedColor:_gold,
+        backgroundColor:const Color(0xFF24123B),
+        side:BorderSide(color:category==cat['id']?_gold:Colors.white24),
+        labelStyle:TextStyle(color:category==cat['id']?const Color(0xFF24123B):Colors.white70,fontSize:10,fontWeight:FontWeight.bold),
+       ),
+      )).toList())),
+      const SizedBox(height:10),
+      if(walletUnavailable)
+       Padding(padding:const EdgeInsets.only(bottom:10),child:Text(tr('تعذر قراءة المحفظة. حدّث الصفحة قبل الشراء.','Wallet could not be read. Refresh before purchasing.'),style:const TextStyle(color:Colors.orangeAccent,fontSize:11)))
+      else if(visibleStoreItems.isEmpty)
        Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(15),border:Border.all(color:const Color(0x557C3AED))),child:Text(tr('العناصر تظهر هنا بعد أن تحدد الإدارة أسعارها وتفعّلها.','Items appear here after the admin sets prices and activates them.'),style:const TextStyle(color:Colors.white60,fontSize:11,height:1.5)))
       else
        ...visibleStoreItems.map((item){
@@ -1716,9 +1739,9 @@ class _StoreScreenState extends State<StoreScreen>{
           trailing:ownedItemIds.contains(item['id'].toString())
            ?Text(tr('مملوك','Owned'),style:const TextStyle(color:Colors.greenAccent,fontWeight:FontWeight.w900,fontSize:11))
            :FilledButton(
-            onPressed:buying?null:()=>purchaseItem(item),
-            style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A),padding:const EdgeInsets.symmetric(horizontal:14,vertical:8)),
-            child:Text(tr('شراء','Buy'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:11)),
+            onPressed:buying||walletUnavailable||walletBalance<(item['coin_price'] as num).toInt()?null:()=>purchaseItem(item),
+            style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A),disabledBackgroundColor:Colors.white12,disabledForegroundColor:Colors.white54,padding:const EdgeInsets.symmetric(horizontal:14,vertical:8)),
+            child:Text(walletUnavailable?tr('غير متاح','Unavailable'):walletBalance<(item['coin_price'] as num).toInt()?tr('رصيد غير كافٍ','Low balance'):tr('شراء','Buy'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:11)),
            ),
          ),
         );
