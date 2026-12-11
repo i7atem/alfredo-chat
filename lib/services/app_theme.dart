@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 /// Alfredo's shared design tokens. Keep visual decisions here rather than
 /// scattering colors, radii and motion values across screens.
 abstract final class AlfredoTokens {
-  static const Color background = Color(0xFF05030B);
-  static const Color surface = Color(0xFF10091B);
-  static const Color surfaceElevated = Color(0xFF1B0D2C);
-  static const Color primary = Color(0xFF7B2CE8);
-  static const Color gold = Color(0xFFFFD36A);
+  static const Color background = Color(0xFF090316);
+  static const Color surface = Color(0xFF170A2E);
+  static const Color surfaceElevated = Color(0xFF24123B);
+  static const Color primary = Color(0xFF7C3AED);
+  static const Color gold = Color(0xFFFFD978);
   static const Color coral = Color(0xFFFF3C82);
   static const Color errorDark = Color(0xFFFF5577);
   static const Color errorLight = Color(0xFFB4233A);
@@ -16,7 +16,7 @@ abstract final class AlfredoTokens {
   static const Color outline = Color(0xFF7545A0);
   static const Color lightBackground = Color(0xFFF6F3FF);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightText = Color(0xFF172224);
+  static const Color lightText = Color(0xFF211632);
   static const Color lightMuted = Color(0xFF716987);
 
   static const double space2 = 8;
@@ -215,7 +215,7 @@ abstract final class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: isDark
             ? AlfredoTokens.surfaceElevated
-            : const Color(0xFF263638),
+            : const Color(0xFF3D3154),
         contentTextStyle: const TextStyle(color: Colors.white),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AlfredoTokens.radiusSmall),
