@@ -658,26 +658,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
       child: SizedBox(width: 43, height: 43, child: Icon(icon, color: color, size: 21))),
   );
 
-  Widget _shortcut({required String title, required String subtitle, required IconData icon, required List<Color> colors, required VoidCallback onTap}) {
-    return _PressScale(
-      onTap: onTap,
-      child: Container(height: 116, padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(22),
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-          boxShadow: [BoxShadow(color: colors.first.withOpacity(.18), blurRadius: 16, offset: const Offset(0, 7))]),
-        child: Stack(children: [
-          Positioned(right: -8, top: -9, child: Icon(icon, size: 72, color: Colors.white.withOpacity(.13))),
-          Align(alignment: Alignment.bottomLeft, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, color: Colors.white, size: 24),
-            const SizedBox(height: 7),
-            Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
-            Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 9)),
-          ])),
-        ]),
-      ),
-    );
-  }
-
   Widget _gradientButton(String label, VoidCallback onTap, {bool compact = false}) => _PressScale(
     onTap: onTap,
     child: Container(height: compact ? 40 : 52, padding: const EdgeInsets.symmetric(horizontal: 18),
