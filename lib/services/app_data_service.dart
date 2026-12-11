@@ -8,14 +8,25 @@ class AppDataService {
   String get userId => _db.auth.currentUser!.id;
 
   Future<List<Map<String, dynamic>>> fetchRooms() async {
-    final rows = await _db.from('rooms').select('id,owner_id,name,description,mic_count,status,is_public,background_key,cover_url,is_locked,welcome_message,announcement,entrance_effect,mic_frame,created_at').or('status.eq.open,owner_id.eq.' + userId).order('created_at', ascending: false);
+    final rows = await _db.from('rooms').select('id,owner_id,name,description,mic_count,status,is_public,background_key,cover_url,is_locked,mic_locked,welcome_message,announcement,entrance_effect,mic_frame,created_at').or('status.eq.open,owner_id.eq.' + userId).order('created_at', ascending: false);
     final rooms = List<Map<String, dynamic>>.from(rows);
     if (rooms.isEmpty) return rooms;
     final ids = rooms.map((r) => r['id'] as String).toList();
-    final members = await _db.from('room_members').select('room_id,user_id,member_role,seat_number,is_muted,can_chat').inFilter('room_id', ids);
+    final members = await _db.from('room_members').select('room_id,user_id,member_role,staff_role,seat_number,is_muted,admin_muted,can_chat,joined_at').inFilter('room_id', ids);
     final userIds = <String>{...rooms.map((r) => r['owner_id'] as String), ...members.map((m) => m['user_id'] as String)}.toList();
     final people = await _db.from('member_directory').select('user_id,display_name,avatar_url,user_code,support_level,country_iso,bio').inFilter('user_id', userIds);
-    final byId = {for (final p in people) p['user_id'] as String: p};
+    final byId = <String, Map<String, dynamic>>{
+      for (final p in people) p['user_id'] as String: Map<String, dynamic>.from(p),
+    };
+    final profileRows = await _db.from('profiles').select('id,vip_level,profile_frame').inFilter('id', userIds);
+    for (final p in profileRows) {
+      final id = p['id'] as String;
+      byId[id] = {
+        ...?byId[id],
+        'vip_level': p['vip_level'] ?? 1,
+        'profile_frame': p['profile_frame'] ?? 'default',
+      };
+    }
     final grouped = <String, List<Map<String, dynamic>>>{};
     for (final member in members) {
       final id = member['room_id'] as String;
