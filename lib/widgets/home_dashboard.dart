@@ -102,7 +102,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
         ))),
         if (!light) ...[
           _glow(const Color(0xFFFF4F9A).withOpacity(.20), const Alignment(-1.2, -.8), 220),
-          _glow(const Color(0xFF22E6C8).withOpacity(.13), const Alignment(1.2, -.1), 210),
+          _glow(const Color(0xFFFFC52E).withOpacity(.10), const Alignment(1.2, -.1), 210),
           _glow(const Color(0xFF7770FF).withOpacity(.16), const Alignment(.1, 1.1), 240),
         ],
         RefreshIndicator(
@@ -152,13 +152,13 @@ class _HomeDashboardState extends State<HomeDashboard> {
               Row(children: [
                 Expanded(child: _shortcut(
                   title: tr('الغرف','Rooms'), subtitle: tr('ادخل الأجواء','Join the vibe'),
-                  icon: Icons.graphic_eq_rounded, colors: const [Color(0xFFFF4F9A),Color(0xFF9C4DAD)],
+                  icon: Icons.graphic_eq_rounded, colors: const [Color(0xFF9B6A2C),Color(0xFF6A3B9C)],
                   onTap: widget.onOpenRooms,
                 )),
                 const SizedBox(width: 11),
                 Expanded(child: _shortcut(
                   title: tr('المحادثات','Chats'), subtitle: tr('قرّب المسافات','Stay connected'),
-                  icon: Icons.forum_rounded, colors: const [Color(0xFF22B8C8),Color(0xFF4262B9)],
+                  icon: Icons.forum_rounded, colors: const [Color(0xFF8B16F5),Color(0xFF4C2676)],
                   onTap: widget.onMessages,
                 )),
                 const SizedBox(width: 11),
