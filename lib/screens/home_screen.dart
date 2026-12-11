@@ -16,13 +16,31 @@ class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
   @override State<HomeScreen> createState()=>_HomeScreenState();
 }
-class _HomeScreenState extends State<HomeScreen>{
+class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin{
   final data=AppDataService.instance;
   int tab=4, friendsSection=0; bool en=false,loading=false;
+  late final AnimationController _tabController;
+  late final Animation<double> _tabFade;
+  late final Animation<Offset> _tabSlide;
   List<Map<String,dynamic>> people=[],conversations=[],rooms=[];
   Map<String,dynamic>? profile; Map<String,dynamic> progress={}; String role='member'; int followers=0,followingCount=0; Map<String,dynamic>? accountRestriction;
   String tr(String a,String b)=>en?b:a;
-  @override void initState(){super.initState();loadAll();}
+  @override void initState(){
+    super.initState();
+    _tabController=AnimationController(vsync:this,duration:const Duration(milliseconds:240),value:1);
+    _tabFade=CurvedAnimation(parent:_tabController,curve:Curves.easeOutCubic);
+    _tabSlide=Tween<Offset>(begin:const Offset(.025,0),end:Offset.zero).animate(_tabFade);
+    loadAll();
+  }
+  @override void dispose(){_tabController.dispose();super.dispose();}
+  Future<void> changeTab(int index,{int? friendsTab}) async{
+    if(friendsTab!=null&&friendsTab!=friendsSection)setState(()=>friendsSection=friendsTab);
+    if(index==tab)return;
+    await _tabController.reverse();
+    if(!mounted)return;
+    setState(()=>tab=index);
+    await _tabController.forward();
+  }
   Future<void> loadAll() async{
     setState(()=>loading=true);
     try{
@@ -43,11 +61,11 @@ class _HomeScreenState extends State<HomeScreen>{
     finally{if(mounted)setState(()=>loading=false);}
   }
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
-  void openRooms()=>setState(()=>tab=2);
-  void openCommunity()=>setState(()=>tab=1);
-  void openFriendsChats()=>setState((){tab=5;friendsSection=1;});
+  void openRooms(){changeTab(2);}
+  void openCommunity(){changeTab(1);}
+  void openFriendsChats(){changeTab(5,friendsTab:1);}
   void openNotifications()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en)));
-  void openSearch()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>GlobalSearchScreen(english:en,rooms:rooms,onOpenChat:startChat,onOpenRoom:openRoomFromSearch)));
+  Future<void> openSearch() async{await loadAll();if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>GlobalSearchScreen(english:en,rooms:rooms,onOpenChat:startChat,onOpenRoom:openRoomFromSearch)));}
   Future<void> openRoomFromSearch(Map<String,dynamic> room) async{
     String? code;
     if(room['is_locked']==true && room['owner_id']!=Supabase.instance.client.auth.currentUser!.id){
@@ -88,14 +106,14 @@ class _HomeScreenState extends State<HomeScreen>{
     final account=(profile?['display_name'] as String?)?.trim().isNotEmpty==true?profile!['display_name']:((profile?['user_code']??u?.phone??'Member').toString());
     return Directionality(textDirection:en?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
       backgroundColor:Theme.of(context).scaffoldBackgroundColor,
-      body:SafeArea(child:accountRestriction!=null?accountBlocked():IndexedStack(index:tab,children:[
+      body:SafeArea(child:accountRestriction!=null?accountBlocked():FadeTransition(opacity:_tabFade,child:SlideTransition(position:_tabSlide,child:IndexedStack(index:tab,children:[
         me(account.toString()),
         CommunityScreen(english:en),
         RoomsScreen(english:en,onNotifications:openNotifications,onSearch:openSearch),
         GamesHubScreen(english:en),
         trending(account.toString()),
         FriendsHubScreen(key:ValueKey(friendsSection),english:en,initialTab:friendsSection,conversations:conversations,onOpenConversation:openConversation,onChanged:loadAll),
-      ])),
+      ]))),
       bottomNavigationBar:SafeArea(
         top:false,
         child:Padding(
@@ -130,7 +148,7 @@ class _HomeScreenState extends State<HomeScreen>{
     final selected=tab==index;
     final color=selected?const Color(0xFFFF6A91):(Theme.of(context).brightness==Brightness.dark?const Color(0xFFBDB9DD):const Color(0xFF77718F));
     return Expanded(child:InkWell(
-      onTap:()=>setState(()=>tab=index),
+      onTap:()=>changeTab(index),
       child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
         Icon(icon,color:color,size:22),
         const SizedBox(height:4),
@@ -144,7 +162,7 @@ class _HomeScreenState extends State<HomeScreen>{
     const SizedBox(height:8),Text((accountRestriction?['reason']??'').toString(),textAlign:TextAlign.center,style:const TextStyle(color:_muted)),
     const SizedBox(height:16),FilledButton(onPressed:loadAll,child:Text(tr('تحديث الحالة','Refresh status')))
   ])));
-  Widget header(String title,String sub)=>Padding(padding:const EdgeInsets.fromLTRB(18,14,18,16),child:Row(children:[Container(width:46,height:46,decoration:BoxDecoration(borderRadius:BorderRadius.circular(15),gradient:const LinearGradient(colors:[Color(0xFFCE63FF),Color(0xFF7624C8)],begin:Alignment.topLeft,end:Alignment.bottomRight),boxShadow:[BoxShadow(color:_purple.withOpacity(.28),blurRadius:16,offset:const Offset(0,5))]),child:const Icon(Icons.graphic_eq_rounded,color:Colors.white,size:27)),const SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,letterSpacing:.3)),Text(sub,style:const TextStyle(color:_muted,fontSize:11))])),IconButton(onPressed:openNotifications,icon:const Icon(Icons.notifications_none,color:_gold)),IconButton(tooltip:tr('بحث عن شخص','Find people'),onPressed:openSearch,icon:const Icon(Icons.search_rounded,color:_gold)),IconButton(onPressed:()=>setState(()=>en=!en),icon:const Icon(Icons.language,color:_gold))]));
+  Widget header(String title,String sub)=>Padding(padding:const EdgeInsets.fromLTRB(18,14,18,16),child:Row(children:[IconButton(onPressed:openNotifications,icon:const Icon(Icons.notifications_none,color:_gold)),IconButton(tooltip:tr('بحث عن شخص','Find people'),onPressed:openSearch,icon:const Icon(Icons.search_rounded,color:_gold)),IconButton(onPressed:()=>setState(()=>en=!en),icon:const Icon(Icons.language,color:_gold)),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,letterSpacing:.3)),Text(sub,style:const TextStyle(color:_muted,fontSize:11))])),const SizedBox(width:10),Container(width:46,height:46,decoration:BoxDecoration(borderRadius:BorderRadius.circular(15),gradient:const LinearGradient(colors:[Color(0xFFCE63FF),Color(0xFF7624C8)],begin:Alignment.topLeft,end:Alignment.bottomRight),boxShadow:[BoxShadow(color:_purple.withOpacity(.28),blurRadius:16,offset:const Offset(0,5))]),child:const Icon(Icons.graphic_eq_rounded,color:Colors.white,size:27))]));
   Widget trending(String account)=>HomeDashboard(
     english:en,
     account:account,
@@ -186,7 +204,7 @@ class _HomeScreenState extends State<HomeScreen>{
       profileShortcut(Icons.favorite_rounded,tr('الدعم','Support'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en,showSupport:true)))),
       profileShortcut(Icons.inventory_2_rounded,tr('ممتلكاتي','Assets'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AssetsScreen(english:en)))),
       profileShortcut(Icons.storefront_rounded,tr('المتجر','Store'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AssetsScreen(english:en)))),
-      profileShortcut(Icons.meeting_room_rounded,tr('رومي','My room'),()=>setState(()=>tab=2)),
+      profileShortcut(Icons.meeting_room_rounded,tr('رومي','My room'),()=>changeTab(2)),
       profileShortcut(Icons.notifications_active_outlined,tr('الإشعارات','Alerts'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en)))),
     ])),
     Container(margin:const EdgeInsets.fromLTRB(18,0,18,12),padding:const EdgeInsets.all(16),decoration:box(),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
