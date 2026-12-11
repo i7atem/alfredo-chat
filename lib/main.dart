@@ -175,16 +175,47 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: _busy ? null : () => setState(() => _english = !_english), icon: const Icon(Icons.language, color: Color(0xFFE7C77A)), label: Text(_english ? 'العربية' : 'English', style: const TextStyle(color: Color(0xFFE7C77A))))),
                 const SizedBox(height: 4),
                 Center(child: Container(
-                  width: 86, height: 86,
+                  width: 112, height: 112,
+                  padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(26),
-                    gradient: const LinearGradient(colors: [Color(0xFF9B83FF), Color(0xFF5D49D8)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                    boxShadow: [BoxShadow(color: const Color(0xFF8067F5).withOpacity(.22), blurRadius: 30, offset: const Offset(0, 10))],
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFEF08A), Color(0xFFF59E0B), Color(0xFFD97706)],
+                      begin: Alignment.topLeft, end: Alignment.bottomRight,
+                    ),
+                    boxShadow: [
+                      BoxShadow(color: const Color(0xFFF59E0B).withOpacity(.34), blurRadius: 34, spreadRadius: 2),
+                      BoxShadow(color: const Color(0xFF9333EA).withOpacity(.32), blurRadius: 42, spreadRadius: 5),
+                    ],
                   ),
-                  child: const Icon(Icons.graphic_eq_rounded, size: 44, color: Colors.white),
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft, end: Alignment.bottomRight,
+                        colors: [Color(0xFF32105F), Color(0xFF130629), Color(0xFF090316)],
+                      ),
+                      border: Border.fromBorderSide(BorderSide(color: Color(0xFFC084FC), width: 1.5)),
+                    ),
+                    child: const Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        Positioned(top: 7, child: Icon(Icons.workspace_premium_rounded, size: 27, color: Color(0xFFFFD978))),
+                        Padding(
+                          padding: EdgeInsets.only(top: 15),
+                          child: Text('A', style: TextStyle(
+                            fontFamily: 'Poppins', fontSize: 72, height: 1,
+                            fontWeight: FontWeight.w700, fontStyle: FontStyle.italic,
+                            color: Color(0xFFFFD978),
+                            shadows: [Shadow(color: Color(0xFFFFE9A6), blurRadius: 15), Shadow(color: Color(0xFF5C279C), offset: Offset(3, 4), blurRadius: 5)],
+                          )),
+                        ),
+                      ],
+                    ),
+                  ),
                 )),
                 const SizedBox(height: 20),
-                const Text('ALFREDO CHAT', textAlign: TextAlign.center, style: TextStyle(fontSize: 26, letterSpacing: 2, fontWeight: FontWeight.w800)),
+                const Text('ALFREDO CHAT', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'Poppins', fontSize: 25, letterSpacing: 2.1, fontWeight: FontWeight.w800, color: Color(0xFFFFD978), shadows: [Shadow(color: Color(0xFFF59E0B), blurRadius: 18)])),
                 const SizedBox(height: 8),
                 Text(tr('مساحتك، أصدقاؤك، وحكاياتك اليومية','Your space, your friends, your daily stories'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFAAB4C9), fontSize: 14)),
                 const SizedBox(height: 34),
@@ -248,11 +279,22 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   ),
                 ),
                 const SizedBox(height: 22),
-                SizedBox(height: 54, child: FilledButton(
-                  onPressed: _busy ? null : _submit,
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8067F5), foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
-                  child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_isRegistering ? tr('إنشاء الحساب','Create account') : tr('تسجيل الدخول','Sign in'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                )),
+                Container(
+                  height: 54,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFEF08A), Color(0xFFF59E0B), Color(0xFFD97706)],
+                      begin: Alignment.topLeft, end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [BoxShadow(color: const Color(0xFFF59E0B).withOpacity(.30), blurRadius: 22, offset: const Offset(0, 8))],
+                  ),
+                  child: SizedBox(height: 54, child: FilledButton(
+                    onPressed: _busy ? null : _submit,
+                    style: FilledButton.styleFrom(backgroundColor: Colors.transparent, foregroundColor: const Color(0xFF090316), elevation: 0, shadowColor: Colors.transparent, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+                    child: _busy ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF090316))) : Text(_isRegistering ? tr('إنشاء الحساب','Create account') : tr('تسجيل الدخول','Sign in'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                  )),
+                ),
                 const SizedBox(height: 18),
                 Row(children: const [
                   Expanded(child: Divider(color: Color(0xFF34415C))),
@@ -288,7 +330,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   Widget _socialButton(String label, String mark, VoidCallback onPressed) => OutlinedButton(
     onPressed: _busy ? null : onPressed,
-    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Color(0xFF34415C)), padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Color(0x73C084FC), width: 1.2), backgroundColor: const Color(0xCC170A2E), padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
     child: Column(children: [Text(mark, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)), const SizedBox(height: 4), Text(label, style: const TextStyle(fontSize: 11))]),
   );
 }
