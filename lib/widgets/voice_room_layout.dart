@@ -93,7 +93,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
   )));
 
   @override Widget build(BuildContext context){
-    final room=widget.room;final count=(room['mic_count'] as num?)?.toInt()??8;
+    final room=widget.room;final count=((room['mic_count'] as num?)?.toInt()??30).clamp(1,30);
     final seats=<int,Map<String,dynamic>>{};
     for(final m in widget.members){final n=m['seat_number'];if(n is int)seats[n]=m;}
     final cover=room['cover_url']?.toString();final bg=(cover!=null&&cover.isNotEmpty)?cover:_backgrounds[room['background_key']?.toString()??''];
@@ -151,9 +151,9 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
                 ]),
               ),
             const SizedBox(height:4),
-            Flexible(flex:6,child:GridView.builder(
+            Flexible(flex:8,child:GridView.builder(
               padding:const EdgeInsets.fromLTRB(10,4,10,7),itemCount:count,
-              gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:5,crossAxisSpacing:5,mainAxisSpacing:6,childAspectRatio:.78),
+              gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:6,crossAxisSpacing:3,mainAxisSpacing:4,childAspectRatio:.82),
               itemBuilder:(c,i){
                 final n=i+1;final m=seats[n];
                 return MicSeat(
@@ -165,7 +165,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
               },
             )),
             const SizedBox(height:2),
-            Expanded(flex:5,child:_chatPanel()),
+            Expanded(flex:2,child:_chatPanel()),
           ]else Expanded(child:Center(child:FilledButton.icon(
             onPressed:()=>setState(()=>_minimized=false),icon:const Icon(Icons.keyboard_arrow_down_rounded),
             label:Text(widget.english?'Return to room':'العودة إلى الغرفة'),
@@ -177,7 +177,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
             onMicToggle:widget.onMicToggle,onHoldStart:widget.onHoldStart,onHoldEnd:widget.onHoldEnd,
             onMore:widget.onMore,onGift:widget.onGift,onSend:widget.onSendChat,onLeave:widget.onLeave,
             onMusic:()=>_utility(t.roomMusic),onEvents:()=>_utility(t.roomEvents),
-            onDailyMission:()=>_utility(t.roomDailyMission),english:widget.english,
+            onDailyMission:()=>_utility(t.roomDailyMission),onShare:widget.onShare,english:widget.english,
           ),
         ])),
       ]),
@@ -185,48 +185,38 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
   }
 
   Widget _chatPanel(){
-    return ClipRRect(borderRadius:BorderRadius.circular(AlfredoTokens.radiusCard),child:BackdropFilter(
-      filter:ui.ImageFilter.blur(sigmaX:16,sigmaY:16),
-      child:Container(
-      margin:const EdgeInsets.fromLTRB(10,2,10,4),padding:const EdgeInsets.fromLTRB(9,6,9,6),
-      decoration:BoxDecoration(color:const Color(0xFF160B24).withOpacity(.22),borderRadius:BorderRadius.circular(AlfredoTokens.radiusCard),border:Border.all(color:AlfredoTokens.gold.withOpacity(.28))),
-      child:Column(children:[
-        Row(children:[
-          _ChatTab(label:t.roomAll,selected:_all,onTap:()=>setState(()=>_all=true)),
-          const SizedBox(width:6),
-          _ChatTab(label:t.roomChat,selected:!_all,onTap:()=>setState(()=>_all=false)),
-          const Spacer(),
-          Text(widget.members.length.toString()+' '+t.roomMembers,style:const TextStyle(color:AlfredoTokens.textSecondary,fontSize:10)),
-        ]),
-        const SizedBox(height:4),
-        Expanded(child:StreamBuilder<List<Map<String,dynamic>>>(
-          stream:widget.messagesStream,
-          builder:(c,s){
-            if(s.hasError)return Center(child:Text(s.error.toString(),style:const TextStyle(fontSize:10)));
-            if(!s.hasData)return const Center(child:CircularProgressIndicator(strokeWidth:2));
-            final all=s.data!;_messageCount(all.length);
-            final visible=all.where((m){final id=m['sender_id']?.toString()??'';final system=id.isEmpty||id=='system';return _all||!system;}).toList();
-            if(visible.isEmpty)return Center(child:Text(t.roomNoMessages,style:const TextStyle(color:AlfredoTokens.textSecondary,fontSize:12)));
-            return Stack(children:[
-              ListView.builder(
-                controller:_scroll,padding:const EdgeInsets.only(bottom:28,top:2),itemCount:visible.length,
-                itemBuilder:(c,i){
-                  final m=visible[i];final id=m['sender_id']?.toString()??'';final system=id.isEmpty||id=='system';
-                  Map<String,dynamic>? profile;
-                  for(final member in widget.members){if(member['user_id']?.toString()==id){profile=member['profile'] as Map<String,dynamic>?;break;}}
-                  return ChatBubble(message:m,profile:profile,isMine:id==widget.currentUserId,isSystem:system,english:widget.english);
-                },
-              ),
-              if(_newMessages)Positioned(bottom:3,left:0,right:0,child:Center(child:TextButton.icon(
-                onPressed:(){setState(()=>_auto=true);_toBottom();},icon:const Icon(Icons.south_rounded,size:16),
-                label:Text(t.roomNewMessages),
-                style:TextButton.styleFrom(backgroundColor:AlfredoTokens.primary,foregroundColor:AlfredoTokens.background,padding:const EdgeInsets.symmetric(horizontal:13,vertical:4),minimumSize:const Size(0,32)),
-              ))),
-            ]);
-          },
-        )),
-      ]),
-    )));
+    return Padding(
+      padding:const EdgeInsets.fromLTRB(12,0,12,2),
+      child:StreamBuilder<List<Map<String,dynamic>>>(
+        stream:widget.messagesStream,
+        builder:(c,s){
+          if(s.hasError)return Align(alignment:Alignment.bottomCenter,child:Text(s.error.toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:9,color:Colors.white70)));
+          if(!s.hasData)return const SizedBox.shrink();
+          final all=s.data!;_messageCount(all.length);
+          final visible=all.where((m){final id=m['sender_id']?.toString()??'';final system=id.isEmpty||id=='system';return _all||!system;}).toList();
+          if(visible.isEmpty)return const SizedBox.shrink();
+          return Stack(children:[
+            ListView.builder(
+              controller:_scroll,
+              padding:const EdgeInsets.only(bottom:18,top:2),
+              itemCount:visible.length,
+              itemBuilder:(c,i){
+                final m=visible[i];final id=m['sender_id']?.toString()??'';final system=id.isEmpty||id=='system';
+                Map<String,dynamic>? profile;
+                for(final member in widget.members){if(member['user_id']?.toString()==id){profile=member['profile'] as Map<String,dynamic>?;break;}}
+                return ChatBubble(message:m,profile:profile,isMine:id==widget.currentUserId,isSystem:system,english:widget.english);
+              },
+            ),
+            if(_newMessages)Positioned(bottom:0,left:0,right:0,child:Center(child:TextButton.icon(
+              onPressed:(){setState(()=>_auto=true);_toBottom();},
+              icon:const Icon(Icons.south_rounded,size:14),
+              label:Text(t.roomNewMessages),
+              style:TextButton.styleFrom(backgroundColor:AlfredoTokens.primary,foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:12,vertical:3),minimumSize:const Size(0,28)),
+            ))),
+          ]);
+        },
+      ),
+    );
   }
 }
 
@@ -446,49 +436,92 @@ class RoomBottomBar extends StatelessWidget{
   const RoomBottomBar({
     super.key,required this.controller,required this.chatExpanded,required this.chatEnabled,required this.micOn,required this.hasSeat,required this.audioReady,
     required this.onToggleChat,required this.onEmoji,required this.onVolume,required this.onMicToggle,required this.onHoldStart,required this.onHoldEnd,
-    required this.onMore,required this.onGift,required this.onSend,required this.onLeave,required this.onMusic,required this.onEvents,required this.onDailyMission,required this.english,
+    required this.onMore,required this.onGift,required this.onSend,required this.onLeave,required this.onMusic,required this.onEvents,required this.onDailyMission,required this.onShare,required this.english,
   });
-  final TextEditingController controller;final bool chatExpanded,chatEnabled,micOn,hasSeat,audioReady,english;
-  final VoidCallback onToggleChat,onEmoji,onVolume,onMicToggle,onHoldStart,onHoldEnd,onMore,onGift,onSend,onLeave,onMusic,onEvents,onDailyMission;
+  final TextEditingController controller;
+  final bool chatExpanded,chatEnabled,micOn,hasSeat,audioReady,english;
+  final VoidCallback onToggleChat,onEmoji,onVolume,onMicToggle,onHoldStart,onHoldEnd,onMore,onGift,onSend,onLeave,onMusic,onEvents,onDailyMission,onShare;
+
   @override Widget build(BuildContext context){
     final t=AppLocalizations.of(context)!;
-    return ClipRRect(borderRadius:const BorderRadius.vertical(top:Radius.circular(22)),child:BackdropFilter(
-      filter:ui.ImageFilter.blur(sigmaX:18,sigmaY:18),
-      child:Container(padding:const EdgeInsets.fromLTRB(6,4,6,6),decoration:BoxDecoration(
-      color:const Color(0xFF09040F).withOpacity(.22),border:Border(top:BorderSide(color:AlfredoTokens.gold.withOpacity(.30)))),
+    return Container(
+      padding:const EdgeInsets.fromLTRB(9,5,9,7),
+      decoration:BoxDecoration(
+        gradient:const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xAA090414),Color(0xF5080411)]),
+        border:Border(top:BorderSide(color:AlfredoTokens.primary.withOpacity(.65),width:1)),
+        boxShadow:[BoxShadow(color:AlfredoTokens.primary.withOpacity(.20),blurRadius:18)],
+      ),
       child:SafeArea(top:false,child:Column(mainAxisSize:MainAxisSize.min,children:[
-        if(chatExpanded)Padding(padding:const EdgeInsets.fromLTRB(2,2,2,7),child:Row(children:[
-          Expanded(child:TextField(controller:controller,enabled:chatEnabled,minLines:1,maxLines:2,textInputAction:TextInputAction.send,onSubmitted:(_)=>onSend(),
-            decoration:InputDecoration(hintText:chatEnabled?t.roomMessageHint:t.roomFollowToChat,isDense:true,filled:true,fillColor:const Color(0xFF1D0D2B).withOpacity(.26),contentPadding:const EdgeInsets.symmetric(horizontal:13,vertical:10),border:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:BorderSide(color:Colors.white.withOpacity(.18))),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:BorderSide(color:Colors.white.withOpacity(.18))),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:const BorderSide(color:AlfredoTokens.primary))))),
+        if(hasSeat&&!micOn)Padding(
+          padding:const EdgeInsets.only(bottom:5),
+          child:Listener(
+            behavior:HitTestBehavior.opaque,
+            onPointerDown:(_)=>onHoldStart(),onPointerUp:(_)=>onHoldEnd(),onPointerCancel:(_)=>onHoldEnd(),
+            child:Container(
+              padding:const EdgeInsets.symmetric(horizontal:15,vertical:5),
+              decoration:BoxDecoration(color:AlfredoTokens.primary.withOpacity(.22),borderRadius:BorderRadius.circular(22),border:Border.all(color:AlfredoTokens.gold.withOpacity(.65))),
+              child:Row(mainAxisSize:MainAxisSize.min,children:[
+                const Icon(Icons.mic_rounded,color:AlfredoTokens.gold,size:17),const SizedBox(width:6),
+                Text(english?'Hold to talk':'اضغط باستمرار للتحدث',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),
+              ]),
+            ),
+          ),
+        ),
+        Row(children:[
+          InkWell(onTap:onEmoji,borderRadius:BorderRadius.circular(24),child:Container(
+            width:38,height:38,decoration:BoxDecoration(shape:BoxShape.circle,color:AlfredoTokens.surfaceElevated.withOpacity(.8),border:Border.all(color:AlfredoTokens.gold.withOpacity(.75))),
+            child:const Icon(Icons.emoji_emotions_outlined,color:Colors.white,size:21),
+          )),
+          const SizedBox(width:7),
+          Expanded(child:TextField(
+            controller:controller,enabled:chatEnabled,minLines:1,maxLines:2,textInputAction:TextInputAction.send,onSubmitted:(_)=>onSend(),
+            style:const TextStyle(color:Colors.white,fontSize:13),
+            decoration:InputDecoration(
+              hintText:chatEnabled?t.roomMessageHint:t.roomFollowToChat,isDense:true,filled:true,
+              fillColor:const Color(0xCC090511),contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:10),
+              border:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:BorderSide(color:AlfredoTokens.primary.withOpacity(.65))),
+              enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:BorderSide(color:AlfredoTokens.primary.withOpacity(.65))),
+              focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:const BorderSide(color:AlfredoTokens.gold,width:1.4)),
+            ),
+          )),
           const SizedBox(width:6),
           IconButton.filled(onPressed:chatEnabled?onSend:null,icon:const Icon(Icons.send_rounded,size:18),
-            style:IconButton.styleFrom(backgroundColor:AlfredoTokens.primary,foregroundColor:AlfredoTokens.background)),
-        ])),
-        Row(mainAxisAlignment:MainAxisAlignment.spaceEvenly,children:[
-          _ControlIcon(icon:micOn?Icons.mic_rounded:Icons.mic_off_rounded,label:micOn?t.roomMicOn:t.roomMicOff,active:micOn,onTap:hasSeat&&audioReady?onMicToggle:null),
-          _ControlIcon(icon:Icons.emoji_emotions_outlined,label:t.roomEmoji,onTap:onEmoji),
-          _ControlIcon(icon:Icons.chat_bubble_outline_rounded,label:t.roomChat,active:chatExpanded,onTap:onToggleChat),
-          _ControlIcon(icon:Icons.volume_up_rounded,label:t.roomVolume,onTap:onVolume),
-          _ControlIcon(icon:Icons.more_horiz_rounded,label:t.roomMore,onTap:onMore),
-          _GiftButton(label:t.roomGifts,onTap:onGift),
-          IconButton(tooltip:t.roomLeave,onPressed:onLeave,icon:const Icon(Icons.call_end_rounded,color:AlfredoTokens.coral),
-            style:IconButton.styleFrom(backgroundColor:AlfredoTokens.coral.withOpacity(.12),minimumSize:const Size(40,40))),
+            style:IconButton.styleFrom(backgroundColor:AlfredoTokens.primary,foregroundColor:Colors.white,minimumSize:const Size(40,40))),
         ]),
-        if(hasSeat&&!micOn)Padding(padding:const EdgeInsets.only(top:2),child:Listener(
-          behavior:HitTestBehavior.opaque,onPointerDown:(_)=>onHoldStart(),onPointerUp:(_)=>onHoldEnd(),onPointerCancel:(_)=>onHoldEnd(),
-          child:Container(padding:const EdgeInsets.symmetric(horizontal:16,vertical:4),decoration:BoxDecoration(
-            color:AlfredoTokens.primary.withOpacity(.12),borderRadius:BorderRadius.circular(20),border:Border.all(color:AlfredoTokens.primary.withOpacity(.42))),
-            child:Text(english?'Hold to talk':'اضغط باستمرار للتحدث',style:const TextStyle(color:AlfredoTokens.gold,fontSize:9,fontWeight:FontWeight.w700)),
-          ),
-        )),
-        Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-          _UtilityButton(icon:Icons.music_note_rounded,label:t.roomMusic,onTap:onMusic),
-          _UtilityButton(icon:Icons.celebration_rounded,label:t.roomEvents,onTap:onEvents),
-          _UtilityButton(icon:Icons.flag_rounded,label:t.roomDailyMission,onTap:onDailyMission),
+        const SizedBox(height:6),
+        Row(children:[
+          Expanded(child:_RoomAction(icon:Icons.card_giftcard_rounded,label:t.roomGifts,onTap:onGift,accent:AlfredoTokens.gold)),
+          Expanded(child:_RoomAction(icon:Icons.sports_esports_rounded,label:english?'Games':'الألعاب',onTap:onEvents,accent:const Color(0xFFC7A4FF))),
+          Expanded(child:_RoomAction(icon:Icons.share_rounded,label:english?'Share':'مشاركة',onTap:onShare,accent:const Color(0xFFC7A4FF))),
+          Expanded(child:_RoomAction(icon:Icons.volume_up_rounded,label:t.roomVolume,onTap:onVolume,accent:AlfredoTokens.gold)),
+          Expanded(child:_RoomAction(icon:Icons.call_end_rounded,label:t.roomLeave,onTap:onLeave,accent:AlfredoTokens.coral)),
         ]),
       ])),
-    )));
+    );
   }
+}
+
+class _RoomAction extends StatelessWidget{
+  const _RoomAction({required this.icon,required this.label,required this.onTap,required this.accent});
+  final IconData icon;final String label;final VoidCallback onTap;final Color accent;
+  @override Widget build(BuildContext context)=>Padding(
+    padding:const EdgeInsets.symmetric(horizontal:3),
+    child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(16),child:Container(
+      constraints:const BoxConstraints(minHeight:58),
+      padding:const EdgeInsets.symmetric(vertical:6,horizontal:2),
+      decoration:BoxDecoration(
+        color:const Color(0xAA10091B),
+        borderRadius:BorderRadius.circular(16),
+        border:Border.all(color:accent.withOpacity(.48)),
+        boxShadow:[BoxShadow(color:accent.withOpacity(.10),blurRadius:9)],
+      ),
+      child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Icon(icon,color:accent,size:23),
+        const SizedBox(height:3),
+        Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w700)),
+      ]),
+    )),
+  );
 }
 
 class _ControlIcon extends StatelessWidget{
