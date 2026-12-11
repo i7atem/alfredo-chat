@@ -608,13 +608,21 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       await VoiceAudioService.instance.setMicrophoneEnabled(enabled);
       await data.setRoomMicMuted(widget.room['id'], !enabled);
       if (mounted) setState(() => micOn = enabled);
-    }).catchError((Object e) {
+    }).catchError((Object e) async {
+      // If the audio publish toggle succeeded but the database state update
+      // failed, force the local microphone closed before reporting the error.
+      try {
+        await VoiceAudioService.instance.setMicrophoneEnabled(false);
+      } catch (_) {}
+      try {
+        await data.setRoomMicMuted(widget.room['id'], true);
+      } catch (_) {}
       if (mounted) {
         setState(() {
           _pttPressed = false;
           micOn = false;
         });
-        notice(e.toString());
+        notice(e.toString(), isError: true);
       }
     });
   }
@@ -1094,7 +1102,33 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       }
     }
   }
-  Future<void> leave() async{_didLeave=true;try{await VoiceAudioService.instance.disconnect();await data.leaveRoom(widget.room['id']);}catch(_){}if(mounted)Navigator.pop(context);}
+  Future<void> leave() async {
+    if (_didLeave) return;
+    _didLeave = true;
+
+    // Disconnecting LiveKit and leaving the Supabase room are independent
+    // cleanup operations. A LiveKit failure must never skip membership cleanup.
+    try {
+      await VoiceAudioService.instance.disconnect();
+    } catch (e) {
+      debugPrint('LiveKit disconnect during room exit failed: $e');
+    }
+
+    try {
+      await data.leaveRoom(widget.room['id']);
+    } catch (e) {
+      debugPrint('Supabase room leave failed: $e');
+      notice(
+        tr(
+          'تعذر تحديث عضويتك في الغرفة. حاول تحديث قائمة الغرف.',
+          'Could not update your room membership. Please refresh the room list.',
+        ),
+        isError: true,
+      );
+    }
+
+    if (mounted) Navigator.pop(context);
+  }
   void notice(String s,{bool isError=false}){if(mounted){final errorColor=Theme.of(context).colorScheme.error;ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor:isError?errorColor:null,content:Text(s)));}}
   @override
   Widget build(BuildContext context) {
