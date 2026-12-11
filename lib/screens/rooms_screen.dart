@@ -167,15 +167,17 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   }
 
   void showMemberInfo(Map<String, dynamic> member, int seatNumber) {
-    final profile = Map<String, dynamic>.from(
-      member['profile'] as Map? ?? const {},
-    );
-    final name = profile['display_name']?.toString() ??
-        tr('عضو Alfredo', 'Alfredo member');
+    final profile = Map<String, dynamic>.from(member['profile'] as Map? ?? const {});
+    final name = profile['display_name']?.toString() ?? tr('عضو Alfredo', 'Alfredo member');
     final avatar = profile['avatar_url']?.toString();
     final userCode = profile['user_code']?.toString() ?? '—';
-    final role = member['member_role']?.toString() ?? 'member';
+    final staffRole = (member['staff_role'] ?? 'member').toString();
     final supportLevel = profile['support_level'] ?? 1;
+    final vipLevel = profile['vip_level'] ?? 1;
+    final memberId = member['user_id']?.toString() ?? '';
+    final isAdminMuted = member['admin_muted'] == true;
+    final canManageTarget = canManageMembers && memberId != uid &&
+        (widget.isOwner || staffRole == 'member');
     showModalBottomSheet(
       context: context,
       backgroundColor: _panel,
@@ -189,62 +191,69 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Container(width:42,height:4,decoration:BoxDecoration(
+                color:Colors.white24,borderRadius:BorderRadius.circular(8))),
+              const SizedBox(height:18),
               Container(
-                width: 42, height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(8),
+                padding:const EdgeInsets.all(3),
+                decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(
+                  color:vipLevel is num && vipLevel>1?_gold:_purple,width:2)),
+                child:CircleAvatar(
+                  radius:39,
+                  backgroundColor:_purple.withOpacity(.25),
+                  backgroundImage:avatar!=null&&avatar.isNotEmpty?NetworkImage(avatar):null,
+                  child:avatar==null||avatar.isEmpty?const Icon(Icons.person,color:_gold,size:36):null,
                 ),
               ),
-              const SizedBox(height: 18),
-              CircleAvatar(
-                radius: 42,
-                backgroundColor: _purple.withOpacity(.25),
-                backgroundImage: avatar != null && avatar.isNotEmpty
-                    ? NetworkImage(avatar) : null,
-                child: avatar == null || avatar.isEmpty
-                    ? const Icon(Icons.person, color: _gold, size: 38)
-                    : null,
-              ),
-              const SizedBox(height: 10),
-              Text(name, style: const TextStyle(
-                color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold,
-              )),
-              const SizedBox(height: 5),
-              Text('ID: $userCode',
-                style: const TextStyle(color: _gold, fontSize: 12)),
-              const SizedBox(height: 18),
-              _memberInfoRow(Icons.mic, tr('مقعد المايك', 'Microphone seat'),
-                  seatNumber.toString()),
-              _memberInfoRow(Icons.workspace_premium,
-                  tr('مستوى الدعم', 'Support level'), supportLevel.toString()),
-              _memberInfoRow(Icons.shield_outlined,
-                  tr('الصفة داخل الروم', 'Room role'), role),
-              _memberInfoRow(
-                member['is_muted'] == true ? Icons.mic_off : Icons.mic,
-                tr('حالة المايك', 'Microphone status'),
-                member['is_muted'] == true
-                    ? tr('مكتوم', 'Muted') : tr('مفتوح', 'Live'),
-              ),
-              if ((profile['country_iso'] ?? '').toString().isNotEmpty)
-                _memberInfoRow(Icons.flag_outlined,
-                    tr('الدولة', 'Country'),
-                    profile['country_iso'].toString().toUpperCase()),
-              if ((profile['bio'] ?? '').toString().trim().isNotEmpty) ...[
-                const SizedBox(height: 10),
-                Text(profile['bio'].toString(),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: _muted)),
+              const SizedBox(height:10),
+              Text(name,style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.bold)),
+              const SizedBox(height:5),
+              Text('ID: $userCode',style:const TextStyle(color:_gold,fontSize:12)),
+              const SizedBox(height:16),
+              _memberInfoRow(Icons.mic,tr('مقعد المايك','Microphone seat'),seatNumber.toString()),
+              _memberInfoRow(Icons.diamond_rounded,tr('مستوى الدعم','Support level'),supportLevel.toString()),
+              _memberInfoRow(Icons.workspace_premium_rounded,'VIP',vipLevel.toString()),
+              _memberInfoRow(Icons.shield_outlined,tr('رتبة الغرفة','Room role'),staffRole),
+              _memberInfoRow(isAdminMuted?Icons.mic_off:Icons.mic,
+                tr('حالة الكتم الإداري','Admin mute'),
+                isAdminMuted?tr('مكتوم إدارياً','Muted by staff'):tr('غير مكتوم','Not muted')),
+              if((profile['country_iso']??'').toString().isNotEmpty)
+                _memberInfoRow(Icons.flag_outlined,tr('الدولة','Country'),profile['country_iso'].toString().toUpperCase()),
+              if((profile['bio']??'').toString().trim().isNotEmpty)...[
+                const SizedBox(height:10),
+                Text(profile['bio'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:_muted)),
               ],
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  style: FilledButton.styleFrom(backgroundColor: _purple),
-                  child: Text(tr('إغلاق', 'Close')),
-                ),
-              ),
+              if(canManageTarget)...[
+                const SizedBox(height:16),
+                Wrap(spacing:8,runSpacing:8,alignment:WrapAlignment.center,children:[
+                  OutlinedButton.icon(
+                    onPressed:()=>{Navigator.pop(ctx),moderateMember(memberId,'remove_mic')},
+                    icon:const Icon(Icons.mic_off_rounded,size:17),
+                    label:Text(tr('إنزال من المايك','Remove mic')),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed:()=>{Navigator.pop(ctx),moderateMember(memberId,isAdminMuted?'unmute':'mute')},
+                    icon:Icon(isAdminMuted?Icons.mic_rounded:Icons.volume_off_rounded,size:17),
+                    label:Text(isAdminMuted?tr('فك الكتم','Unmute'):tr('كتم العضو','Mute')),
+                  ),
+                  FilledButton.icon(
+                    style:FilledButton.styleFrom(backgroundColor:Theme.of(ctx).colorScheme.error,foregroundColor:Theme.of(ctx).colorScheme.onError),
+                    onPressed:()async{
+                      Navigator.pop(ctx);
+                      final duration=await chooseKickDuration();
+                      if(duration!=null)await moderateMember(memberId,'kick',duration:duration==-1?null:duration);
+                    },
+                    icon:const Icon(Icons.person_remove_alt_1_rounded,size:17),
+                    label:Text(tr('طرد','Kick')),
+                  ),
+                ]),
+              ],
+              const SizedBox(height:12),
+              SizedBox(width:double.infinity,child:FilledButton(
+                onPressed:()=>Navigator.pop(ctx),
+                style:FilledButton.styleFrom(backgroundColor:_purple),
+                child:Text(tr('إغلاق','Close')),
+              )),
             ],
           ),
         ),
