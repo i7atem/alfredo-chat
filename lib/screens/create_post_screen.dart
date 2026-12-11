@@ -3,12 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/app_data_service.dart';
-
-const _bg = Color(0xFF0B1020);
-const _panel = Color(0xFF151D33);
-const _purple = Color(0xFF8872FF);
-const _gold = Color(0xFFE7C77A);
-const _muted = Color(0xFF98A4BE);
+import '../services/app_theme.dart';
 
 class CreatePostScreen extends StatefulWidget {
   const CreatePostScreen({super.key, required this.english});
@@ -84,14 +79,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   Widget build(BuildContext context) => Directionality(
     textDirection: widget.english ? TextDirection.ltr : TextDirection.rtl,
     child: Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: _bg,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         title: Text(tr('إنشاء منشور', 'Create post')),
         actions: [
           TextButton(
             onPressed: _saving ? null : publish,
-            child: Text(tr('نشر', 'Publish'), style: const TextStyle(color: _gold, fontWeight: FontWeight.bold)),
+            child: Text(tr('نشر', 'Publish'), style: TextStyle(color: Theme.of(context).colorScheme.secondary, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -107,7 +102,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             decoration: InputDecoration(
               hintText: tr('ماذا تريد أن تشارك مع المجتمع؟', 'What would you like to share with the community?'),
               filled: true,
-              fillColor: _panel,
+              fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
             ),
           ),
@@ -121,9 +116,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 fit: BoxFit.cover,
                 errorBuilder: (_, __, ___) => Container(
                   height: 110,
-                  color: _panel,
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   alignment: Alignment.center,
-                  child: Text(tr('تم اختيار الصورة', 'Photo selected'), style: const TextStyle(color: _muted)),
+                  child: Text(tr('تم اختيار الصورة', 'Photo selected'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 ),
               ),
             ),
@@ -131,7 +126,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             onPressed: _saving ? null : chooseImage,
             icon: const Icon(Icons.add_photo_alternate_outlined),
             label: Text(_image == null ? tr('إضافة صورة', 'Add photo') : tr('تغيير الصورة', 'Change photo')),
-            style: OutlinedButton.styleFrom(foregroundColor: _gold, side: BorderSide(color: _gold.withOpacity(.5))),
+            style: OutlinedButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.secondary, side: BorderSide(color: Theme.of(context).colorScheme.secondary.withOpacity(.5))),
           ),
           if (_image != null)
             TextButton.icon(
@@ -142,7 +137,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           const SizedBox(height: 18),
           FilledButton(
             onPressed: _saving ? null : publish,
-            style: FilledButton.styleFrom(backgroundColor: _purple, padding: const EdgeInsets.symmetric(vertical: 15)),
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.primary, padding: const EdgeInsets.symmetric(vertical: 15)),
             child: _saving
               ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
               : Text(tr('نشر المنشور', 'Publish post')),
