@@ -1724,6 +1724,61 @@ class _StoreScreenState extends State<StoreScreen>{
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString().contains('Insufficient balance')?tr('رصيدك غير كافٍ.','Insufficient balance.'):e.toString())));
   }finally{if(mounted)setState(()=>buying=false);}
  }
+ void previewStoreItem(Map<String,dynamic> item){
+  final category=item['category']?.toString()??'';
+  final icon=switch(category){
+   'animated_profile_frame'=>Icons.auto_awesome_rounded,
+   'entrance_effect'=>Icons.bolt_rounded,
+   'animated_name'=>Icons.text_fields_rounded,
+   'identity_card'=>Icons.badge_rounded,
+   'animated_room_background'=>Icons.motion_photos_on_rounded,
+   'achievement_badge'=>Icons.military_tech_rounded,
+   'mic_effect'||'mic_frame'=>Icons.mic_rounded,
+   'seasonal_item'||'seasonal_gift'=>Icons.redeem_rounded,
+   'royal_bundle'=>Icons.workspace_premium_rounded,
+   'profile_frame'=>Icons.account_circle_rounded,
+   'room_background'=>Icons.wallpaper_rounded,
+   _=>Icons.palette_rounded,
+  };
+  final owned=ownedItemIds.contains(item['id'].toString());
+  final slot=itemSlot(item);
+  showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(ctx)=>Directionality(
+   textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
+   child:Container(
+    padding:const EdgeInsets.fromLTRB(20,20,20,28),
+    decoration:const BoxDecoration(
+     gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF35105F),Color(0xFF170A2E),Color(0xFF090316)]),
+     borderRadius:BorderRadius.vertical(top:Radius.circular(28)),
+     border:Border(top:BorderSide(color:Color(0xFFC084FC),width:1.2)),
+    ),
+    child:Column(mainAxisSize:MainAxisSize.min,children:[
+     Container(width:48,height:4,decoration:BoxDecoration(color:const Color(0xFFB58CFF),borderRadius:BorderRadius.circular(8))),
+     const SizedBox(height:18),
+     Container(width:82,height:82,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)]),boxShadow:[BoxShadow(color:_gold.withOpacity(.24),blurRadius:20)]),child:Icon(icon,size:40,color:const Color(0xFF24160A))),
+     const SizedBox(height:12),
+     Text(itemName(item),style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900),textAlign:TextAlign.center),
+     const SizedBox(height:7),
+     Text((widget.english?item['description_en']:item['description'])?.toString()??'',style:const TextStyle(color:Colors.white70,height:1.5),textAlign:TextAlign.center),
+     const SizedBox(height:10),
+     Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:8,children:[
+      Chip(label:Text((item['rarity']??'common').toString()),backgroundColor:const Color(0xFF3A2057),labelStyle:const TextStyle(color:_gold)),
+      if(item['is_limited']==true)Chip(label:Text(tr('عنصر محدود','Limited item')),backgroundColor:const Color(0xFF3A2057),labelStyle:const TextStyle(color:_gold)),
+      if(item['stock_limit']!=null)Chip(label:Text(tr('المخزون ','Stock ')+(((item['stock_limit'] as num).toInt()-(item['stock_sold'] as num? ?? 0).toInt()).clamp(0,999999)).toString()),backgroundColor:const Color(0xFF3A2057),labelStyle:const TextStyle(color:_gold)),
+     ]),
+     const SizedBox(height:8),
+     Text(item['coin_price'].toString()+' '+tr('عملة','coins'),style:const TextStyle(color:_gold,fontSize:17,fontWeight:FontWeight.w900)),
+     const SizedBox(height:16),
+     SizedBox(width:double.infinity,child:owned
+      ?(slot==null
+       ?OutlinedButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('مملوك بالفعل','Already owned')))
+       :FilledButton(onPressed:equippedSlots[slot]==item['id'].toString()?null:(){Navigator.pop(ctx);equipItem(item);},style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A)),child:Text(equippedSlots[slot]==item['id'].toString()?tr('مفعّل حالياً','Currently equipped'):tr('تفعيل العنصر','Equip item'))))
+      :FilledButton(onPressed:buying||walletUnavailable||walletBalance<(item['coin_price'] as num).toInt()?null:(){Navigator.pop(ctx);purchaseItem(item);},style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A)),child:Text(tr('شراء العنصر','Purchase item')))),
+     const SizedBox(height:8),
+     TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close'),style:const TextStyle(color:Colors.white70))),
+    ]),
+   ),
+  ));
+ }
  void openGift(Map<String,dynamic> gift){
   showModalBottomSheet<void>(context:context,backgroundColor:Colors.transparent,isScrollControlled:true,builder:(ctx)=>Directionality(
    textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
@@ -1858,6 +1913,7 @@ class _StoreScreenState extends State<StoreScreen>{
          color:const Color(0xD9170A2E),
          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),side:const BorderSide(color:Color(0x557C3AED))),
          child:ListTile(
+          onTap:()=>previewStoreItem(item),
           leading:Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFF54208B),Color(0xFF210B42)]),border:Border.all(color:_gold.withOpacity(.6))),child:Icon(icon,color:_gold)),
           title:Text(itemName(item),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:12)),
           subtitle:Text([
