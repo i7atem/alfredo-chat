@@ -317,21 +317,21 @@ class _FriendsHubScreenState extends State<FriendsHubScreen>{
         foregroundColor:Colors.white,
         elevation:0,
         title:Text(tr('الأعضاء والأصدقاء','Members & Friends'),style:const TextStyle(fontWeight:FontWeight.w900)),
-        actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded,color:Color(0xFFFFD166)))],
+        actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded,color:_gold))],
       ),
       body:Container(
         decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF2E1065),Color(0xFF130629),Color(0xFF090316)],stops:[0,.42,1])),
         child:Column(children:[
           Padding(padding:const EdgeInsets.fromLTRB(14,14,14,12),child:Container(
             padding:const EdgeInsets.all(5),
-            decoration:BoxDecoration(color:const Color(0xD9090316),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x887C3AED)),boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(.18),blurRadius:16)]),
+            decoration:BoxDecoration(color:const Color(0xD9090316),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x887C3AED)),boxShadow:[BoxShadow(color:const _purple.withOpacity(.18),blurRadius:16)]),
             child:Row(children:[
               Expanded(child:_friendsTab(tr('الطلبات','Requests')+' ${requests.length}',tab==0,()=>setState(()=>tab=0))),
               Expanded(child:_friendsTab(tr('الأصدقاء','Friends')+' ${widget.conversations.length}',tab==1,()=>setState(()=>tab=1))),
             ]),
           )),
           Expanded(child:loading
-            ?const Center(child:CircularProgressIndicator(color:Color(0xFFFFD166)))
+            ?const Center(child:CircularProgressIndicator(color:_gold))
             :tab==0
               ?requests.isEmpty
                 ?Center(child:Text(tr('ما عندك طلبات حالياً.','No requests right now.'),style:const TextStyle(color:Colors.white70)))
@@ -345,7 +345,7 @@ class _FriendsHubScreenState extends State<FriendsHubScreen>{
                       decoration:BoxDecoration(
                         gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xE6291252),Color(0xF20D061B)]),
                         borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0x887C3AED),width:1.1),
-                        boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(.18),blurRadius:14)],
+                        boxShadow:[BoxShadow(color:const _purple.withOpacity(.18),blurRadius:14)],
                       ),
                       child:Column(children:[
                         Row(children:[
@@ -355,12 +355,12 @@ class _FriendsHubScreenState extends State<FriendsHubScreen>{
                             Text((p?['display_name']??'Member').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:14)),
                             Text('ID: ${p?['user_code']??''}',style:const TextStyle(color:Color(0xFFD8B4FE),fontSize:10)),
                           ])),
-                          const Icon(Icons.person_add_alt_1_rounded,color:Color(0xFFFFD166)),
+                          const Icon(Icons.person_add_alt_1_rounded,color:_gold),
                         ]),
                         if((r['message']??'').toString().trim().isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Align(alignment:AlignmentDirectional.centerStart,child:Text(r['message'].toString(),style:const TextStyle(color:Colors.white70)))),
                         Row(children:[
                           Expanded(child:OutlinedButton(
-                            style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFFD8B4FE),side:const BorderSide(color:Color(0xFF9333EA)),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13))),
+                            style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFFD8B4FE),side:const BorderSide(color:_purple),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13))),
                             onPressed:()=>respond(r,false),child:Text(tr('رفض','Decline')),
                           )),
                           const SizedBox(width:9),
@@ -384,7 +384,7 @@ class _FriendsHubScreenState extends State<FriendsHubScreen>{
                       borderRadius:BorderRadius.circular(18),onTap:()=>widget.onOpenConversation(chat),
                       child:Container(
                         padding:const EdgeInsets.all(12),
-                        decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x777C3AED)),boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(.12),blurRadius:12)]),
+                        decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x777C3AED)),boxShadow:[BoxShadow(color:const _purple.withOpacity(.12),blurRadius:12)]),
                         child:Row(children:[
                           Container(padding:const EdgeInsets.all(2),decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)])),child:CircleAvatar(radius:23,backgroundColor:const Color(0xFF170A2E),backgroundImage:avatarUrl!=null&&avatarUrl.isNotEmpty?NetworkImage(avatarUrl):null,child:avatarUrl==null||avatarUrl.isEmpty?const Icon(Icons.person,color:Colors.white):null)),
                           const SizedBox(width:11),
@@ -393,7 +393,7 @@ class _FriendsHubScreenState extends State<FriendsHubScreen>{
                             const SizedBox(height:3),
                             Text((chat['last_message'] as Map?)?['body']?.toString()??tr('ابدأ المحادثة','Start chatting'),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Color(0xFFB9A8D4),fontSize:11)),
                           ])),
-                          const Icon(Icons.chevron_right_rounded,color:Color(0xFFFFD166)),
+                          const Icon(Icons.chevron_right_rounded,color:_gold),
                         ]),
                       ),
                     ));
@@ -424,7 +424,7 @@ class GamesHubScreen extends StatelessWidget {
       appBar:AppBar(title:Text(english?'Games':'الألعاب')),
       body:ListView(padding:const EdgeInsets.all(16),children:[
         Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF39205F),Color(0xFF17364D)])),child:Row(children:[
-          const Icon(Icons.sports_esports_rounded,color:Color(0xFFFFD36E),size:40),const SizedBox(width:12),
+          const Icon(Icons.sports_esports_rounded,color:_gold,size:40),const SizedBox(width:12),
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text(english?'Play together':'العبوا سوا',style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900)),
             Text(english?'Room games and social challenges':'ألعاب جماعية وتحديات داخل الرومات',style:const TextStyle(color:Colors.white70,fontSize:11)),
@@ -443,7 +443,7 @@ class GamesHubScreen extends StatelessWidget {
     margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(14),
     decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.45))),
     child:Row(children:[
-      Container(width:44,height:44,decoration:BoxDecoration(shape:BoxShape.circle,color:Theme.of(context).colorScheme.primary.withOpacity(.14)),child:Icon(icon,color:const Color(0xFFFFD36E))),
+      Container(width:44,height:44,decoration:BoxDecoration(shape:BoxShape.circle,color:Theme.of(context).colorScheme.primary.withOpacity(.14)),child:Icon(icon,color:const _gold)),
       const SizedBox(width:12),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(title,style:const TextStyle(fontWeight:FontWeight.bold)),
@@ -564,7 +564,7 @@ class _MemberSearchPanelState extends State<MemberSearchPanel> {
     if(result!=null)Container(margin:const EdgeInsets.only(top:22),padding:const EdgeInsets.all(18),decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:const LinearGradient(colors:[Color(0xFF49206D),Color(0xFF211039)]),border:Border.all(color:_purple.withOpacity(.45))),child:Column(children:[
       CircleAvatar(radius:43,backgroundColor:_purple.withOpacity(.25),backgroundImage:(result!['avatar_url'] as String?)?.isNotEmpty==true?NetworkImage(result!['avatar_url']):null,child:(result!['avatar_url'] as String?)?.isNotEmpty==true?null:const Icon(Icons.person,size:42,color:Colors.white)),
       const SizedBox(height:12),Text((result!['display_name']??'Member').toString(),style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),const SizedBox(height:4),
-      Text('ID: ${result!['user_code']}',textDirection:TextDirection.ltr,style:const TextStyle(color:Color(0xFFFFD36E))),
+      Text('ID: ${result!['user_code']}',textDirection:TextDirection.ltr,style:const TextStyle(color:_gold)),
       if((result!['bio']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(result!['bio'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:_muted))),
       const SizedBox(height:12),
       Row(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.people_alt_outlined,color:_gold,size:17),const SizedBox(width:5),Text('$followerCount ${tr('متابع','followers')}',style:const TextStyle(color:_muted,fontSize:12))]),
@@ -828,15 +828,15 @@ class _NotificationsScreenState extends State<NotificationsScreen>{
    appBar:AppBar(
     backgroundColor:const Color(0xFF130629),foregroundColor:Colors.white,elevation:0,
     title:Text(tr('الإشعارات','Notifications'),style:const TextStyle(fontWeight:FontWeight.w900)),
-    actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded,color:Color(0xFFFFD166)))],
+    actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded,color:_gold))],
    ),
    body:Container(
     decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF2E1065),Color(0xFF130629),Color(0xFF090316)],stops:[0,.42,1])),
     child:loading
-      ?const Center(child:CircularProgressIndicator(color:Color(0xFFFFD166)))
+      ?const Center(child:CircularProgressIndicator(color:_gold))
       :rows.isEmpty
         ?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
-          Container(width:76,height:76,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xFF9333EA).withOpacity(.16),border:Border.all(color:const Color(0x887C3AED)),boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(.2),blurRadius:20)]),child:const Icon(Icons.notifications_none_rounded,size:36,color:Color(0xFFFFD166))),
+          Container(width:76,height:76,decoration:BoxDecoration(shape:BoxShape.circle,color:const _purple.withOpacity(.16),border:Border.all(color:const Color(0x887C3AED)),boxShadow:[BoxShadow(color:const _purple.withOpacity(.2),blurRadius:20)]),child:const Icon(Icons.notifications_none_rounded,size:36,color:_gold)),
           const SizedBox(height:12),
           Text(tr('لا توجد إشعارات حالياً.','No notifications yet.'),style:const TextStyle(color:Colors.white70)),
         ]))
@@ -855,7 +855,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>{
               gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:read?[const Color(0xD9170A2E),const Color(0xF20D061B)]:[const Color(0xF02B1252),const Color(0xF20D061B)]),
               borderRadius:BorderRadius.circular(18),
               border:Border.all(color:read?const Color(0x557C3AED):const Color(0xB8C084FC),width:read?1:1.2),
-              boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(read ? 0.10 : 0.20),blurRadius:14)],
+              boxShadow:[BoxShadow(color:const _purple.withOpacity(read ? 0.10 : 0.20),blurRadius:14)],
              ),
              child:Row(children:[
               Container(width:46,height:46,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)]),boxShadow:[BoxShadow(color:const Color(0xFFF59E0B).withOpacity(.18),blurRadius:12)]),child:Icon(icon,color:const Color(0xFF24160A),size:22)),
@@ -863,7 +863,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>{
               Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                Row(children:[
                 Expanded(child:Text((n['title']??'').toString(),style:TextStyle(color:Colors.white,fontSize:13,fontWeight:read?FontWeight.w600:FontWeight.w900))),
-                if(!read)Container(width:7,height:7,decoration:const BoxDecoration(shape:BoxShape.circle,color:Color(0xFFFFD166))),
+                if(!read)Container(width:7,height:7,decoration:const BoxDecoration(shape:BoxShape.circle,color:_gold)),
                ]),
                const SizedBox(height:4),
                Text((n['body']??'').toString(),style:const TextStyle(color:Color(0xFFC8B9DF),fontSize:11),maxLines:3,overflow:TextOverflow.ellipsis),
@@ -1149,7 +1149,7 @@ class _StoreScreenState extends State<StoreScreen>{
  String query='';
  String category='all';
  String tr(String a,String b)=>widget.english?b:a;
- static const _gold=Color(0xFFFFD166),_purple=Color(0xFF9333EA);
+ static const _gold=_gold,_purple=_purple;
  @override void initState(){super.initState();load();}
  Future<void> load()async{
   if(mounted)setState(()=>loading=true);
@@ -1266,7 +1266,7 @@ class VipScreen extends StatefulWidget{
 class _VipScreenState extends State<VipScreen>{
  Map<String,dynamic> progress={};bool loading=true;int selected=1;
  String tr(String a,String b)=>widget.english?b:a;
- static const gold=Color(0xFFFFD36E),black=Color(0xFF090316);
+ static const gold=_gold,black=Color(0xFF090316);
  @override void initState(){super.initState();load();}
  Future<void> load()async{try{final p=await AppDataService.instance.fetchMyProgress();if(mounted)setState(() { progress=p; selected=((p['vip_level']??1) as num).toInt().clamp(1,10).toInt(); });}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
  List<Map<String,dynamic>> rewards()=>[
@@ -1288,7 +1288,7 @@ class _VipScreenState extends State<VipScreen>{
           colors: colors,
         ),
         border: Border.all(color: const Color(0x99C084FC), width: 1.2),
-        boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(.22),blurRadius:16)],
+        boxShadow:[BoxShadow(color:const _purple.withOpacity(.22),blurRadius:16)],
       ),
       child: Stack(children: [
         Positioned.fill(child: CustomPaint(
@@ -1330,7 +1330,7 @@ class _VipScreenState extends State<VipScreen>{
           colors: colors,
         ),
         border: Border.all(color: const Color(0xB8C084FC), width: 1.35),
-        boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(.26),blurRadius:24,spreadRadius:1)],
+        boxShadow:[BoxShadow(color:const _purple.withOpacity(.26),blurRadius:24,spreadRadius:1)],
       ),
       child: Stack(children: [
         Positioned.fill(child: CustomPaint(
