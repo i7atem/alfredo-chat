@@ -18,6 +18,7 @@ class HomeDashboard extends StatefulWidget {
     required this.people,
     required this.loading,
     required this.onOpenRooms,
+    required this.onGames,
     required this.onOpenRoom,
     required this.onSearch,
     required this.onMessages,
@@ -35,7 +36,7 @@ class HomeDashboard extends StatefulWidget {
   final Map<String, dynamic> profile, progress;
   final List<Map<String, dynamic>> rooms, people;
   final bool loading;
-  final VoidCallback onOpenRooms, onProfile;
+  final VoidCallback onOpenRooms, onGames, onProfile;
   final Future<void> Function(Map<String, dynamic>) onOpenRoom;
   final VoidCallback onSearch, onMessages, onNotifications, onLanguage, onVip, onCommunity;
   final Future<void> Function(Map<String, dynamic>) onMember;
@@ -155,35 +156,38 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 ),
               ),
               const SizedBox(height: 22),
-              _sectionTitle(tr('مساحتك تبدأ من هنا','Make yourself at home'), tr('كل شيء قريب منك','Everything in one place')),
+              _sectionTitle(tr('اختصارات سريعة','Quick access'), tr('كل ما تحتاجه بلمسة','Your world, one tap away')),
               const SizedBox(height: 12),
-              Row(children: [
-                Expanded(child: _shortcut(
-                  title: tr('الغرف','Rooms'), subtitle: tr('ادخل الأجواء','Join the vibe'),
-                  icon: Icons.graphic_eq_rounded, colors: const [Color(0xFF9B6A2C),Color(0xFF6A3B9C)],
-                  onTap: widget.onOpenRooms,
-                )),
-                const SizedBox(width: 11),
-                Expanded(child: _shortcut(
-                  title: tr('المحادثات','Chats'), subtitle: tr('قرّب المسافات','Stay connected'),
-                  icon: Icons.forum_rounded, colors: const [Color(0xFF8B16F5),Color(0xFF4C2676)],
-                  onTap: widget.onMessages,
-                )),
-                const SizedBox(width: 11),
-                Expanded(child: _shortcut(
-                  title: tr('البحث','Search'), subtitle: tr('اكتشف أشخاصاً','Meet people'),
-                  icon: Icons.travel_explore_rounded, colors: const [Color(0xFF9B6A2C),Color(0xFF70409A)],
-                  onTap: widget.onSearch,
-                )),
-              ]),
-              const SizedBox(height: 11),
-              _shortcut(
-                title: tr('ساحة المجتمع','Community'),
-                subtitle: tr('منشورات وبنرات الحفلات','Posts and event banners'),
-                icon: Icons.campaign_rounded,
-                colors: const [Color(0xFF7040B8),Color(0xFFB18442)],
-                onTap: widget.onCommunity,
+              Row(
+                children: [
+                  Expanded(child: _quickTile(
+                    icon: Icons.graphic_eq_rounded,
+                    title: tr('الغرف','Rooms'),
+                    onTap: widget.onOpenRooms,
+                  )),
+                  const SizedBox(width: 9),
+                  Expanded(child: _quickTile(
+                    icon: Icons.sports_esports_rounded,
+                    title: tr('الألعاب','Games'),
+                    onTap: widget.onGames,
+                  )),
+                  const SizedBox(width: 9),
+                  Expanded(child: _quickTile(
+                    icon: Icons.groups_rounded,
+                    title: tr('المجتمع','Community'),
+                    onTap: widget.onCommunity,
+                  )),
+                  const SizedBox(width: 9),
+                  Expanded(child: _quickTile(
+                    icon: Icons.shopping_bag_rounded,
+                    title: tr('المتجر','Store'),
+                    onTap: widget.onVip,
+                  )),
+                ],
               ),
+              const SizedBox(height: 20),
+              _sectionTitle(tr('الغرف الرائجة','Trending rooms'), tr('الأماكن الأكثر نشاطاً الآن','The most active places right now')),
+              const SizedBox(height: 12),
               if (demoMode) Padding(
                 padding: const EdgeInsets.only(top: 16),
                 child: Text(tr('وضع المعاينة التجريبي: بيانات محلية فقط','Demo preview: local sample data only'),
@@ -193,6 +197,45 @@ class _HomeDashboardState extends State<HomeDashboard> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _quickTile({
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(19),
+        child: Ink(
+          height: 91,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(19),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xD9220F45), Color(0xE6170A2E)],
+            ),
+            border: Border.all(color: const Color(0x73C084FC), width: 1.2),
+            boxShadow: [
+              BoxShadow(color: const Color(0xFF9333EA).withOpacity(.20), blurRadius: 17, offset: const Offset(0, 6)),
+              BoxShadow(color: const Color(0xFFF59E0B).withOpacity(.05), blurRadius: 12),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 25, color: const Color(0xFFFFD978)),
+              const SizedBox(height: 8),
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFFF8E9C5), fontSize: 10, fontWeight: FontWeight.w800)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
