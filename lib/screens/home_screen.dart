@@ -1106,23 +1106,192 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   );
 }
 
-class AssetsScreen extends StatefulWidget{
- const AssetsScreen({super.key,required this.english});final bool english;
- @override State<AssetsScreen> createState()=>_AssetsScreenState();
+class AssetsScreen extends StatefulWidget {
+  const AssetsScreen({super.key, required this.english});
+  final bool english;
+  @override State<AssetsScreen> createState() => _AssetsScreenState();
 }
-class _AssetsScreenState extends State<AssetsScreen>{
- bool loading=true;int balance=0;List<Map<String,dynamic>> transactions=[],gifts=[];
- String tr(String a,String b)=>widget.english?b:a;
- @override void initState(){super.initState();load();}
- Future<void> load()async{try{final uid=Supabase.instance.client.auth.currentUser!.id;final w=await Supabase.instance.client.from('wallet_accounts').select('balance').eq('user_id',uid).maybeSingle();final t=await Supabase.instance.client.from('wallet_transactions').select('amount,transaction_type,description,created_at').eq('user_id',uid).order('created_at',ascending:false).limit(50);final g=await Supabase.instance.client.from('gifts').select('name,coin_price').eq('is_active',true).order('sort_order');if(mounted)setState((){balance=(w?['balance'] as num?)?.toInt()??0;transactions=List<Map<String,dynamic>>.from(t);gifts=List<Map<String,dynamic>>.from(g);});}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
- @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text(tr('ممتلكاتي','My Assets')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
-  Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xFF60458F),Color(0xFF202A49)])),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr('رصيد العملات','Coin balance')),const SizedBox(height:8),Text(balance.toString(),style:const TextStyle(fontSize:32,fontWeight:FontWeight.w900,color:_gold)),const SizedBox(height:12),FilledButton.icon(onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('الشحن سيُفعّل بعد ربط بوابة الدفع.','Top-up will be enabled after payment provider setup.')))),icon:const Icon(Icons.add_card),label:Text(tr('شحن الرصيد','Top up')))])),
-  const SizedBox(height:20),Text(tr('الهدايا المتاحة','Available gifts'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-  ...gifts.map((g)=>ListTile(leading:const Icon(Icons.card_giftcard,color:_gold),title:Text(g['name'].toString()),trailing:Text(g['coin_price'].toString()+' coins',style:const TextStyle(color:_gold)))),
-  const SizedBox(height:20),Text(tr('سجل العمليات','Transaction history'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-  if(transactions.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Text(tr('لا توجد عمليات حتى الآن.','No transactions yet.'),style:const TextStyle(color:_muted))),
-  ...transactions.map((t)=>ListTile(leading:Icon((t['amount'] as num)>0?Icons.south_west:Icons.north_east,color:(t['amount'] as num)>0?Colors.greenAccent:AlfredoTokens.errorDark),title:Text((t['description']??t['transaction_type']).toString()),trailing:Row(mainAxisSize:MainAxisSize.min,children:[Text((t['amount'] as num)>0?'+':''),Text((t['amount']??0).toString(),style:const TextStyle(color:_gold))])))
- ])));
+
+class _AssetsScreenState extends State<AssetsScreen> {
+  bool loading = true;
+  int balance = 0;
+  String selected = 'frames';
+  List<Map<String,dynamic>> transactions = [], gifts = [];
+  String tr(String a, String b) => widget.english ? b : a;
+
+  static const _categories = <Map<String,String>>[
+    {'id':'frames','ar':'إطارات الصور','en':'Avatar frames'},
+    {'id':'badges','ar':'الشارات والمستويات','en':'Badges & levels'},
+    {'id':'rooms','ar':'زخارف الغرف','en':'Room themes'},
+    {'id':'posts','ar':'خلفيات المنشورات','en':'Post backgrounds'},
+    {'id':'gifts','ar':'الهدايا','en':'Gifts'},
+  ];
+
+  static const List<Map<String,dynamic>> _visualAssets = [
+    {'id':'royal_gold','category':'frames','name':'الإطار الملكي','en':'Royal Gold','desc':'حواف ذهبية ملكية حول الصورة','enDesc':'Royal gold edging around your avatar','icon':Icons.workspace_premium_rounded,'colors':[Color(0xFFFFE7A3),Color(0xFF8A5415),Color(0xFFFFD978)]},
+    {'id':'amethyst','category':'frames','name':'إطار الجمشت','en':'Amethyst Frame','desc':'طوق بنفسجي مرصّع','enDesc':'A jeweled amethyst profile ring','icon':Icons.diamond_rounded,'colors':[Color(0xFFD8B8FF),Color(0xFF54258A),Color(0xFF9D6BDB)]},
+    {'id':'ice_blue','category':'frames','name':'إطار الجليد','en':'Ice Blue','desc':'إطار فضي بلمعة زرقاء','enDesc':'Silver frame with an icy blue shine','icon':Icons.ac_unit_rounded,'colors':[Color(0xFFE5F6FF),Color(0xFF286A9B),Color(0xFF8AD8FF)]},
+    {'id':'vip_crown','category':'badges','name':'شارة التاج','en':'Crown Badge','desc':'شارة مميزة بجانب الاسم','enDesc':'A premium emblem beside your name','icon':Icons.workspace_premium_rounded,'colors':[Color(0xFFFFE7A3),Color(0xFF9A6419),Color(0xFFFFD978)]},
+    {'id':'diamond_vip','category':'badges','name':'شارة الألماس','en':'Diamond VIP','desc':'شارة مستويات VIP','enDesc':'A VIP level diamond insignia','icon':Icons.diamond_rounded,'colors':[Color(0xFFE8F5FF),Color(0xFF426A9C),Color(0xFF9CE5FF)]},
+    {'id':'royal_room','category':'rooms','name':'ليلة ملكية','en':'Royal Night','desc':'خلفية بنفسجية داكنة للغرفة','enDesc':'A deep purple royal room backdrop','icon':Icons.nightlight_round,'colors':[Color(0xFF7139A6),Color(0xFF1A0C32),Color(0xFF090316)]},
+    {'id':'aurora_room','category':'rooms','name':'الشفق القطبي','en':'Aurora','desc':'ألوان متدرجة هادئة للغرفة','enDesc':'A calm aurora-inspired room theme','icon':Icons.wb_twilight_rounded,'colors':[Color(0xFF247B83),Color(0xFF172A53),Color(0xFF31134B)]},
+    {'id':'gold_post','category':'posts','name':'لمسة ذهبية','en':'Golden Touch','desc':'خلفية أنيقة للمنشورات','enDesc':'An elegant background for posts','icon':Icons.auto_awesome_rounded,'colors':[Color(0xFF8B672A),Color(0xFF2D1B27),Color(0xFF100B1C)]},
+    {'id':'purple_post','category':'posts','name':'ليلكي','en':'Lilac','desc':'خلفية بنفسجية ناعمة','enDesc':'A soft lilac post background','icon':Icons.palette_rounded,'colors':[Color(0xFF9867C5),Color(0xFF42245F),Color(0xFF160D26)]},
+  ];
+
+  @override void initState() { super.initState(); load(); }
+
+  Future<void> load() async {
+    if (mounted) setState(() => loading = true);
+    final db = Supabase.instance.client;
+    final uid = db.auth.currentUser?.id;
+    if (uid != null) {
+      try {
+        final w = await db.from('wallet_accounts').select('balance').eq('user_id', uid).maybeSingle();
+        if (mounted) balance = (w?['balance'] as num?)?.toInt() ?? 0;
+      } catch (_) {}
+      try {
+        final rows = await db.from('wallet_transactions').select('amount,transaction_type,description,created_at').eq('user_id', uid).order('created_at', ascending: false).limit(30);
+        if (mounted) transactions = List<Map<String,dynamic>>.from(rows);
+      } catch (_) {}
+    }
+    try {
+      final rows = await db.from('gifts').select('id,name,coin_price').eq('is_active', true).order('sort_order');
+      if (mounted) gifts = List<Map<String,dynamic>>.from(rows);
+    } catch (_) {}
+    if (mounted) setState(() => loading = false);
+  }
+
+  List<Map<String,dynamic>> get visibleAssets {
+    if (selected == 'gifts') {
+      return gifts.map((g) => <String,dynamic>{
+        'id':g['id'], 'category':'gifts', 'name':g['name'], 'en':g['name'],
+        'desc':tr('هدية من كتالوج Alfredo','Gift from the Alfredo catalog'),
+        'enDesc':'Gift from the Alfredo catalog',
+        'icon':Icons.card_giftcard_rounded,
+        'colors':[const Color(0xFFFFD978),const Color(0xFF7A3F8C),const Color(0xFF32105F)],
+        'price':g['coin_price'],
+      }).toList();
+    }
+    return _visualAssets.where((a) => a['category'] == selected).toList();
+  }
+
+  void previewAsset(Map<String,dynamic> asset) {
+    final colors = (asset['colors'] as List).cast<Color>();
+    showModalBottomSheet<void>(
+      context: context, backgroundColor: Colors.transparent,
+      builder: (ctx) => Directionality(
+        textDirection: widget.english ? TextDirection.ltr : TextDirection.rtl,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20,20,20,26),
+          decoration: const BoxDecoration(color: Color(0xFF170A2E), borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(width:46,height:4,decoration:BoxDecoration(color:Colors.white24,borderRadius:BorderRadius.circular(8))),
+            const SizedBox(height:18),
+            Container(width:116,height:116,decoration:BoxDecoration(
+              shape:BoxShape.circle,gradient:LinearGradient(colors:colors,begin:Alignment.topLeft,end:Alignment.bottomRight),
+              border:Border.all(color:_gold,width:2),boxShadow:[BoxShadow(color:colors.first.withOpacity(.35),blurRadius:24)],
+            ),child:Icon(asset['icon'] as IconData,color:Colors.white,size:52)),
+            const SizedBox(height:15),
+            Text(widget.english ? asset['en'].toString() : asset['name'].toString(),style:const TextStyle(color:_gold,fontSize:19,fontWeight:FontWeight.w900)),
+            const SizedBox(height:7),
+            Text(widget.english ? asset['enDesc'].toString() : asset['desc'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70)),
+            if(asset['price']!=null) Padding(padding:const EdgeInsets.only(top:10),child:Text(asset['price'].toString()+' '+tr('عملة','coins'),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))),
+            const SizedBox(height:16),
+            Text(tr('معاينة من مكتبة الأصول. التفعيل والشراء يجيان ضمن المرحلة المخصصة لهما.','Library preview. Activation and purchases will be enabled in their dedicated phase.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white54,fontSize:11,height:1.5)),
+            const SizedBox(height:12),
+            OutlinedButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق المعاينة','Close preview'))),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget assetCard(Map<String,dynamic> asset) {
+    final colors = (asset['colors'] as List).cast<Color>();
+    return InkWell(
+      onTap:()=>previewAsset(asset),borderRadius:BorderRadius.circular(18),
+      child:Container(
+        padding:const EdgeInsets.all(11),
+        decoration:BoxDecoration(color:const Color(0xFF1A0D2D),borderRadius:BorderRadius.circular(18),border:Border.all(color:_gold.withOpacity(.22))),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Expanded(child:Container(width:double.infinity,decoration:BoxDecoration(
+            borderRadius:BorderRadius.circular(13),gradient:LinearGradient(colors:colors,begin:Alignment.topLeft,end:Alignment.bottomRight),
+          ),child:Stack(children:[
+            PositionedDirectional(top:8,end:8,child:Icon(Icons.auto_awesome_rounded,color:Colors.white.withOpacity(.5),size:17)),
+            Center(child:Icon(asset['icon'] as IconData,color:Colors.white,size:37)),
+          ]))),
+          const SizedBox(height:9),
+          Text(widget.english?asset['en'].toString():asset['name'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:11)),
+          const SizedBox(height:4),
+          Row(children:[
+            Expanded(child:Text(asset['price']==null?tr('معاينة','Preview'):asset['price'].toString()+' 💎',style:const TextStyle(color:_gold,fontSize:10,fontWeight:FontWeight.bold))),
+            const Icon(Icons.visibility_outlined,color:_gold,size:15),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  @override Widget build(BuildContext context) => Directionality(
+    textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
+    child:Scaffold(
+      backgroundColor:const Color(0xFF090316),
+      appBar:AppBar(backgroundColor:const Color(0xFF170A2E),title:Text(tr('مكتبة ممتلكاتي','My Asset Library')),actions:[IconButton(onPressed:loading?null:load,icon:const Icon(Icons.refresh_rounded))]),
+      body:loading?const Center(child:CircularProgressIndicator(color:_gold)):ListView(padding:const EdgeInsets.all(16),children:[
+        Container(
+          padding:const EdgeInsets.all(18),
+          decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF60458F),Color(0xFF202A49),Color(0xFF170A2E)]),border:Border.all(color:_gold.withOpacity(.45))),
+          child:Row(children:[
+            const Icon(Icons.diamond_rounded,color:_gold,size:34),const SizedBox(width:12),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(tr('رصيد العملات','Coin balance'),style:const TextStyle(color:Colors.white70,fontSize:11)),
+              const SizedBox(height:4),Text(balance.toString(),style:const TextStyle(fontSize:28,fontWeight:FontWeight.w900,color:_gold)),
+            ])),
+            FilledButton.icon(
+              onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('الشحن سيُفعّل في مرحلة نظام الشراء.','Top-ups will be enabled in the purchase-system phase.')))),
+              icon:const Icon(Icons.add_card_rounded,size:17),label:Text(tr('شحن','Top up')),
+              style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24123B)),
+            ),
+          ]),
+        ),
+        const SizedBox(height:20),
+        Text(tr('استكشف مكتبة Alfredo','Explore the Alfredo library'),style:const TextStyle(color:_gold,fontSize:17,fontWeight:FontWeight.w900)),
+        const SizedBox(height:5),
+        Text(tr('إطارات وشارات وزخارف وخلفيات وهدايا، بتصميم متناسق مع هوية التطبيق.','Frames, badges, room themes, post backgrounds and gifts in Alfredo style.'),style:const TextStyle(color:Colors.white60,fontSize:11,height:1.5)),
+        const SizedBox(height:14),
+        SizedBox(height:40,child:ListView(scrollDirection:Axis.horizontal,children:_categories.map((cat)=>Padding(
+          padding:const EdgeInsetsDirectional.only(end:7),
+          child:ChoiceChip(
+            label:Text(widget.english?cat['en']!:cat['ar']!),selected:selected==cat['id'],
+            onSelected:(_)=>setState(()=>selected=cat['id']!),
+            selectedColor:_gold,backgroundColor:const Color(0xFF24123B),
+            labelStyle:TextStyle(color:selected==cat['id']?const Color(0xFF24123B):Colors.white70,fontSize:10,fontWeight:FontWeight.bold),
+            side:BorderSide(color:selected==cat['id']?_gold:Colors.white24),
+          ),
+        )).toList())),
+        const SizedBox(height:13),
+        if(visibleAssets.isEmpty)Padding(padding:const EdgeInsets.all(24),child:Center(child:Text(tr('ماكو عناصر بهذا القسم حالياً.','No items in this category yet.'),style:const TextStyle(color:Colors.white60))))
+        else GridView.builder(
+          shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:visibleAssets.length,
+          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:11,crossAxisSpacing:11,childAspectRatio:.88),
+          itemBuilder:(context,index)=>assetCard(visibleAssets[index]),
+        ),
+        const SizedBox(height:22),
+        Text(tr('سجل العمليات','Transaction history'),style:const TextStyle(color:_gold,fontSize:17,fontWeight:FontWeight.w900)),
+        if(transactions.isEmpty)Padding(padding:const EdgeInsets.all(16),child:Text(tr('لا توجد عمليات مسجلة حالياً.','No transactions recorded yet.'),style:const TextStyle(color:Colors.white54)))
+        else ...transactions.map((t){
+          final amount=(t['amount'] as num?)??0;
+          return ListTile(
+            contentPadding:EdgeInsets.zero,
+            leading:Icon(amount>0?Icons.south_west_rounded:Icons.north_east_rounded,color:amount>0?Colors.greenAccent:AlfredoTokens.errorDark),
+            title:Text((t['description']??t['transaction_type']??'').toString(),style:const TextStyle(color:Colors.white,fontSize:12)),
+            trailing:Text((amount>0?'+':'')+amount.toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold)),
+          );
+        }),
+      ]),
+    ),
+  );
 }
 
 class SettingsScreen extends StatefulWidget{
