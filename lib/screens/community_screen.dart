@@ -28,16 +28,25 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Future<void> _newPost()async{final ok=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>CreatePostScreen(english:widget.english)));if(ok==true)load();}
   Future<void> _event()async{final ok=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>CreateCommunityBannerScreen(english:widget.english)));if(ok==true)load();}
   Future<void> _comments(String id)async{
-    final rows=await data.fetchPostComments(id);final c=TextEditingController();
+    List<Map<String,dynamic>> rows;
+    try{rows=await data.fetchPostComments(id);}
+    catch(e){if(mounted)_notice(tr('تعذر تحميل التعليقات. حاول مرة ثانية.','Could not load comments. Please try again.'),true);return;}
     if(!mounted)return;
+    final c=TextEditingController();
     await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:AlfredoTokens.surface,builder:(ctx)=>Padding(
       padding:EdgeInsets.fromLTRB(16,16,16,MediaQuery.of(ctx).viewInsets.bottom+16),
       child:Column(mainAxisSize:MainAxisSize.min,children:[
         Text(tr('التعليقات','Comments'),style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.bold)),
         ...rows.map((r)=>ListTile(title:Text((r['author']?['display_name']??'Member').toString(),style:const TextStyle(color:AlfredoTokens.gold)),subtitle:Text(r['body'].toString(),style:const TextStyle(color:Colors.white)))),
-        Row(children:[Expanded(child:TextField(controller:c,style:const TextStyle(color:Colors.white),decoration:InputDecoration(hintText:tr('اكتب تعليقك','Write a comment')))),IconButton(onPressed:()async{await data.addPostComment(id,c.text);if(ctx.mounted)Navigator.pop(ctx);load();},icon:const Icon(Icons.send,color:AlfredoTokens.gold))])
+        Row(children:[Expanded(child:TextField(controller:c,style:const TextStyle(color:Colors.white),decoration:InputDecoration(hintText:tr('اكتب تعليقك','Write a comment')))),IconButton(onPressed:()async{
+          final body=c.text.trim();
+          if(body.isEmpty){ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content:Text(tr('اكتب تعليقك أولاً.','Write a comment first.'))));return;}
+          try{await data.addPostComment(id,body);if(ctx.mounted)Navigator.pop(ctx);await load();}
+          catch(e){if(ctx.mounted)ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content:Text(tr('تعذر إرسال التعليق. حاول مرة ثانية.','Could not send comment. Please try again.'))));}
+        },icon:const Icon(Icons.send,color:AlfredoTokens.gold))])
       ])
-    ));c.dispose();
+    ));
+    c.dispose();
   }
   @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
     appBar:AppBar(title:Text(tr('ساحة المجتمع','Community')),actions:[IconButton(onPressed:_newPost,icon:const Icon(Icons.edit_square)),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
