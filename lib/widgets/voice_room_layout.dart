@@ -50,6 +50,11 @@ class VoiceRoomLayout extends StatefulWidget {
 class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with SingleTickerProviderStateMixin {
   final _scroll=ScrollController();
   late final AnimationController _backgroundMotion;
+  late final AnimationController _entranceController;
+  late final Animation<double> _entranceOpacity;
+  late final Animation<Offset> _entranceSlide;
+  Set<String> _knownMemberIds=<String>{};
+  String? _entranceName;
   bool _auto=true,_newMessages=false,_chatOpen=false,_minimized=false,_all=true;
   int _lastCount=0;
   AppLocalizations get t=>AppLocalizations.of(context)!;
@@ -59,8 +64,31 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with SingleTickerProv
     _scroll.addListener(_scrollChanged);
     _backgroundMotion=AnimationController(vsync:this,duration:const Duration(seconds:12));
     if((widget.room['background_key']??'').toString().startsWith('room_animated_'))_backgroundMotion.repeat(reverse:true);
+    _knownMemberIds=widget.members.map((m)=>m['user_id']?.toString()??'').where((id)=>id.isNotEmpty).toSet();
+    _entranceController=AnimationController(vsync:this,duration:const Duration(milliseconds:2600));
+    _entranceOpacity=TweenSequence<double>([
+      TweenSequenceItem(tween:Tween(begin:0,end:1).chain(CurveTween(curve:Curves.easeOut)),weight:20),
+      TweenSequenceItem(tween:ConstantTween(1),weight:60),
+      TweenSequenceItem(tween:Tween(begin:1,end:0).chain(CurveTween(curve:Curves.easeIn)),weight:20),
+    ]).animate(_entranceController);
+    _entranceSlide=Tween<Offset>(begin:const Offset(0,.22),end:Offset.zero).animate(CurvedAnimation(parent:_entranceController,curve:Curves.easeOutCubic));
   }
-  @override void dispose(){_scroll.removeListener(_scrollChanged);_scroll.dispose();_backgroundMotion.dispose();super.dispose();}
+  @override void didUpdateWidget(covariant VoiceRoomLayout oldWidget){
+    super.didUpdateWidget(oldWidget);
+    final next=widget.members.map((m)=>m['user_id']?.toString()??'').where((id)=>id.isNotEmpty).toSet();
+    final joined=next.difference(_knownMemberIds);
+    _knownMemberIds=next;
+    if(joined.isNotEmpty){
+      final id=joined.first;
+      Map<String,dynamic>? member;
+      for(final m in widget.members){if(m['user_id']?.toString()==id){member=m;break;}}
+      final profile=member?['profile'] as Map<String,dynamic>?;
+      _entranceName=(profile?['display_name']??'').toString();
+      if(_entranceName!.isEmpty)_entranceName=widget.english?'A new member':'عضو جديد';
+      if((widget.room['entrance_effect']??'none')!='none')_entranceController.forward(from:0);
+    }
+  }
+  @override void dispose(){_scroll.removeListener(_scrollChanged);_scroll.dispose();_backgroundMotion.dispose();_entranceController.dispose();super.dispose();}
 
   void _scrollChanged(){
     if(!_scroll.hasClients)return;
@@ -123,6 +151,28 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with SingleTickerProv
           colors:[const Color(0x22090316),const Color(0x992E1065),const Color(0xF0090316)],
           stops:const [0,.42,1],
         )))),
+        if(_entranceName!=null&&(room['entrance_effect']??'none')!='none')
+          Positioned(top:MediaQuery.of(context).size.height*.30,left:18,right:18,child:IgnorePointer(child:FadeTransition(
+            opacity:_entranceOpacity,
+            child:SlideTransition(position:_entranceSlide,child:Center(child:Container(
+              padding:const EdgeInsets.symmetric(horizontal:22,vertical:15),
+              decoration:BoxDecoration(
+                gradient:LinearGradient(colors:(room['entrance_effect']=='entrance_celestial'||room['entrance_effect']=='gold')
+                  ?const [Color(0xFFFFE7A3),Color(0xFF8A5415),Color(0xFFFFD978)]
+                  :(room['entrance_effect']=='entrance_phoenix'||room['entrance_effect']=='purple')
+                    ?const [Color(0xFFB78AFF),Color(0xFF54258A),Color(0xFF241047)]
+                    :const [Color(0xFF54208B),Color(0xFF210B42)]),
+                borderRadius:BorderRadius.circular(22),border:Border.all(color:_gold,width:1.3),
+                boxShadow:[BoxShadow(color:_gold.withOpacity(.25),blurRadius:24,spreadRadius:2)],
+              ),
+              child:Column(mainAxisSize:MainAxisSize.min,children:[
+                Icon(room['entrance_effect']=='entrance_phoenix'?Icons.local_fire_department_rounded:room['entrance_effect']=='entrance_celestial'?Icons.auto_awesome_rounded:Icons.stars_rounded,color:room['entrance_effect']=='entrance_phoenix'||room['entrance_effect']=='entrance_celestial'?const Color(0xFFFFE7A3):Colors.white,size:32),
+                const SizedBox(height:5),
+                Text(_entranceName!,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:17)),
+                Text(widget.english?'has entered the room':'دخل الغرفة',style:const TextStyle(color:Colors.white70,fontSize:11)),
+              ]),
+            )))),
+          ))),
         SafeArea(child:Column(children:[
           RoomHeader(
             room:room,owner:owner,roomId:room['id']?.toString()??'',onlineCount:widget.members.length,
