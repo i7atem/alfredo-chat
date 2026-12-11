@@ -108,7 +108,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
         else const Positioned.fill(child:_RoomGradient()),
         Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(
           begin:Alignment.topCenter,end:Alignment.bottomCenter,
-          colors:[Colors.black.withOpacity(.20),const Color(0x660B1214),AlfredoTokens.background.withOpacity(.48)],
+          colors:[Colors.black.withOpacity(.20),const Color(0x66301445),AlfredoTokens.background.withOpacity(.48)],
           stops:const [0,.42,1],
         )))),
         SafeArea(child:Column(children:[
@@ -189,7 +189,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
       filter:ui.ImageFilter.blur(sigmaX:16,sigmaY:16),
       child:Container(
       margin:const EdgeInsets.fromLTRB(10,2,10,4),padding:const EdgeInsets.fromLTRB(9,6,9,6),
-      decoration:BoxDecoration(color:const Color(0xFF160B24).withOpacity(.34),borderRadius:BorderRadius.circular(AlfredoTokens.radiusCard),border:Border.all(color:const Color(0xFFD9A6FF).withOpacity(.24))),
+      decoration:BoxDecoration(color:const Color(0xFF160B24).withOpacity(.22),borderRadius:BorderRadius.circular(AlfredoTokens.radiusCard),border:Border.all(color:AlfredoTokens.gold.withOpacity(.28))),
       child:Column(children:[
         Row(children:[
           _ChatTab(label:t.roomAll,selected:_all,onTap:()=>setState(()=>_all=true)),
@@ -349,7 +349,7 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
   @override Widget build(BuildContext context){
     final m=widget.member;final p=m?['profile'] as Map<String,dynamic>?;final avatar=p?['avatar_url']?.toString();
     final name=p?['display_name']?.toString()??(widget.english?'Empty':'فارغ');final level=p?['support_level']??1;final vip=(p?['vip_level'] as num?)?.toInt()??1;final muted=m?['is_muted']==true||m?['admin_muted']==true;
-    final roomFrame=switch(widget.micFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFF79D8FF),_=>AlfredoTokens.primary};
+    final roomFrame=switch(widget.micFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFFC59BFF),_=>AlfredoTokens.primary};
     final personalFrame=p?['profile_frame']?.toString()??'default';
     final frame=personalFrame=='default'?roomFrame:switch(personalFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFF79D8FF),_=>roomFrame};
     return InkWell(onTap:widget.onTap,borderRadius:BorderRadius.circular(15),child:Column(children:[
@@ -400,7 +400,7 @@ class ChatBubble extends StatelessWidget{
       child:Text(text,style:const TextStyle(color:AlfredoTokens.gold,fontSize:9)),
     )));
     final avatar=profile?['avatar_url']?.toString();final name=profile?['display_name']?.toString()??(english?'Member':'عضو');final level=profile?['support_level']??1;final vip=(profile?['vip_level'] as num?)?.toInt()??1;
-    const colors=[Color(0xFF72D7D0),Color(0xFFE6B96A),Color(0xFFBDA1FF),Color(0xFFFF9BB3),Color(0xFF91C9FF)];
+    const colors=[Color(0xFFFFD36A),Color(0xFFC59BFF),Color(0xFFE8C78A),Color(0xFFB987E8),Color(0xFFF2D9A2)];
     final index=(profile?['user_code']?.toString().hashCode??name.hashCode).abs()%colors.length;
     return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Row(
       crossAxisAlignment:CrossAxisAlignment.end,mainAxisAlignment:isMine?MainAxisAlignment.end:MainAxisAlignment.start,
@@ -452,7 +452,7 @@ class RoomBottomBar extends StatelessWidget{
     return ClipRRect(borderRadius:const BorderRadius.vertical(top:Radius.circular(22)),child:BackdropFilter(
       filter:ui.ImageFilter.blur(sigmaX:18,sigmaY:18),
       child:Container(padding:const EdgeInsets.fromLTRB(6,4,6,6),decoration:BoxDecoration(
-      color:const Color(0xFF09040F).withOpacity(.30),border:Border(top:BorderSide(color:const Color(0xFFD9A6FF).withOpacity(.25)))),
+      color:const Color(0xFF09040F).withOpacity(.22),border:Border(top:BorderSide(color:AlfredoTokens.gold.withOpacity(.30)))),
       child:SafeArea(top:false,child:Column(mainAxisSize:MainAxisSize.min,children:[
         if(chatExpanded)Padding(padding:const EdgeInsets.fromLTRB(2,2,2,7),child:Row(children:[
           Expanded(child:TextField(controller:controller,enabled:chatEnabled,minLines:1,maxLines:2,textInputAction:TextInputAction.send,onSubmitted:(_)=>onSend(),
@@ -509,7 +509,7 @@ class _GiftButtonState extends State<_GiftButton> with SingleTickerProviderState
   @override Widget build(BuildContext context)=>SizedBox(width:54,child:InkWell(onTap:widget.onTap,borderRadius:BorderRadius.circular(18),child:Column(mainAxisSize:MainAxisSize.min,children:[
     AnimatedBuilder(animation:_rotation,builder:(c,child)=>Transform.rotate(angle:MediaQuery.of(c).disableAnimations?0:_rotation.value*6.28318,child:child),
       child:Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,
-        gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFFFFD66B),Color(0xFFFF8C78),Color(0xFFB56BFF),Color(0xFF58D6C7)]),
+        gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFFFFE39A),Color(0xFFFFC52E),Color(0xFFB56BFF),Color(0xFF6A3B9C)]),
         boxShadow:[BoxShadow(color:AlfredoTokens.gold.withOpacity(.22),blurRadius:12,spreadRadius:1)]),
         child:const Icon(Icons.card_giftcard_rounded,color:Color(0xFF24160A),size:22))),
     const SizedBox(height:2),Text(widget.label,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AlfredoTokens.gold,fontSize:7,fontWeight:FontWeight.w700)),
