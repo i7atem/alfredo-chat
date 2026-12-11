@@ -1128,6 +1128,20 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     }
 
     try {
+      try {
+        final gameRows = await Supabase.instance.client
+            .from('room_game_players')
+            .select('game_id,room_games!inner(room_id)')
+            .eq('user_id', uid)
+            .eq('room_games.room_id', widget.room['id']);
+        for (final row in gameRows) {
+          await Supabase.instance.client.rpc('leave_room_game', params: {
+            'p_game_id': row['game_id'],
+          });
+        }
+      } catch (gameError) {
+        debugPrint('Room game cleanup failed during room exit: $gameError');
+      }
       await data.leaveRoom(widget.room['id']);
     } catch (e) {
       // Let dispose() make one final best-effort membership cleanup attempt.
