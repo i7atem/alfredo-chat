@@ -586,7 +586,17 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   Future<void> createRoomChallenge()async{
     final title=TextEditingController(),description=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تحدي جديد','New challenge')),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:title,decoration:InputDecoration(labelText:tr('عنوان التحدي','Challenge title'))),TextField(controller:description,decoration:InputDecoration(labelText:tr('الوصف','Description')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إنشاء','Create')))]));if(ok==true&&title.text.trim().length>=2){try{await Supabase.instance.client.from('room_challenges').insert({'room_id':widget.room['id'],'title':title.text.trim(),'description':description.text.trim(),'created_by':uid});notice(tr('تم إنشاء التحدي.','Challenge created.'));}catch(e){notice(e.toString(),isError:true);}}title.dispose();description.dispose();
   }
-  Future<void> sendRoomText()async{if(chatInput.text.trim().isEmpty||sendingChat)return;final value=chatInput.text;chatInput.clear();setState(()=>sendingChat=true);try{await data.sendRoomMessage(widget.room['id'],value);}catch(e){notice(e.toString(),isError:true);}finally{if(mounted)setState(()=>sendingChat=false);}}
+  Future<void> sendRoomText()async{
+  final value=chatInput.text.trim();
+  if(value.isEmpty||sendingChat)return;
+  chatInput.clear();
+  setState(()=>sendingChat=true);
+  try{await data.sendRoomMessage(widget.room['id'],value);}
+  catch(e){
+    if(mounted){chatInput.text=value;chatInput.selection=TextSelection.collapsed(offset:value.length);}
+    notice(tr('تعذر إرسال الرسالة. احتفظت بالنص حتى تعيد المحاولة.','Message failed to send. Your text has been restored so you can retry.'),isError:true);
+  }finally{if(mounted)setState(()=>sendingChat=false);}
+ }
   Future<void> _micStateQueue = Future<void>.value();
   bool _pttPressed = false;
   void pushToTalk(bool enabled) {
