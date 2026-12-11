@@ -8,8 +8,9 @@ import 'package:livekit_client/livekit_client.dart';
 import '../widgets/voice_room_layout.dart';
 import '../services/app_data_service.dart';
 import '../services/voice_audio_service.dart';
+import '../widgets/royal_avatar_frame.dart';
 
-const _panel = Color(0xFF10091B), _purple = Color(0xFF7B2CE8), _gold = Color(0xFFFFD36A), _muted = Color(0xFFC4BBD9);
+const _panel = Color(0xFF170A2E), _purple = Color(0xFF9333EA), _gold = Color(0xFFFFD978), _muted = Color(0xFFD8C9E8);
 
 
 const Map<String,String> _roomBackgrounds = {
@@ -183,9 +184,11 @@ class _RoomsScreenState extends State<RoomsScreen> {
     return Directionality(
       textDirection: widget.english ? TextDirection.ltr : TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: theme.scaffoldBackgroundColor,
+        backgroundColor: const Color(0xFF090316),
         appBar: AppBar(
-          backgroundColor: theme.scaffoldBackgroundColor,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          backgroundColor: const Color(0xFF170A2E),
           title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(tr('الغرف الصوتية','Voice rooms'),style: const TextStyle(fontWeight: FontWeight.w900)),
             Text(tr('${rooms.length} غرفة متاحة','${rooms.length} rooms available'),style: TextStyle(fontSize: 10,color: theme.colorScheme.onSurface.withOpacity(.55))),
@@ -198,11 +201,21 @@ class _RoomsScreenState extends State<RoomsScreen> {
           ],
         ),
         floatingActionButton: FloatingActionButton.extended(
-          onPressed: loading ? null : createRoom, backgroundColor: _purple,
-          icon: const Icon(Icons.add_rounded), label: Text(tr('إنشاء غرفة','Create room')),
+          onPressed: loading ? null : createRoom,
+          backgroundColor: const Color(0xFFF59E0B),
+          foregroundColor: const Color(0xFF32105F),
+          elevation: 10,
+          icon: const Icon(Icons.add_rounded), label: Text(tr('إنشاء غرفة','Create room'),style:const TextStyle(fontWeight:FontWeight.w900)),
         ),
-        body: loading && rooms.isEmpty
-          ? const Center(child: CircularProgressIndicator())
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [Color(0xFF2E1065), Color(0xFF130629), Color(0xFF090316)],
+            ),
+          ),
+          child: loading && rooms.isEmpty
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFFFFD978)))
           : error != null && rooms.isEmpty
             ? Center(child: Padding(padding: const EdgeInsets.all(28),child: Column(mainAxisSize: MainAxisSize.min,children: [
                 Icon(Icons.cloud_off_rounded,size:48,color:theme.colorScheme.error),
@@ -229,7 +242,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                                 Text(banner['title'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w900)),
                                 if ((banner['caption'] ?? '').toString().isNotEmpty) Text(banner['caption'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:10)),
                               ])),
-                              Positioned(top:10,right:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:const Color(0xCC211638),borderRadius:BorderRadius.circular(20)),child:Text(tr('إعلان رسمي','Official ad'),style:const TextStyle(color:Color(0xFFFFD36E),fontSize:9,fontWeight:FontWeight.bold)))),
+                              Positioned(top:10,right:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:const Color(0xE6220F45),borderRadius:BorderRadius.circular(20)),child:Text(tr('إعلان رسمي','Official ad'),style:const TextStyle(color:Color(0xFFFFD36E),fontSize:9,fontWeight:FontWeight.bold)))),
                             ]),
                           ));
                         },
@@ -240,9 +253,9 @@ class _RoomsScreenState extends State<RoomsScreen> {
                       padding: const EdgeInsets.all(17),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(22),
-                        gradient: const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF4A2A7C),Color(0xFF182B4A),Color(0xFF120D20)]),
-                        border: Border.all(color:_gold.withOpacity(.25)),
-                        boxShadow:[BoxShadow(color:_purple.withOpacity(.16),blurRadius:24,offset:const Offset(0,8))],
+                        gradient: const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF5B21B6),Color(0xFF220F45),Color(0xFF090316)]),
+                        border: Border.all(color:const Color(0xBFC084FC),width:1.3),
+                        boxShadow:[BoxShadow(color:_purple.withOpacity(.30),blurRadius:28,offset:const Offset(0,8)),BoxShadow(color:_gold.withOpacity(.08),blurRadius:18)],
                       ),
                       child: Row(children:[
                         Container(width:46,height:46,decoration:BoxDecoration(color:_gold.withOpacity(.14),borderRadius:BorderRadius.circular(15)),child:const Icon(Icons.graphic_eq_rounded,color:_gold,size:27)),
@@ -268,12 +281,13 @@ class _RoomsScreenState extends State<RoomsScreen> {
                       onChanged:(value)=>setState(()=>roomQuery=value),
                       decoration:InputDecoration(
                         hintText:tr('ابحث باسم الغرفة أو الوصف أو المعرّف','Search by room name, description or ID'),
-                        prefixIcon:const Icon(Icons.search_rounded),
+                        prefixIcon:const Icon(Icons.search_rounded,color:Color(0xFFFFD978)),
                         suffixIcon:roomQuery.isEmpty?null:IconButton(onPressed:(){_roomSearchController.clear();setState(()=>roomQuery='');},icon:const Icon(Icons.close_rounded)),
-                        filled:true,fillColor:theme.colorScheme.surface,
+                        filled:true,fillColor:const Color(0xD9220F45),
                         contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:13),
-                        border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide(color:theme.dividerColor.withOpacity(.3))),
-                        enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide(color:theme.dividerColor.withOpacity(.3))),
+                        border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:const BorderSide(color:Color(0x73C084FC),width:1.2)),
+                        enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:const BorderSide(color:Color(0x73C084FC),width:1.2)),
+                        focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:const BorderSide(color:Color(0xFFFFD978),width:1.5)),
                       ),
                     ),
                     const SizedBox(height:14),
@@ -314,7 +328,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                     if (visibleRooms.isEmpty)
                       Container(
                         padding:const EdgeInsets.symmetric(vertical:30,horizontal:20),
-                        decoration:BoxDecoration(color:theme.colorScheme.surface,borderRadius:BorderRadius.circular(20),border:Border.all(color:theme.dividerColor.withOpacity(.35))),
+                        decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xD9220F45),Color(0xE6170A2E)]),borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0x73C084FC),width:1.2),boxShadow:[BoxShadow(color:_purple.withOpacity(.20),blurRadius:20)]),
                         child:Column(children:[
                           const Icon(Icons.meeting_room_outlined,size:42,color:_gold),
                           const SizedBox(height:10),
@@ -330,6 +344,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                   ],
                 ),
               ),
+          ),
       ),
     );
   }
@@ -342,9 +357,10 @@ class _RoomsScreenState extends State<RoomsScreen> {
         onSelected:(_)=>onTap(),
         avatar:Icon(icon,size:15,color:selected?_gold:Theme.of(context).colorScheme.onSurface.withOpacity(.7)),
         label:Text(label),
-        selectedColor:_purple.withOpacity(.22),
-        side:BorderSide(color:selected?_gold.withOpacity(.6):Theme.of(context).dividerColor.withOpacity(.35)),
-        labelStyle:TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:selected?_gold:Theme.of(context).colorScheme.onSurface),
+        selectedColor:_gold.withOpacity(.20),
+        backgroundColor:const WidgetStatePropertyAll(Color(0xD9220F45)),
+        side:BorderSide(color:selected?_gold.withOpacity(.85):const Color(0x73C084FC),width:selected?1.4:1),
+        labelStyle:TextStyle(fontSize:11,fontWeight:FontWeight.w800,color:selected?_gold:Colors.white70),
       ),
     );
   }
@@ -437,11 +453,13 @@ class _RoomsScreenState extends State<RoomsScreen> {
                           Padding(padding:const EdgeInsets.only(top:3),child:Text(r['description'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:10))),
                         const SizedBox(height:8),
                         Row(children:[
-                          CircleAvatar(
-                            radius:10,
-                            backgroundColor:_purple.withOpacity(.7),
-                            backgroundImage:(owner?['avatar_url']?.toString().isNotEmpty==true)?NetworkImage(owner!['avatar_url'].toString()):null,
-                            child:(owner?['avatar_url']?.toString().isNotEmpty!=true)?const Icon(Icons.person_rounded,size:12,color:Colors.white):null,
+                          RoyalAvatarFrame(
+                            size:22,
+                            showCrown:false,
+                            accent:_gold,
+                            child:owner?['avatar_url']?.toString().isNotEmpty==true
+                              ?Image.network(owner!['avatar_url'].toString(),fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF5B21B6),child:Icon(Icons.person_rounded,size:12,color:Colors.white)))
+                              :const ColoredBox(color:Color(0xFF5B21B6),child:Icon(Icons.person_rounded,size:12,color:Colors.white)),
                           ),
                           const SizedBox(width:5),
                           Flexible(child:Text((owner?['display_name']??tr('عضو','Member')).toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.w600))),
@@ -460,14 +478,14 @@ class _RoomsScreenState extends State<RoomsScreen> {
                     if(!own)Container(
                       decoration:BoxDecoration(
                         borderRadius:BorderRadius.circular(15),
-                        gradient:const LinearGradient(colors:[Color(0xFF8D43E8),Color(0xFF5724A8)]),
-                        boxShadow:[BoxShadow(color:_purple.withOpacity(.35),blurRadius:14,offset:const Offset(0,4))],
+                        gradient:const LinearGradient(colors:[Color(0xFFFEF08A),Color(0xFFF59E0B),Color(0xFFD97706)]),
+                        boxShadow:[BoxShadow(color:_gold.withOpacity(.30),blurRadius:18,offset:const Offset(0,4))],
                       ),
                       child:FilledButton.icon(
                         onPressed:entering?null:tap,
                         style:FilledButton.styleFrom(
                           backgroundColor:Colors.transparent,shadowColor:Colors.transparent,
-                          foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:13,vertical:10),
+                          foregroundColor:const Color(0xFF32105F),padding:const EdgeInsets.symmetric(horizontal:13,vertical:10),
                           minimumSize:const Size(0,38),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15)),
                         ),
                         icon:entering?const SizedBox(width:13,height:13,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Icon(Icons.login_rounded,size:15),
@@ -487,7 +505,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
   Widget _roomStatusPill(IconData icon,String label,Color accent) {
     return Container(
       padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),
-      decoration:BoxDecoration(color:const Color(0xC90D0918),borderRadius:BorderRadius.circular(30),border:Border.all(color:accent.withOpacity(.45))),
+      decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xE6220F45),Color(0xE6170A2E)]),borderRadius:BorderRadius.circular(30),border:Border.all(color:accent==_gold?_gold.withOpacity(.72):const Color(0x73C084FC),width:1.1),boxShadow:[BoxShadow(color:accent==_gold?_gold.withOpacity(.10):_purple.withOpacity(.16),blurRadius:12)]),
       child:Row(mainAxisSize:MainAxisSize.min,children:[
         Icon(icon,color:accent,size:12),const SizedBox(width:5),
         Text(label,style:TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w800)),
