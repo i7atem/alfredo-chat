@@ -1010,8 +1010,8 @@ class _AdminScreenState extends State<AdminScreen>{
                   Text(tr('طلبات شحن العملات','Coin top-up requests'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
                   if(coinRequests.isEmpty)Padding(padding:const EdgeInsets.all(12),child:Text(tr('لا توجد طلبات شحن.','No coin top-up requests.'))),
                   ...coinRequests.map((r)=>Card(color:_panel,child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                   Text('\${r['coin_amount']} 💎 • \$\${(r['price_usd'] as num).toStringAsFixed(2)} • \${r['package_code']}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
-                   Text('UID: \${r['user_id']} • \${r['status']}',style:const TextStyle(color:_muted,fontSize:10)),
+                   Text('${r['coin_amount']} 💎 • \$${(r['price_usd'] as num).toStringAsFixed(2)} • ${r['package_code']}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+                   Text('UID: ${r['user_id']} • ${r['status']}',style:const TextStyle(color:_muted,fontSize:10)),
                    if((r['transfer_reference']??'').toString().isNotEmpty)Text(tr('رقم الحوالة: ','Transfer ref: ')+(r['transfer_reference']).toString(),style:const TextStyle(color:_muted,fontSize:11)),
                    Row(children:[
                     TextButton.icon(onPressed:()=>previewCoinProof(r),icon:const Icon(Icons.image_search,color:_gold),label:Text(tr('عرض الإثبات','View proof'))),
@@ -1814,7 +1814,7 @@ class _StoreScreenState extends State<StoreScreen>{
   final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
    backgroundColor:const Color(0xFF1A0D2D),title:Text(tr('طلب شحن العملات','Coin top-up request'),style:const TextStyle(color:Colors.white)),
    content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
-    Text('\${package['coin_amount']} \${tr('عملة','coins')}  •  \$\${(package['price_usd'] as num).toStringAsFixed(2)}',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),
+    Text('${package['coin_amount']} ${tr('عملة','coins')}  •  \$${(package['price_usd'] as num).toStringAsFixed(2)}',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),
     const SizedBox(height:12),
     DropdownButtonFormField<String>(value:method['id'].toString(),decoration:InputDecoration(labelText:tr('طريقة الدفع','Payment method')),items:paymentMethods.map((m)=>DropdownMenuItem(value:m['id'].toString(),child:Text(m['method_name'].toString()))).toList(),onChanged:(v){if(v!=null)setDialogState(()=>method=paymentMethods.firstWhere((m)=>m['id'].toString()==v));}),
     const SizedBox(height:10),
@@ -1835,7 +1835,7 @@ class _StoreScreenState extends State<StoreScreen>{
   setState(()=>submittingPayment=true);
   try{
    final user=Supabase.instance.client.auth.currentUser;if(user==null)throw StateError('No active session');
-   final path='\${user.id}/coin-proof-\${DateTime.now().microsecondsSinceEpoch}.jpg';
+   final path='${user.id}/coin-proof-${DateTime.now().microsecondsSinceEpoch}.jpg';
    await Supabase.instance.client.storage.from('coin-payment-proofs').upload(path,File(proof!.path),fileOptions:const FileOptions(contentType:'image/jpeg',upsert:false));
    await Supabase.instance.client.rpc('submit_coin_payment_request',params:{'p_package_id':package['id'],'p_payment_method_id':method['id'],'p_proof_path':path,'p_transfer_reference':reference.text.trim()});
    await load();
@@ -1984,8 +1984,8 @@ class _StoreScreenState extends State<StoreScreen>{
          onPressed:submittingPayment?null:()=>requestCoinPackage(p),
          style:OutlinedButton.styleFrom(side:const BorderSide(color:_gold),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(vertical:10)),
          child:Column(mainAxisSize:MainAxisSize.min,children:[
-          Text('\${p['coin_amount']} 💎',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900,fontSize:12)),
-          Text('\$\${(p['price_usd'] as num).toStringAsFixed(2)} USD',style:const TextStyle(fontSize:10)),
+          Text('${p['coin_amount']} 💎',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900,fontSize:12)),
+          Text('\$${(p['price_usd'] as num).toStringAsFixed(2)} USD',style:const TextStyle(fontSize:10)),
          ]),
         ))).toList()),
         if(submittingPayment)const Padding(padding:EdgeInsets.only(top:8),child:LinearProgressIndicator(color:_gold,backgroundColor:Colors.white12)),
@@ -1993,7 +1993,7 @@ class _StoreScreenState extends State<StoreScreen>{
          const SizedBox(height:14),Text(tr('طلبات الشحن السابقة','Recent top-up requests'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
          ...paymentRequests.take(5).map((r)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,
           leading:Icon(r['status']=='approved'?Icons.check_circle:r['status']=='rejected'?Icons.cancel_outlined:Icons.hourglass_top_rounded,color:r['status']=='approved'?Colors.greenAccent:r['status']=='rejected'?Colors.redAccent:_gold),
-          title:Text('\${r['coin_amount']} 💎 • \$\${(r['price_usd'] as num).toStringAsFixed(2)}',style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.bold)),
+          title:Text('${r['coin_amount']} 💎 • \$${(r['price_usd'] as num).toStringAsFixed(2)}',style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.bold)),
           subtitle:Text((r['status']=='approved'?tr('تمت الموافقة','Approved'):r['status']=='rejected'?tr('مرفوض: ','Rejected: ')+(r['review_note']??'').toString():tr('قيد مراجعة الإدارة','Pending admin review')),style:const TextStyle(color:Colors.white60,fontSize:10)),
          )),
         ],
