@@ -78,7 +78,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
       padding:EdgeInsets.fromLTRB(20,20,20,MediaQuery.of(c).viewInsets.bottom+24),
       child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Text(tr('إنشاء غرفة صوتية','Create voice room'),style:const TextStyle(fontSize:21,fontWeight:FontWeight.bold)),
-        const SizedBox(height:14),TextField(controller:n,maxLength:50,decoration:InputDecoration(labelText:tr('اسم الغرفة','Room name'))),
+        const SizedBox(height:14),TextField(controller:n,maxLength:50,onChanged:(_)=>ss((){}),decoration:InputDecoration(labelText:tr('اسم الغرفة','Room name'))),
         TextField(controller:d,maxLength:300,decoration:InputDecoration(labelText:tr('الوصف','Description'))),
         const SizedBox(height:10),
         DropdownButtonFormField<String>(
@@ -95,7 +95,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
         const SizedBox(height:10),
         Text(tr('عدد المايكات: ','Microphones: ')+m.toString()),
         Slider(value:m.toDouble(),min:1,max:18,divisions:17,activeColor:_gold,onChanged:(v)=>ss(()=>m=v.round())),
-        FilledButton(onPressed:()=>n.text.trim().length>=2?Navigator.pop(c,true):null,child:Text(tr('إنشاء','Create')))
+        FilledButton(onPressed:n.text.trim().length>=2?()=>Navigator.pop(c,true):null,child:Text(tr('إنشاء','Create')))
       ]))));
     if(ok==true){try{await data.createRoom(name:n.text,description:d.text,micCount:m,category:category);await load();}catch(e){notice(e.toString(),isError:true);}}
     n.dispose();d.dispose();
