@@ -173,6 +173,10 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
     await db.rpc('submit_room_game_state',params:{'p_game_id':widget.gameId,'p_state':state,'p_next_turn':turn,'p_status':status});
   }
   Future<void> roll(Map<String,dynamic> state,int turn)async{await submit({...state,'dice':random.nextInt(6)+1},turn);}
+  Future<void> passLudo(Map<String,dynamic> state,int turn,Map<String,dynamic> game)async{
+    await submit({...state,'dice':null},next(game,turn));
+  }
+
   Future<void> moveLudo(Map<String,dynamic> state,int turn,int token,Map<String,dynamic> game)async{
     final dice=(state['dice'] as num?)?.toInt();if(dice==null)return;
     final ps=List<Map<String,dynamic>>.from((state['players'] as List).map((p)=>Map<String,dynamic>.from(p)));
@@ -314,7 +318,7 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
   }
 
   void toast(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
-  String friendly(Object e)=>e.toString().contains('NOT_YOUR_TURN')?tr('مو دورك هسه.','Not your turn.'):tr('ما تمت الحركة. حاول مرة ثانية.','Move failed. Try again.');
+  String friendly(Object e){final s=e.toString();if(s.contains('NOT_YOUR_TURN'))return tr('مو دورك هسه.','Not your turn.');if(s.contains('JACKAROO_REQUIRES_FOUR_PLAYERS'))return tr('جاكارو تحتاج أربعة لاعبين.','Jackaroo requires four players.');if(s.contains('INVALID_TURN_PROGRESSION'))return tr('الحركة مو حسب ترتيب الدور. حدّث الطاولة وحاول.','Turn order changed. Refresh the table and try again.');if(s.contains('ROOM_MEMBERS_ONLY'))return tr('اللعب متاح لأعضاء الروم فقط.','Only room members can play.');return tr('ما تمت الحركة. حاول مرة ثانية.','Move failed. Try again.');}
   VoidCallback? run(Future<void> Function() action){if(busy)return null;return ()async{setState(()=>busy=true);try{await action();}catch(e){toast(friendly(e));}finally{if(mounted)setState(()=>busy=false);}};}
 
   @override Widget build(BuildContext context){
@@ -357,6 +361,7 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
   Widget _ludo(Map<String,dynamic> s,int turn,bool mine,Map<String,dynamic> game){
     final ps=List<Map<String,dynamic>>.from((s['players'] as List).map((x)=>Map<String,dynamic>.from(x)));final me=ps.indexWhere((x)=>x['user_id']==widget.userId);final dice=(s['dice'] as num?)?.toInt();
     const playerColors=[Color(0xFFE34D63),Color(0xFF38C98A),Color(0xFF4C8DFF),Color(0xFFFFD34D)];
+    final canMove=dice!=null&&List<int>.from(ps[me]['tokens'] as List).any((pos)=>pos<0?dice==6:pos+dice<=57);
     return panel([Text(tr('لوحة لودو','Ludo board'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),
       for(var p=0;p<ps.length;p++)Container(margin:const EdgeInsets.only(top:7),padding:const EdgeInsets.all(9),decoration:BoxDecoration(color:Colors.black26,borderRadius:BorderRadius.circular(12)),child:Row(children:[
         Container(width:9,height:34,decoration:BoxDecoration(color:playerColors[p%4],borderRadius:BorderRadius.circular(6))),const SizedBox(width:8),
@@ -364,7 +369,8 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
       ])),
       const SizedBox(height:10),Text(tr('الزهر','Dice'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),Center(child:Text(dice?.toString()??'🎲',style:const TextStyle(color:Colors.white,fontSize:44,fontWeight:FontWeight.w900))),
       if(mine&&dice==null)FilledButton(onPressed:run(()=>roll(s,turn)),child:Text(tr('ارمِ الزهر','Roll dice'))),
-      if(mine&&dice!=null)Wrap(spacing:6,children:List.generate(4,(i)=>ActionChip(label:Text((i+1).toString()+': '+ps[me]['tokens'][i].toString()),onPressed:run(()=>moveLudo(s,turn,i,game)),backgroundColor:_gold.withOpacity(.2),labelStyle:const TextStyle(color:Colors.white)))),
+      if(mine&&dice!=null&&canMove)Wrap(spacing:6,children:List.generate(4,(i)=>ActionChip(label:Text((i+1).toString()+': '+ps[me]['tokens'][i].toString()),onPressed:run(()=>moveLudo(s,turn,i,game)),backgroundColor:_gold.withOpacity(.2),labelStyle:const TextStyle(color:Colors.white)))),
+      if(mine&&dice!=null&&!canMove)FilledButton(onPressed:run(()=>passLudo(s,turn,game)),child:Text(tr('ماكو حركة ممكنة، مرّر الدور','No legal move, pass turn'))),
     ]);
   }
   Widget _jack(Map<String,dynamic> s,int turn,bool mine,Map<String,dynamic> game){
