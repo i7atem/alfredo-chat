@@ -298,6 +298,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
               _memberInfoRow(Icons.mic,tr('مقعد المايك','Microphone seat'),seatNumber.toString()),
               _memberInfoRow(Icons.diamond_rounded,tr('مستوى الدعم','Support level'),supportLevel.toString()),
               _memberInfoRow(Icons.workspace_premium_rounded,'VIP',vipLevel.toString()),
+              _memberInfoRow(Icons.crop_free_rounded,tr('إطار الصورة','Profile frame'),(profile['profile_frame']??'default').toString()),
               _memberInfoRow(Icons.shield_outlined,tr('رتبة الغرفة','Room role'),staffRole),
               _memberInfoRow(isAdminMuted?Icons.mic_off:Icons.mic,
                 tr('حالة الكتم الإداري','Admin mute'),
