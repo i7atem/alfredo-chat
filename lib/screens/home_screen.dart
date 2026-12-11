@@ -1616,8 +1616,8 @@ class StoreScreen extends StatefulWidget {
  @override State<StoreScreen> createState()=>_StoreScreenState();
 }
 class _StoreScreenState extends State<StoreScreen>{
- List<Map<String,dynamic>> gifts=[],storeItems=[];
- bool loading=true,buying=false,walletUnavailable=false;
+ List<Map<String,dynamic>> gifts=[],storeItems=[],coinPackages=[],paymentMethods=[],paymentRequests=[];
+ bool loading=true,buying=false,walletUnavailable=false,submittingPayment=false;
  int walletBalance=0;
  Set<String> ownedItemIds=<String>{};
  Map<String,String> equippedSlots=<String,String>{};
@@ -1658,6 +1658,17 @@ class _StoreScreenState extends State<StoreScreen>{
    final available=List<Map<String,dynamic>>.from(rows).where((x)=>(x['coin_price'] as num?)!=null&&((x['coin_price'] as num).toInt()>0)).toList();
    if(mounted)setState(()=>storeItems=available);
   }catch(e){debugPrint('Store items load: $e');}
+  try{
+   final packages=await db.from('coin_packages').select('id,package_code,price_usd,coin_amount,sort_order').eq('is_active',true).order('sort_order');
+   final methods=await db.from('coin_payment_methods').select('id,method_name,instructions,account_label,account_value').eq('is_active',true).order('sort_order');
+   final uid=db.auth.currentUser?.id;
+   final requests=uid==null?[]:await db.from('coin_payment_requests').select('id,package_code,price_usd,coin_amount,status,review_note,created_at').eq('user_id',uid).order('created_at',ascending:false).limit(20);
+   if(mounted)setState((){
+    coinPackages=List<Map<String,dynamic>>.from(packages);
+    paymentMethods=List<Map<String,dynamic>>.from(methods);
+    paymentRequests=List<Map<String,dynamic>>.from(requests);
+   });
+  }catch(e){debugPrint('Coin top-up catalog load: $e');}
   try{
    final uid=db.auth.currentUser?.id;
    if(uid!=null){
@@ -1713,6 +1724,44 @@ class _StoreScreenState extends State<StoreScreen>{
    if(mounted)setState(()=>equippedSlots[slot]=item['id'].toString());
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تفعيل العنصر.','Cosmetic equipped.'))));
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
+ Future<void> requestCoinPackage(Map<String,dynamic> package)async{
+  if(submittingPayment)return;
+  if(paymentMethods.isEmpty){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('طرق الدفع غير مضافة حالياً. راجع الإدارة لاحقاً.','Payment methods are not configured yet. Please check back later.'))));return;}
+  final reference=TextEditingController();
+  Map<String,dynamic> method=paymentMethods.first;
+  XFile? proof;
+  final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+   backgroundColor:const Color(0xFF1A0D2D),title:Text(tr('طلب شحن العملات','Coin top-up request'),style:const TextStyle(color:Colors.white)),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    Text('\${package['coin_amount']} \${tr('عملة','coins')}  •  \$\${(package['price_usd'] as num).toStringAsFixed(2)}',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),
+    const SizedBox(height:12),
+    DropdownButtonFormField<String>(value:method['id'].toString(),decoration:InputDecoration(labelText:tr('طريقة الدفع','Payment method')),items:paymentMethods.map((m)=>DropdownMenuItem(value:m['id'].toString(),child:Text(m['method_name'].toString()))).toList(),onChanged:(v){if(v!=null)setDialogState(()=>method=paymentMethods.firstWhere((m)=>m['id'].toString()==v));}),
+    const SizedBox(height:10),
+    Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFF2A1744),borderRadius:BorderRadius.circular(12)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Text(method['account_label']?.toString()??'',style:const TextStyle(color:_gold,fontWeight:FontWeight.bold)),
+     SelectableText(method['account_value']?.toString()??'',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+     const SizedBox(height:6),Text(method['instructions']?.toString()??'',style:const TextStyle(color:Colors.white70,height:1.45)),
+    ])),
+    const SizedBox(height:10),TextField(controller:reference,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:tr('رقم الحوالة (اختياري)','Transfer reference (optional)'))),
+    const SizedBox(height:10),
+    OutlinedButton.icon(onPressed:()async{final picked=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1800);if(picked!=null)setDialogState(()=>proof=picked);},icon:const Icon(Icons.upload_file_rounded),label:Text(proof==null?tr('إرفاق صورة إثبات الدفع','Attach payment proof'):proof!.name)),
+    if(proof!=null)Text(tr('تم اختيار صورة الإثبات.','Proof image selected.'),style:const TextStyle(color:Colors.greenAccent,fontSize:11)),
+    const SizedBox(height:5),Text(tr('لا ترسل الطلب قبل إتمام التحويل وإرفاق الإثبات.','Submit only after completing the transfer and attaching proof.'),style:const TextStyle(color:Colors.white60,fontSize:10)),
+   ])),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:proof==null?null:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A)),child:Text(tr('إرسال للمراجعة','Submit for review')))],
+  )));
+  if(confirmed!=true||proof==null){reference.dispose();return;}
+  setState(()=>submittingPayment=true);
+  try{
+   final user=Supabase.instance.client.auth.currentUser;if(user==null)throw StateError('No active session');
+   final path='\${user.id}/coin-proof-\${DateTime.now().microsecondsSinceEpoch}.jpg';
+   await Supabase.instance.client.storage.from('coin-payment-proofs').upload(path,File(proof!.path),fileOptions:const FileOptions(contentType:'image/jpeg',upsert:false));
+   await Supabase.instance.client.rpc('submit_coin_payment_request',params:{'p_package_id':package['id'],'p_payment_method_id':method['id'],'p_proof_path':path,'p_transfer_reference':reference.text.trim()});
+   await load();
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('وصل طلبك للإدارة. العملات تُضاف بعد الموافقة.','Your request was sent to admin. Coins are credited after approval.'))));
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر إرسال الطلب: ','Could not submit request: ')+e.toString())));}
+  finally{reference.dispose();if(mounted)setState(()=>submittingPayment=false);}
  }
  Future<void> purchaseItem(Map<String,dynamic> item)async{
   if(buying||ownedItemIds.contains(item['id'].toString()))return;
@@ -1840,6 +1889,34 @@ class _StoreScreenState extends State<StoreScreen>{
           child:Text(tr('استكشف VIP','Explore VIP'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:11)),
          )),
         ])),
+       ]),
+      ),
+      const SizedBox(height:22),
+      Container(
+       padding:const EdgeInsets.all(16),
+       decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF32105F),Color(0xFF180A2D)]),borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0x88C084FC))),
+       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[const Icon(Icons.account_balance_wallet_rounded,color:_gold),const SizedBox(width:8),Expanded(child:Text(tr('شحن رصيد العملات','Top up coin wallet'),style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w900)))]),
+        const SizedBox(height:5),Text(tr('اختر الباقة، حوّل المبلغ، وأرسل الإثبات. الإدارة تراجع الطلب وتضيف العملات بعد الموافقة.','Choose a package, transfer the amount, and submit proof. Admin reviews and credits coins after approval.'),style:const TextStyle(color:Colors.white70,fontSize:11,height:1.45)),
+        const SizedBox(height:12),
+        if(coinPackages.isEmpty)Text(tr('باقات الشحن غير متاحة حالياً.','Coin packages are not available right now.'),style:const TextStyle(color:Colors.white60,fontSize:11))
+        else Wrap(spacing:8,runSpacing:8,children:coinPackages.map((p)=>SizedBox(width:MediaQuery.of(context).size.width*.39,child:OutlinedButton(
+         onPressed:submittingPayment?null:()=>requestCoinPackage(p),
+         style:OutlinedButton.styleFrom(side:const BorderSide(color:_gold),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(vertical:10)),
+         child:Column(mainAxisSize:MainAxisSize.min,children:[
+          Text('\${p['coin_amount']} 💎',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900,fontSize:12)),
+          Text('\$\${(p['price_usd'] as num).toStringAsFixed(2)} USD',style:const TextStyle(fontSize:10)),
+         ]),
+        ))).toList()),
+        if(submittingPayment)const Padding(padding:EdgeInsets.only(top:8),child:LinearProgressIndicator(color:_gold,backgroundColor:Colors.white12)),
+        if(paymentRequests.isNotEmpty)...[
+         const SizedBox(height:14),Text(tr('طلبات الشحن السابقة','Recent top-up requests'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+         ...paymentRequests.take(5).map((r)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,
+          leading:Icon(r['status']=='approved'?Icons.check_circle:r['status']=='rejected'?Icons.cancel_outlined:Icons.hourglass_top_rounded,color:r['status']=='approved'?Colors.greenAccent:r['status']=='rejected'?Colors.redAccent:_gold),
+          title:Text('\${r['coin_amount']} 💎 • \$\${(r['price_usd'] as num).toStringAsFixed(2)}',style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.bold)),
+          subtitle:Text((r['status']=='approved'?tr('تمت الموافقة','Approved'):r['status']=='rejected'?tr('مرفوض: ','Rejected: ')+(r['review_note']??'').toString():tr('قيد مراجعة الإدارة','Pending admin review')),style:const TextStyle(color:Colors.white60,fontSize:10)),
+         )),
+        ],
        ]),
       ),
       const SizedBox(height:22),
