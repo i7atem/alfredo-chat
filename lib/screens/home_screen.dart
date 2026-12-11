@@ -10,6 +10,7 @@ import '../widgets/royal_avatar_frame.dart';
 import 'rooms_screen.dart';
 import 'community_screen.dart';
 import 'follow_lists_screen.dart';
+import 'profile_screen.dart';
 
 const _bg=Color(0xFF05030B),_panel=Color(0xFF10091B),_purple=Color(0xFF7B2CE8),_gold=Color(0xFFFFD36A),_muted=Color(0xFFC4BBD9);
 
@@ -256,105 +257,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     onProfile:()=>changeTab(0),
   );
   Widget searchMembers()=>MemberSearchPanel(english:en,onOpenChat:startChat);
-  Widget me(String account)=>ListView(
-    padding:const EdgeInsets.only(bottom:24),
-    children:[
-      Padding(
-        padding:const EdgeInsets.fromLTRB(18,14,18,8),
-        child:Row(children:[
-          Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,color:_purple.withOpacity(.18),border:Border.all(color:_gold.withOpacity(.75))),child:const Icon(Icons.settings,color:_gold)),
-          const Spacer(),
-          Text(tr('الملف الشخصي','PROFILE'),style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,letterSpacing:.5)),
-          const SizedBox(width:10),
-          const Icon(Icons.arrow_forward_rounded,color:_gold,size:27),
-        ]),
-      ),
-      Container(
-        margin:const EdgeInsets.fromLTRB(14,8,14,16),
-        padding:const EdgeInsets.fromLTRB(16,22,16,18),
-        decoration:BoxDecoration(
-          borderRadius:BorderRadius.circular(30),
-          gradient:const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF281044),Color(0xFF100719),Color(0xFF08040F)]),
-          border:Border.all(color:_gold.withOpacity(.65),width:1.35),
-          boxShadow:[BoxShadow(color:_purple.withOpacity(.30),blurRadius:28,spreadRadius:1)],
-        ),
-        child:Stack(children:[
-          Positioned(top:-16,left:-12,child:Icon(Icons.auto_awesome,color:_purple.withOpacity(.18),size:110)),
-          Positioned(bottom:20,right:-16,child:Icon(Icons.auto_awesome,color:_gold.withOpacity(.10),size:100)),
-          Column(children:[
-            SizedBox(
-              height:210,
-              child:Stack(alignment:Alignment.center,children:[
-                Positioned(top:8,child:Container(width:190,height:190,decoration:BoxDecoration(shape:BoxShape.circle,gradient:RadialGradient(colors:[_purple.withOpacity(.42),Colors.transparent]),border:Border.all(color:_gold.withOpacity(.18),width:1)))),
-                Positioned(top:18,left:8,child:Transform.rotate(angle:-.55,child:Icon(Icons.air,color:_gold.withOpacity(.9),size:82))),
-                Positioned(top:18,right:8,child:Transform.rotate(angle:.55,child:Transform.flip(flipX:true,child:Icon(Icons.air,color:_gold.withOpacity(.9),size:82)))),
-                Positioned(top:12,child:Container(padding:const EdgeInsets.all(5),decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:_gold,width:2.5),boxShadow:[BoxShadow(color:_gold.withOpacity(.32),blurRadius:18)]),child:profileAvatar(profile?['avatar_url'] as String?,size:132))),
-                Positioned(top:0,child:Icon(Icons.workspace_premium,color:_gold,size:42)),
-                Positioned(bottom:8,right:MediaQuery.of(context).size.width*.27,child:Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[_purple,Color(0xFF32104F)]),border:Border.all(color:_gold,width:1.5)),child:const Icon(Icons.camera_alt,color:Colors.white,size:19))),
-              ]),
-            ),
-            Text(account,style:const TextStyle(fontSize:27,fontWeight:FontWeight.w900,letterSpacing:.4)),
-            const SizedBox(height:5),
-            Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-              Text('ID: '+(profile?['user_code']??'').toString(),style:const TextStyle(color:Color(0xFFE8D9F5),fontSize:12)),
-              const SizedBox(width:7),const Icon(Icons.verified,color:_gold,size:17),
-            ]),
-            const SizedBox(height:13),
-            Container(
-              padding:const EdgeInsets.symmetric(horizontal:30,vertical:8),
-              decoration:BoxDecoration(borderRadius:BorderRadius.circular(13),gradient:const LinearGradient(colors:[Color(0xFF6A3B16),Color(0xFF21102E),Color(0xFF6A3B16)]),border:Border.all(color:_gold,width:1.4),boxShadow:[BoxShadow(color:_gold.withOpacity(.16),blurRadius:12)]),
-              child:Row(mainAxisSize:MainAxisSize.min,children:[const Icon(Icons.workspace_premium,color:_gold,size:24),const SizedBox(width:9),Text('VIP ${progress['vip_level']??1}',style:const TextStyle(color:_gold,fontSize:20,fontWeight:FontWeight.w900,letterSpacing:1))]),
-            ),
-            const SizedBox(height:16),
-            Row(children:[
-              Expanded(child:_royalStat(Icons.people_alt_rounded,followers.toString(),tr('متابع','Followers'))),
-              const SizedBox(width:7),
-              Expanded(child:_royalStat(Icons.person_add_alt_1,followingCount.toString(),tr('أتابع','Following'))),
-              const SizedBox(width:7),
-              Expanded(child:_royalStat(Icons.star_rounded,(progress['vip_points']??0).toString(),tr('نقاط الخبرة','XP'))),
-              const SizedBox(width:7),
-              Expanded(child:_royalStat(Icons.diamond_rounded,'Lv. ${progress['support_level']??1}',tr('المستوى','Level'))),
-            ]),
-            const SizedBox(height:14),
-            Container(
-              padding:const EdgeInsets.all(11),
-              decoration:BoxDecoration(color:Colors.black.withOpacity(.26),borderRadius:BorderRadius.circular(18),border:Border.all(color:_purple.withOpacity(.5))),
-              child:Column(children:[
-                Row(children:[Text('Lv. ${progress['support_level']??1}',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),const SizedBox(width:9),Expanded(child:LinearProgressIndicator(value:((((progress['support_points']??0) as num).toDouble()%2500)/2500).clamp(0.0,1.0),minHeight:9,backgroundColor:Colors.white12,color:_purple,borderRadius:BorderRadius.circular(20))),const SizedBox(width:9),Text('${progress['support_points']??0} / 2500 XP',style:const TextStyle(color:Color(0xFFE5D7F3),fontSize:10))]),
-              ]),
-            ),
-          ]),
-        ]),
-      ),
-      Container(
-        margin:const EdgeInsets.fromLTRB(18,0,18,16),
-        decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xFF54227D),Color(0xFF160D24)]),border:Border.all(color:_gold.withOpacity(.8),width:1.3),boxShadow:[BoxShadow(color:_purple.withOpacity(.22),blurRadius:16)]),
-        child:ListTile(
-          contentPadding:const EdgeInsets.symmetric(horizontal:16,vertical:8),
-          leading:Container(width:52,height:52,decoration:BoxDecoration(color:_gold,borderRadius:BorderRadius.circular(15)),child:const Icon(Icons.edit_rounded,color:Color(0xFF25102E),size:27)),
-          title:Text(tr('تعديل الملف الشخصي','Edit profile'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:17)),
-          subtitle:Text(tr('الصورة والاسم والسيرة الذاتية','Photo, name and bio'),style:const TextStyle(color:Color(0xFFE0D2EE),fontSize:11)),
-          trailing:const Icon(Icons.chevron_left,color:_gold,size:27),
-          onTap:()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>EditProfileScreen(english:en)));await loadAll();},
-        ),
-      ),
-      Padding(
-        padding:const EdgeInsets.fromLTRB(18,0,18,16),
-        child:GridView.count(
-          shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:3,mainAxisSpacing:11,crossAxisSpacing:11,childAspectRatio:.96,
-          children:[
-            profileShortcut(Icons.inventory_2_rounded,tr('ممتلكاتي','Assets'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AssetsScreen(english:en)))),
-            profileShortcut(Icons.headset_mic_rounded,tr('الدعم','Support'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en,showSupport:true)))),
-            profileShortcut(Icons.workspace_premium_rounded,'VIP',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en)))),
-            profileShortcut(Icons.notifications_active_rounded,tr('الإشعارات','Alerts'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en)))),
-            profileShortcut(Icons.settings_rounded,tr('الإعدادات','Settings'),()async{final lang=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>SettingsScreen(english:en)));if(lang!=null&&mounted)setState(()=>en=lang);}),
-            profileShortcut(Icons.person_add_alt_1_rounded,tr('دعوة الأصدقاء','Invite friends'),()=>notice(tr('ميزة الدعوات قيد التجهيز.','Invites are being built.'))),
-          ],
-        ),
-      ),
-      if(role=='support'||role=='admin'||role=='super_admin')
-        Padding(padding:const EdgeInsets.symmetric(horizontal:18),child:actionTile(Icons.admin_panel_settings,tr('لوحة الإدارة','Admin panel'),tr('إدارة الأعضاء والبلاغات والصلاحيات','Manage members, reports and roles'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminScreen(english:en,role:role))))),
-    ],
+  Widget me(String account)=>ProfileScreen(
+    english:en,accountName:account,profile:profile??const <String,dynamic>{},
+    progress:progress,followers:followers,following:followingCount,role:role,
+    onEdit:()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>EditProfileScreen(english:en)));if(mounted)await loadAll();},
+    onAssets:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AssetsScreen(english:en))),
+    onSupport:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en,showSupport:true))),
+    onVip:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en))),
+    onNotifications:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en))),
+    onSettings:()async{final lang=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>SettingsScreen(english:en)));if(lang!=null&&mounted){setState(()=>en=lang);await loadAll();}},
+    onAdmin:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminScreen(english:en,role:role))),
   );
   Widget _royalStat(IconData icon,String value,String label)=>Container(
     padding:const EdgeInsets.symmetric(vertical:12,horizontal:4),
