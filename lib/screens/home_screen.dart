@@ -324,7 +324,7 @@ class _FriendsHubScreenState extends State<FriendsHubScreen>{
         child:Column(children:[
           Padding(padding:const EdgeInsets.fromLTRB(14,14,14,12),child:Container(
             padding:const EdgeInsets.all(5),
-            decoration:BoxDecoration(color:const Color(0xD9090316),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x887C3AED)),boxShadow:[BoxShadow(color:const _purple.withOpacity(.18),blurRadius:16)]),
+            decoration:BoxDecoration(color:const Color(0xD9090316),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x887C3AED)),boxShadow:[BoxShadow(color:_purple.withOpacity(.18),blurRadius:16)]),
             child:Row(children:[
               Expanded(child:_friendsTab(tr('الطلبات','Requests')+' ${requests.length}',tab==0,()=>setState(()=>tab=0))),
               Expanded(child:_friendsTab(tr('الأصدقاء','Friends')+' ${widget.conversations.length}',tab==1,()=>setState(()=>tab=1))),
@@ -345,7 +345,7 @@ class _FriendsHubScreenState extends State<FriendsHubScreen>{
                       decoration:BoxDecoration(
                         gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xE6291252),Color(0xF20D061B)]),
                         borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0x887C3AED),width:1.1),
-                        boxShadow:[BoxShadow(color:const _purple.withOpacity(.18),blurRadius:14)],
+                        boxShadow:[BoxShadow(color:_purple.withOpacity(.18),blurRadius:14)],
                       ),
                       child:Column(children:[
                         Row(children:[
@@ -384,7 +384,7 @@ class _FriendsHubScreenState extends State<FriendsHubScreen>{
                       borderRadius:BorderRadius.circular(18),onTap:()=>widget.onOpenConversation(chat),
                       child:Container(
                         padding:const EdgeInsets.all(12),
-                        decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x777C3AED)),boxShadow:[BoxShadow(color:const _purple.withOpacity(.12),blurRadius:12)]),
+                        decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x777C3AED)),boxShadow:[BoxShadow(color:_purple.withOpacity(.12),blurRadius:12)]),
                         child:Row(children:[
                           Container(padding:const EdgeInsets.all(2),decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)])),child:CircleAvatar(radius:23,backgroundColor:const Color(0xFF170A2E),backgroundImage:avatarUrl!=null&&avatarUrl.isNotEmpty?NetworkImage(avatarUrl):null,child:avatarUrl==null||avatarUrl.isEmpty?const Icon(Icons.person,color:Colors.white):null)),
                           const SizedBox(width:11),
@@ -443,7 +443,7 @@ class GamesHubScreen extends StatelessWidget {
     margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(14),
     decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.45))),
     child:Row(children:[
-      Container(width:44,height:44,decoration:BoxDecoration(shape:BoxShape.circle,color:Theme.of(context).colorScheme.primary.withOpacity(.14)),child:Icon(icon,color:const _gold)),
+      Container(width:44,height:44,decoration:BoxDecoration(shape:BoxShape.circle,color:Theme.of(context).colorScheme.primary.withOpacity(.14)),child:Icon(icon,color:_gold)),
       const SizedBox(width:12),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(title,style:const TextStyle(fontWeight:FontWeight.bold)),
@@ -836,7 +836,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>{
       ?const Center(child:CircularProgressIndicator(color:_gold))
       :rows.isEmpty
         ?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
-          Container(width:76,height:76,decoration:BoxDecoration(shape:BoxShape.circle,color:const _purple.withOpacity(.16),border:Border.all(color:const Color(0x887C3AED)),boxShadow:[BoxShadow(color:const _purple.withOpacity(.2),blurRadius:20)]),child:const Icon(Icons.notifications_none_rounded,size:36,color:_gold)),
+          Container(width:76,height:76,decoration:BoxDecoration(shape:BoxShape.circle,color:_purple.withOpacity(.16),border:Border.all(color:const Color(0x887C3AED)),boxShadow:[BoxShadow(color:_purple.withOpacity(.2),blurRadius:20)]),child:const Icon(Icons.notifications_none_rounded,size:36,color:_gold)),
           const SizedBox(height:12),
           Text(tr('لا توجد إشعارات حالياً.','No notifications yet.'),style:const TextStyle(color:Colors.white70)),
         ]))
@@ -855,7 +855,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>{
               gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:read?[const Color(0xD9170A2E),const Color(0xF20D061B)]:[const Color(0xF02B1252),const Color(0xF20D061B)]),
               borderRadius:BorderRadius.circular(18),
               border:Border.all(color:read?const Color(0x557C3AED):const Color(0xB8C084FC),width:read?1:1.2),
-              boxShadow:[BoxShadow(color:const _purple.withOpacity(read ? 0.10 : 0.20),blurRadius:14)],
+              boxShadow:[BoxShadow(color:_purple.withOpacity(read ? 0.10 : 0.20),blurRadius:14)],
              ),
              child:Row(children:[
               Container(width:46,height:46,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)]),boxShadow:[BoxShadow(color:const Color(0xFFF59E0B).withOpacity(.18),blurRadius:12)]),child:Icon(icon,color:const Color(0xFF24160A),size:22)),
@@ -1149,7 +1149,7 @@ class _StoreScreenState extends State<StoreScreen>{
  String query='';
  String category='all';
  String tr(String a,String b)=>widget.english?b:a;
- static const _gold=_gold,_purple=_purple;
+ static _gold=_gold,_purple=_purple;
  @override void initState(){super.initState();load();}
  Future<void> load()async{
   if(mounted)setState(()=>loading=true);
@@ -1288,7 +1288,7 @@ class _VipScreenState extends State<VipScreen>{
           colors: colors,
         ),
         border: Border.all(color: const Color(0x99C084FC), width: 1.2),
-        boxShadow:[BoxShadow(color:const _purple.withOpacity(.22),blurRadius:16)],
+        boxShadow:[BoxShadow(color:_purple.withOpacity(.22),blurRadius:16)],
       ),
       child: Stack(children: [
         Positioned.fill(child: CustomPaint(
@@ -1330,7 +1330,7 @@ class _VipScreenState extends State<VipScreen>{
           colors: colors,
         ),
         border: Border.all(color: const Color(0xB8C084FC), width: 1.35),
-        boxShadow:[BoxShadow(color:const _purple.withOpacity(.26),blurRadius:24,spreadRadius:1)],
+        boxShadow:[BoxShadow(color:_purple.withOpacity(.26),blurRadius:24,spreadRadius:1)],
       ),
       child: Stack(children: [
         Positioned.fill(child: CustomPaint(
