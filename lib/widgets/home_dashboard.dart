@@ -101,9 +101,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
           ),
         ))),
         if (!light) ...[
-          _glow(const Color(0xFFFF4F9A).withOpacity(.20), const Alignment(-1.2, -.8), 220),
+          _glow(const Color(0xFF9B55D5).withOpacity(.18), const Alignment(-1.2, -.8), 220),
           _glow(const Color(0xFFFFC52E).withOpacity(.10), const Alignment(1.2, -.1), 210),
-          _glow(const Color(0xFF7770FF).withOpacity(.16), const Alignment(.1, 1.1), 240),
+          _glow(const Color(0xFF7540B8).withOpacity(.16), const Alignment(.1, 1.1), 240),
         ],
         RefreshIndicator(
           onRefresh: widget.onRefresh,
@@ -164,7 +164,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 const SizedBox(width: 11),
                 Expanded(child: _shortcut(
                   title: tr('البحث','Search'), subtitle: tr('اكتشف أشخاصاً','Meet people'),
-                  icon: Icons.travel_explore_rounded, colors: const [Color(0xFFFFA45C),Color(0xFFB95E86)],
+                  icon: Icons.travel_explore_rounded, colors: const [Color(0xFF9B6A2C),Color(0xFF70409A)],
                   onTap: widget.onSearch,
                 )),
               ]),
@@ -173,7 +173,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 title: tr('ساحة المجتمع','Community'),
                 subtitle: tr('منشورات وبنرات الحفلات','Posts and event banners'),
                 icon: Icons.campaign_rounded,
-                colors: const [Color(0xFF8B5CF6),Color(0xFFFF5C9D)],
+                colors: const [Color(0xFF7040B8),Color(0xFFB18442)],
                 onTap: widget.onCommunity,
               ),
               if (demoMode) Padding(
@@ -470,7 +470,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
       return Positioned(left: i * 17, child: Container(
         width: 25, height: 25, padding: const EdgeInsets.all(1.5),
         decoration: const BoxDecoration(shape: BoxShape.circle,
-          gradient: LinearGradient(colors: [HomeVisualTokens.pink, HomeVisualTokens.orange])),
+          gradient: const LinearGradient(colors: [Color(0xFF7134C8), Color(0xFFD7A64A)])),
         child: ClipOval(child: _avatarImage(p['avatar_url']?.toString(), p['display_name']?.toString() ?? 'A', seed: p['user_id']?.toString() ?? p['user_code']?.toString() ?? p['display_name']?.toString() ?? 'guest')),
       ));
     })),
@@ -561,8 +561,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
     onTap: onTap,
     child: Container(height: compact ? 40 : 52, padding: const EdgeInsets.symmetric(horizontal: 18),
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(40),
-        gradient: const LinearGradient(colors: [HomeVisualTokens.pink, HomeVisualTokens.orange]),
-        boxShadow: [BoxShadow(color: HomeVisualTokens.pink.withOpacity(.28), blurRadius: 17, offset: const Offset(0, 6))]),
+        gradient: const LinearGradient(colors: [Color(0xFF7134C8), Color(0xFFD7A64A)]),
+        boxShadow: [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.20), blurRadius: 17, offset: const Offset(0, 6))]),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
         const SizedBox(width: 7), const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 16),
@@ -583,7 +583,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
   );
 
   Widget _emptyRooms() => _glassCard(child: Column(children: [
-    const Icon(Icons.graphic_eq_rounded, size: 42, color: HomeVisualTokens.pink),
+    const Icon(Icons.graphic_eq_rounded, size: 42, color: HomeVisualTokens.gold),
     const SizedBox(height: 9),
     Text(tr('المكان ينتظر أول حكاية','This space is waiting for its first story'),
       style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
