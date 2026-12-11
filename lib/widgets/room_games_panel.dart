@@ -159,7 +159,7 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
     final deck=unoDeck()..shuffle(random);final hands=<String,dynamic>{};
     for(final id in ids){hands[id]=List<String>.generate(7,(_)=>deck.removeLast());}
     final first=deck.removeLast();
-    return {'players':ids,'hands':hands,'deck':deck,'discard':[first],'color':first.startsWith('W')?'R':first[0],'winner':null};
+    return {'players':ids,'hands':hands,'deck':deck,'discard':[first],'color':first.startsWith('W')?'R':first[0],'direction':1,'winner':null};
   }
 
   Future<void> start(Map<String,dynamic> game,List<Map<String,dynamic>> players)async{
@@ -168,7 +168,7 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
     catch(e){toast(friendly(e));}finally{if(mounted)setState(()=>busy=false);}
   }
 
-  int next(Map<String,dynamic> game,int turn){final ps=(game['state']?['players'] as List?)??const [];return (turn+1)%(ps.isEmpty?4:ps.length);}
+  int next(Map<String,dynamic> game,int turn){final st=game['state'] as Map?;final ps=(st?['players'] as List?)??const [];final count=ps.isEmpty?4:ps.length;final dir=(st?['direction'] as num?)?.toInt()??1;return (turn+dir+count)%count;}
   Future<void> submit(Map<String,dynamic> state,int turn,{String status='playing'})async{
     await db.rpc('submit_room_game_state',params:{'p_game_id':widget.gameId,'p_state':state,'p_next_turn':turn,'p_status':status});
   }
@@ -211,9 +211,23 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
     if(!(card.startsWith('W')||card[0]==color||card.substring(1)==top.substring(1))){toast(tr('الورقة لا تطابق اللون أو الرمز.','Card must match color or symbol.'));return;}
     hand.remove(card);hands[id]=hand;discard.add(card);
     if(hand.isEmpty){await submit({...state,'hands':hands,'discard':discard,'winner':id},turn,status:'finished');return;}
-    var n=next(game,turn);var c=card.startsWith('W')?['R','G','B','Y'][random.nextInt(4)]:card[0];
-    if(card.endsWith('S')||card.endsWith('V')||card.endsWith('D2'))n=next(game,n);
-    await submit({...state,'hands':hands,'discard':discard,'color':c},n);
+    final direction=(state['direction'] as num?)?.toInt()??1;final count=ids.length;var dir=direction;var n=(turn+dir+count)%count;var penalty=0;
+    if(card.endsWith('V')){dir=-dir;n=(turn+dir+count)%count;if(count==2)n=turn;}
+    if(card.endsWith('S'))n=(turn+2*dir+count*2)%count;
+    if(card.endsWith('D2'))penalty=2;
+    if(card=='W4')penalty=4;
+    if(penalty>0){
+      final target=n;final targetId=ids[target];final targetHand=List<String>.from(hands[targetId] as List);final deck=List<String>.from(state['deck'] as List);
+      for(var i=0;i<penalty;i++){
+        if(deck.isEmpty&&discard.length>1){final topCard=discard.removeLast();deck.addAll(discard);deck.shuffle(random);discard..clear()..add(topCard);}
+        if(deck.isNotEmpty)targetHand.add(deck.removeLast());
+      }
+      hands[targetId]=targetHand;n=(target+dir+count)%count;
+      final wildColor=card.startsWith('W')?['R','G','B','Y'][random.nextInt(4)]:card[0];
+      await submit({...state,'hands':hands,'discard':discard,'deck':deck,'color':wildColor,'direction':dir},n);return;
+    }
+    final chosenColor=card.startsWith('W')?['R','G','B','Y'][random.nextInt(4)]:card[0];
+    await submit({...state,'hands':hands,'discard':discard,'color':chosenColor,'direction':dir},n);
   }
 
   void toast(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
