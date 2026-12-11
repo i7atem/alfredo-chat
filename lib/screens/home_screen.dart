@@ -43,6 +43,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     await _tabController.forward();
   }
   Future<void> loadAll() async{
+    if(!mounted)return;
     setState(()=>loading=true);
     try{
       final status=await Supabase.instance.client.rpc('get_my_account_status');
@@ -78,30 +79,50 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   void openNotifications()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en)));
   Future<void> openSearch() async{await loadAll();if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>GlobalSearchScreen(english:en,rooms:rooms,onOpenChat:startChat,onOpenRoom:openRoomFromSearch)));}
   Future<void> openRoomFromSearch(Map<String,dynamic> room) async{
+    final user=Supabase.instance.client.auth.currentUser;
+    if(user==null){notice(tr('انتهت جلسة الدخول. سجّل الدخول من جديد.','Your session has expired. Please sign in again.'));return;}
+    final roomId=room['id']?.toString();
+    if(roomId==null||roomId.isEmpty){notice(tr('تعذر تحديد الغرفة المطلوبة.','Could not identify the selected room.'));return;}
     String? code;
-    if(room['is_locked']==true && room['owner_id']!=Supabase.instance.client.auth.currentUser!.id){
+    if(room['is_locked']==true && room['owner_id']!=user.id){
       final controller=TextEditingController();
       final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
         title:Text(tr('الروم مقفل','Locked room')),
-        content:TextField(controller:controller,obscureText:true,decoration:InputDecoration(labelText:tr('رمز الروم','Room code'))),
+        content:TextField(controller:controller,obscureText:true,keyboardType:TextInputType.visiblePassword,decoration:InputDecoration(labelText:tr('رمز الروم','Room code'))),
         actions:[
           TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),
           FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('دخول','Join'))),
         ],
       ));
       if(accepted!=true){controller.dispose();return;}
-      code=controller.text;controller.dispose();
+      code=controller.text.trim();controller.dispose();
+      if(code.isEmpty){notice(tr('أدخل رمز الغرفة أولاً.','Enter the room code first.'));return;}
     }
     try{
-      await data.joinRoom(room['id'],accessCode:code);
+      await data.joinRoom(roomId,accessCode:code);
       final fresh=await data.fetchRooms();
-      final updated=fresh.firstWhere((r)=>r['id']==room['id']);
+      Map<String,dynamic>? updated;
+      for(final candidate in fresh){if(candidate['id']?.toString()==roomId){updated=candidate;break;}}
+      if(updated==null){notice(tr('تم تحديث حالة الغرفة. حدّث القائمة وحاول مجدداً.','The room list changed. Refresh and try again.'));await loadAll();return;}
       if(!mounted)return;
       await Navigator.push(context,MaterialPageRoute(builder:(_)=>VoiceRoomScreen(
-        room:updated,english:en,isOwner:room['owner_id']==Supabase.instance.client.auth.currentUser!.id,
+        room:updated!,english:en,isOwner:room['owner_id']==user.id,
       )));
       await loadAll();
-    }catch(e){notice(e.toString().contains('ROOM_CODE_REQUIRED')?tr('رمز الروم غير صحيح.','Incorrect room code.'):e.toString());}
+    }catch(e){
+      final message=e.toString();
+      if(message.contains('ROOM_CODE_REQUIRED')||message.contains('ROOM_CODE_INVALID')){
+        notice(tr('رمز الغرفة غير صحيح.','The room code is incorrect.'));
+      }else if(message.contains('ROOM_FULL')||message.contains('ROOM_CAPACITY')){
+        notice(tr('الغرفة ممتلئة حالياً.','This room is currently full.'));
+      }else if(message.contains('ROOM_NOT_OPEN')||message.contains('ROOM_NOT_FOUND')){
+        notice(tr('هذه الغرفة لم تعد متاحة. حدّث القائمة.','This room is no longer available. Refresh the list.'));
+        await loadAll();
+      }else{
+        notice(tr('تعذر الدخول إلى الغرفة. تحقق من الاتصال وحاول مجدداً.','Could not join the room. Check your connection and try again.'));
+        debugPrint('Open room failed: $e');
+      }
+    }
   }
   Future<void> openConversation(Map<String,dynamic> conversation) async{
     final person=conversation['person'] as Map<String,dynamic>?;
