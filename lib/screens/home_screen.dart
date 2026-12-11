@@ -9,7 +9,6 @@ import '../widgets/home_dashboard.dart' show HomeDashboard;
 import '../widgets/royal_avatar_frame.dart';
 import 'rooms_screen.dart';
 import 'community_screen.dart';
-import 'follow_lists_screen.dart';
 import 'profile_screen.dart';
 
 const _bg=Color(0xFF05030B),_panel=Color(0xFF10091B),_purple=Color(0xFF7B2CE8),_gold=Color(0xFFFFD36A),_muted=Color(0xFFC4BBD9);
@@ -268,33 +267,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     onSettings:()async{final lang=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>SettingsScreen(english:en)));if(lang!=null&&mounted){setState(()=>en=lang);await loadAll();}},
     onAdmin:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminScreen(english:en,role:role))),
   );
-  Widget _royalStat(IconData icon,String value,String label)=>Container(
-    padding:const EdgeInsets.symmetric(vertical:12,horizontal:4),
-    decoration:BoxDecoration(color:const Color(0xFF170C25),borderRadius:BorderRadius.circular(15),border:Border.all(color:_gold.withOpacity(.42))),
-    child:Column(children:[Icon(icon,color:_gold,size:21),const SizedBox(height:6),Text(value,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.w900,fontSize:15)),const SizedBox(height:3),Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Color(0xFFD7C8E6),fontSize:9))]),
-  );;
-  Widget section(String s)=>Padding(padding:const EdgeInsets.all(18),child:Text(s,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17)));
-  Widget _profilePill(IconData icon,String label,Color color)=>Container(
-    padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),
-    decoration:BoxDecoration(color:color.withOpacity(.13),borderRadius:BorderRadius.circular(20),border:Border.all(color:color.withOpacity(.42))),
-    child:Row(mainAxisSize:MainAxisSize.min,children:[Icon(icon,color:color,size:13),const SizedBox(width:5),Text(label,style:TextStyle(color:color,fontSize:10,fontWeight:FontWeight.w900))]),
-  );
-  Widget profileAvatar(String? url,{double size=82}){
-    final frame=(profile?['profile_frame']??'default').toString();
-    final vip=(progress['vip_level'] as num?)?.toInt()??1;
-    final color=switch(frame){'gold'=>_gold,'purple'=>_purple,'diamond'=>const Color(0xFF7BD9FF),_=>vip>1?_gold:_purple};
-    return RoyalAvatarFrame(
-      size:size,
-      accent:color,
-      child:url!=null&&url.isNotEmpty
-        ?Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:_purple.withOpacity(.2),child:const Icon(Icons.person,color:_gold)))
-        :Container(color:_purple.withOpacity(.2),child:const Icon(Icons.person,color:_gold)),
-    );
-  }
-  Widget avatar(String? url,{double size=52})=>ClipRRect(borderRadius:BorderRadius.circular(50),child:url!=null&&url.isNotEmpty?Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>CircleAvatar(radius:size/2,child:const Icon(Icons.person))):CircleAvatar(radius:size/2,backgroundColor:_purple.withOpacity(.2),child:const Icon(Icons.person,color:_gold)));
-  BoxDecoration box()=>BoxDecoration(color:Theme.of(context).brightness==Brightness.light?Colors.white.withOpacity(.78):Colors.white.withOpacity(.065),borderRadius:BorderRadius.circular(20),border:Border.all(color:Colors.white.withOpacity(.16)),boxShadow:[BoxShadow(color:_purple.withOpacity(.08),blurRadius:18,offset:const Offset(0,6))]);
-  Widget profileShortcut(IconData icon,String label,VoidCallback tap)=>Material(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),child:InkWell(borderRadius:BorderRadius.circular(18),onTap:tap,child:Container(decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),border:Border.all(color:_purple.withOpacity(.20))),padding:const EdgeInsets.all(10),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Container(width:38,height:38,decoration:BoxDecoration(shape:BoxShape.circle,color:_purple.withOpacity(.16)),child:Icon(icon,color:_gold,size:21)),const SizedBox(height:8),Text(label,textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w600))]))));
-  Widget actionTile(IconData icon,String title,String sub,VoidCallback tap)=>Container(margin:const EdgeInsets.fromLTRB(18,0,18,10),decoration:box(),child:ListTile(leading:Icon(icon,color:_gold),title:Text(title),subtitle:Text(sub,style:const TextStyle(color:_muted,fontSize:11)),trailing:const Icon(Icons.chevron_right),onTap:tap));
+
 }
 
 class FriendsHubScreen extends StatefulWidget {
