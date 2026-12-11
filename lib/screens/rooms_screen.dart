@@ -557,13 +557,42 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       });
     } catch(e){debugPrint('Room cosmetic inventory load: $e');}
   }
+  Future<void> _loadRoomMemberCosmetics()async{
+    try{
+      final db=Supabase.instance.client;
+      final members=List<Map<String,dynamic>>.from(widget.room['members'] as List? ?? const []);
+      final ids=members.map((m)=>m['user_id']?.toString()??'').where((id)=>id.isNotEmpty).toList();
+      if(ids.isEmpty)return;
+      final loadout=await db.from('user_cosmetic_loadout').select('user_id,slot,item_id').inFilter('user_id',ids);
+      final rows=List<Map<String,dynamic>>.from(loadout);
+      final itemIds=rows.map((r)=>r['item_id'].toString()).toSet().toList();
+      final itemMap=<String,Map<String,dynamic>>{};
+      if(itemIds.isNotEmpty){
+        final items=await db.from('store_items').select('id,category,asset_key,animation_key,rarity,item_code').inFilter('id',itemIds);
+        for(final item in List<Map<String,dynamic>>.from(items)){itemMap[item['id'].toString()]=item;}
+      }
+      final byUser=<String,Map<String,dynamic>>{};
+      for(final row in rows){
+        final userId=row['user_id'].toString(),slot=row['slot'].toString(),itemId=row['item_id'].toString();
+        final item=itemMap[itemId];if(item==null)continue;
+        byUser.putIfAbsent(userId,()=>{})[slot]=item;
+      }
+      for(final member in members){
+        final userId=member['user_id']?.toString()??'';
+        final profile=Map<String,dynamic>.from(member['profile'] as Map? ?? const {});
+        profile['cosmetics']=byUser[userId]??<String,dynamic>{};
+        member['profile']=profile;
+      }
+      if(mounted)setState(()=>widget.room['members']=members);
+    }catch(e){debugPrint('Room member cosmetics load: $e');}
+  }
   bool busy=false, audioReady=false, micOn=false, following=false, sendingChat=false, favorite=false, _didLeave=false; int followerCount=0;
   String? audioError; RealtimeChannel? roomChannel;
   Room? _observedLiveKitRoom;
   Set<String> activeSpeakerIds = <String>{};
   int roomPoints = 0;
   late final Stream<List<Map<String,dynamic>>> roomMessages;
-  @override void initState(){super.initState();roomMessages=data.roomMessagesStream(widget.room['id'].toString());roomChannel=Supabase.instance.client.channel('room-members-'+widget.room['id'].toString()).onPostgresChanges(event:PostgresChangeEvent.all,schema:'public',table:'room_members',filter:PostgresChangeFilter(type:PostgresChangeFilterType.eq,column:'room_id',value:widget.room['id']),callback:(payload){refreshRoom();}).subscribe();connectAudio();loadFollow();loadRoomPoints();_loadOwnedRoomCosmetics();}
+  @override void initState(){super.initState();roomMessages=data.roomMessagesStream(widget.room['id'].toString());roomChannel=Supabase.instance.client.channel('room-members-'+widget.room['id'].toString()).onPostgresChanges(event:PostgresChangeEvent.all,schema:'public',table:'room_members',filter:PostgresChangeFilter(type:PostgresChangeFilterType.eq,column:'room_id',value:widget.room['id']),callback:(payload){refreshRoom();}).subscribe();connectAudio();loadFollow();loadRoomPoints();_loadOwnedRoomCosmetics();_loadRoomMemberCosmetics();}
   @override void dispose(){if(!_didLeave)unawaited(data.leaveRoom(widget.room['id'].toString()));_detachLiveKitListener();chatInput.dispose();if(roomChannel!=null)Supabase.instance.client.removeChannel(roomChannel!);VoiceAudioService.instance.disconnect();super.dispose();}
   Future<void> loadFollow()async{try{final value=await data.isFollowingRoom(widget.room['id']);final count=await data.roomFollowerCount(widget.room['id']);final fav=await Supabase.instance.client.from('room_favorites').select('room_id').eq('room_id',widget.room['id']).eq('user_id',uid).maybeSingle();if(mounted)setState((){following=value;followerCount=count;favorite=fav!=null;});}catch(_){}}
   Future<void> toggleFollow()async{final next=!following;try{await data.followRoom(widget.room['id'],next);final count=await data.roomFollowerCount(widget.room['id']);if(mounted)setState((){following=next;followerCount=count;});notice(next?tr('أصبحت تتابع الروم.','You are following this room.'):tr('تم إلغاء متابعة الروم.','Room unfollowed.'));}catch(e){notice(e.toString(),isError:true);}}
@@ -791,6 +820,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       final forceMute=me?['admin_muted']==true ||
         (found['mic_locked']==true && (me?['staff_role']??'member')=='member' && !widget.isOwner);
       if(mounted)setState(()=>widget.room.addAll(found));
+      await _loadRoomMemberCosmetics();
       if(forceMute && micOn){
         await VoiceAudioService.instance.setMicrophoneEnabled(false);
         if(mounted)setState(()=>micOn=false);
