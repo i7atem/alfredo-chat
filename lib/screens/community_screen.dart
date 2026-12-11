@@ -19,7 +19,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   @override void initState(){super.initState();load();}
   Future<void> load()async{
     setState(()=>loading=true);
-    try{final r=await Future.wait([data.fetchCommunityBanners(),data.fetchPosts()]);if(mounted)setState((){banners=r[0] as List<Map<String,dynamic>>;posts=r[1] as List<Map<String,dynamic>>;});}
+    try{final r=await Future.wait<List<Map<String,dynamic>>>([data.fetchCommunityBanners(),data.fetchPosts()]);if(mounted)setState((){banners=r[0];posts=r[1];});}
     catch(e){if(mounted)_notice(e.toString(),true);}
     finally{if(mounted)setState(()=>loading=false);}
   }
