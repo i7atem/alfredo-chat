@@ -15,6 +15,8 @@ const _backgrounds = <String, String>{
   'purple':'https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=1200&q=85',
   'lake':'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=1200&q=85',
   'galaxy':'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=1200&q=85',
+  'room_animated_aurora':'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=1200&q=85',
+  'room_animated_galaxy':'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=1200&q=85',
 };
 
 class VoiceRoomLayout extends StatefulWidget {
@@ -45,14 +47,20 @@ class VoiceRoomLayout extends StatefulWidget {
   @override State<VoiceRoomLayout> createState()=>_VoiceRoomLayoutState();
 }
 
-class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
+class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with SingleTickerProviderStateMixin {
   final _scroll=ScrollController();
+  late final AnimationController _backgroundMotion;
   bool _auto=true,_newMessages=false,_chatOpen=false,_minimized=false,_all=true;
   int _lastCount=0;
   AppLocalizations get t=>AppLocalizations.of(context)!;
 
-  @override void initState(){super.initState();_scroll.addListener(_scrollChanged);}
-  @override void dispose(){_scroll.removeListener(_scrollChanged);_scroll.dispose();super.dispose();}
+  @override void initState(){
+    super.initState();
+    _scroll.addListener(_scrollChanged);
+    _backgroundMotion=AnimationController(vsync:this,duration:const Duration(seconds:12));
+    if((widget.room['background_key']??'').toString().startsWith('room_animated_'))_backgroundMotion.repeat(reverse:true);
+  }
+  @override void dispose(){_scroll.removeListener(_scrollChanged);_scroll.dispose();_backgroundMotion.dispose();super.dispose();}
 
   void _scrollChanged(){
     if(!_scroll.hasClients)return;
@@ -105,8 +113,11 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
     return Scaffold(
       backgroundColor:AlfredoTokens.background,
       body:Stack(fit:StackFit.expand,children:[
-        if(bg!=null&&bg.isNotEmpty)Positioned.fill(child:Image.network(bg,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const _RoomGradient()))
-        else const Positioned.fill(child:_RoomGradient()),
+        if(bg!=null&&bg.isNotEmpty)Positioned.fill(child:
+          (room['background_key']??'').toString().startsWith('room_animated_')
+           ?AnimatedBuilder(animation:_backgroundMotion,builder:(context,child)=>Transform.scale(scale:1+_backgroundMotion.value*.045,child:child),child:Image.network(bg,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const _RoomGradient()))
+           :Image.network(bg,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const _RoomGradient())
+        ) else const Positioned.fill(child:_RoomGradient()),
         Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(
           begin:Alignment.topCenter,end:Alignment.bottomCenter,
           colors:[const Color(0x22090316),const Color(0x992E1065),const Color(0xF0090316)],
@@ -352,9 +363,19 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
   @override Widget build(BuildContext context){
     final m=widget.member;final p=m?['profile'] as Map<String,dynamic>?;final avatar=p?['avatar_url']?.toString();
     final name=p?['display_name']?.toString()??(widget.english?'Empty':'فارغ');final level=p?['support_level']??1;final vip=(p?['vip_level'] as num?)?.toInt()??1;final muted=m?['is_muted']==true||m?['admin_muted']==true;
-    final roomFrame=switch(widget.micFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFF7BD9FF),_=>AlfredoTokens.primary};
+    final roomFrame=switch(widget.micFrame){
+      'gold'||'mic_flame'=>AlfredoTokens.gold,
+      'purple'||'mic_stardust'=>const Color(0xFFB58CFF),
+      'diamond'=>const Color(0xFF7BD9FF),
+      _=>AlfredoTokens.primary,
+    };
     final personalFrame=p?['profile_frame']?.toString()??'default';
-    final frame=personalFrame=='default'?roomFrame:switch(personalFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>AlfredoTokens.gold,_=>roomFrame};
+    final frame=personalFrame=='default'?roomFrame:switch(personalFrame){
+      'gold'||'frame_solar_flare'=>AlfredoTokens.gold,
+      'purple'||'frame_void_crown'=>const Color(0xFFB58CFF),
+      'diamond'=>const Color(0xFF7BD9FF),
+      _=>roomFrame,
+    };
     return InkWell(onTap:widget.onTap,borderRadius:BorderRadius.circular(15),child:Column(children:[
       const SizedBox(height:2),
       AnimatedScale(
@@ -366,7 +387,8 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
           child:RoyalAvatarFrame(
             size:43,
             accent:widget.isActiveSpeaker?AlfredoTokens.gold:(m!=null?frame:Colors.white38),
-            active:widget.isActiveSpeaker,
+            active:widget.isActiveSpeaker||personalFrame!='default'||widget.micFrame!='default',
+            animated:personalFrame.startsWith('frame_')||widget.micFrame.startsWith('mic_'),
             child:Stack(fit:StackFit.expand,children:[
               if(widget.locked)Container(color:AlfredoTokens.surfaceElevated,child:const Icon(Icons.lock_rounded,color:AlfredoTokens.gold,size:20))
               else if(avatar!=null&&avatar.isNotEmpty)Image.network(avatar,fit:BoxFit.cover,errorBuilder:(_,__,___)=>_fallback())
