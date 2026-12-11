@@ -1030,7 +1030,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
               },
             )),
           ]),
-        )))),
+        ))),
       );
       if(chosen==null)return;
       await Supabase.instance.client.rpc('send_gift',params:{'p_recipient_id':chosen['recipient'],'p_gift_id':chosen['gift'],'p_quantity':1,'p_room_id':widget.room['id']});
