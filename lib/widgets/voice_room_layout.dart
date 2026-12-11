@@ -310,7 +310,7 @@ class RoomHeader extends StatelessWidget{
             }),
           ]))),
           if(micLocked)_HeaderBadge(icon:Icons.lock_rounded,label:english?'Mics locked':'المايكات مقفلة',color:AlfredoTokens.gold),
-          if(canManageMembers)IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:30,height:30),
+          if(canToggleMicLock)IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:30,height:30),
             tooltip:micLocked?(english?'Unlock mics':'فتح المايكات'):(english?'Lock mics':'قفل المايكات'),
             onPressed:onToggleMicLock,icon:Icon(micLocked?Icons.lock_open_rounded:Icons.lock_rounded,color:AlfredoTokens.gold,size:16)),
           if(canManageMembers)IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:30,height:30),
@@ -352,7 +352,7 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
   @override Widget build(BuildContext context){
     final m=widget.member;final p=m?['profile'] as Map<String,dynamic>?;final avatar=p?['avatar_url']?.toString();
     final name=p?['display_name']?.toString()??(widget.english?'Empty':'فارغ');final level=p?['support_level']??1;final vip=(p?['vip_level'] as num?)?.toInt()??1;final muted=m?['is_muted']==true||m?['admin_muted']==true;
-    final roomFrame=switch(widget.micFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>AlfredoTokens.gold,_=>AlfredoTokens.primary};
+    final roomFrame=switch(widget.micFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFF7BD9FF),_=>AlfredoTokens.primary};
     final personalFrame=p?['profile_frame']?.toString()??'default';
     final frame=personalFrame=='default'?roomFrame:switch(personalFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>AlfredoTokens.gold,_=>roomFrame};
     return InkWell(onTap:widget.onTap,borderRadius:BorderRadius.circular(15),child:Column(children:[
