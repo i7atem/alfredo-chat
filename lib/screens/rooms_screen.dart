@@ -589,6 +589,18 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   Future<void> sendRoomText()async{
   final value=chatInput.text.trim();
   if(value.isEmpty||sendingChat)return;
+  // The room_messages RLS policy permits posting by room followers and owners.
+  // Explain that requirement before attempting an insert that would be rejected.
+  if(!following&&!widget.isOwner){
+    notice(
+      tr(
+        'تابع الغرفة أولاً حتى تتمكن من إرسال الرسائل.',
+        'Follow this room before sending messages.',
+      ),
+      isError: true,
+    );
+    return;
+  }
   chatInput.clear();
   setState(()=>sendingChat=true);
   try{await data.sendRoomMessage(widget.room['id'],value);}
