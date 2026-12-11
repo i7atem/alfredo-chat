@@ -369,13 +369,13 @@ class _HomeDashboardState extends State<HomeDashboard> {
         _countryChip('🌐', tr('دول أكثر','More'), selectedCountryCode != 'ALL' && !['IQ','SA','KW','AE','EG'].contains(selectedCountryCode), () => showCountryPicker(
           context: context, showPhoneCode: false,
           countryListTheme: CountryListThemeData(
-            backgroundColor: const Color(0xFF10091B),
+            backgroundColor: AlfredoTokens.surface,
             textStyle: const TextStyle(color: Colors.white),
             searchTextStyle: const TextStyle(color: Colors.white),
             inputDecoration: InputDecoration(
               hintText: tr('ابحث عن دولة','Search country'),
               hintStyle: const TextStyle(color: Colors.white54),
-              filled: true, fillColor: const Color(0xFF1B0D2C),
+              filled: true, fillColor: AlfredoTokens.surfaceElevated,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
             ),
           ),
