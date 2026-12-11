@@ -205,7 +205,9 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
     await submit({...state,'players':ps,'deck':deck,'card':hand.last},turn);
   }
   Future<List<int>?> _chooseJackarooSplit(List<int> marbles,int firstToken)async{
-    var secondToken=List.generate(4,(i)=>i).firstWhere((i)=>i!=firstToken,orElse:()=>0);var firstSteps=3;
+    final available=List.generate(4,(i)=>i).where((i)=>i!=firstToken&&marbles[i]>=0&&marbles[i]<52).toList();
+    if(available.isEmpty){toast(tr('تحتاج حجر ثاني على المسار حتى تقسّم السبعة.','You need another marble on the track to split seven.'));return null;}
+    var secondToken=available.first;var firstSteps=3;
     return showDialog<List<int>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
       backgroundColor:const Color(0xFF1B102D),
       title:Text(tr('قسّم السبعة بين حجرين','Split seven between two marbles'),style:const TextStyle(color:Colors.white)),
