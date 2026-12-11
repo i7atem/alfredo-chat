@@ -55,8 +55,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       if(mounted&&generation==_loadGeneration)setState(()=>accountRestriction=null);
       final directory=await data.fetchDirectory();
       final recentChats=await data.fetchConversations();
-      List<Map<String,dynamic>> roomRows=[];
-      try { roomRows=await data.fetchRooms(); } catch(e) { debugPrint('Rooms load: $e'); }
+      final roomRows=await data.fetchRooms();
       final ownProfile=await Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,cover_url,country_iso,date_of_birth,created_at,theme_mode,app_language,support_level,vip_level,profile_frame').eq('id',data.userId).single();
       final currentRole=await Supabase.instance.client.rpc('get_current_role');
       final ownProgress=await data.fetchMyProgress();
