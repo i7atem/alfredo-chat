@@ -652,7 +652,7 @@ class AdminScreen extends StatefulWidget{
  @override State<AdminScreen> createState()=>_AdminScreenState();
 }
 class _AdminScreenState extends State<AdminScreen>{
- List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[];bool loading=true;
+ List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[];bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
  @override void initState(){super.initState();load();}
  Future<void> load()async{
@@ -665,9 +665,63 @@ class _AdminScreenState extends State<AdminScreen>{
    final gs=await db.from('gifts').select('id,name,coin_price,is_active,is_seasonal,starts_at,ends_at,rarity,animation_key').order('sort_order');
    final si=await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price,is_active,sort_order,description,description_en,rarity,animation_key,is_limited,starts_at,ends_at,stock_limit,stock_sold,campaign_key').order('sort_order');
    final bans=await db.from('user_restrictions').select('user_id,status,reason,expires_at');
-   if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);});
+   final cr=await db.from('coin_payment_requests').select('id,user_id,package_code,price_usd,coin_amount,proof_path,transfer_reference,status,review_note,created_at').order('created_at',ascending:false).limit(100);
+   final pm=await db.from('coin_payment_methods').select('id,method_name,instructions,account_label,account_value,is_active,sort_order').order('sort_order');
+   if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);});
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
   finally{if(mounted)setState(()=>loading=false);}
+ }
+ Future<void> editPaymentMethod([Map<String,dynamic>? method])async{
+  final name=TextEditingController(text:method?['method_name']?.toString()??'');
+  final label=TextEditingController(text:method?['account_label']?.toString()??'');
+  final value=TextEditingController(text:method?['account_value']?.toString()??'');
+  final instructions=TextEditingController(text:method?['instructions']?.toString()??'');
+  var active=method?['is_active']==true;
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+   backgroundColor:_panel,title:Text(tr(method==null?'إضافة طريقة دفع':'تعديل طريقة الدفع',method==null?'Add payment method':'Edit payment method')),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    TextField(controller:name,decoration:InputDecoration(labelText:tr('اسم الطريقة','Method name'))),
+    TextField(controller:label,decoration:InputDecoration(labelText:tr('عنوان بيانات التحويل','Account label'))),
+    TextField(controller:value,decoration:InputDecoration(labelText:tr('رقم الحساب / المحفظة','Account / wallet number'))),
+    TextField(controller:instructions,maxLines:4,decoration:InputDecoration(labelText:tr('تعليمات التحويل','Transfer instructions'))),
+    SwitchListTile(value:active,onChanged:(v)=>setDialogState(()=>active=v),title:Text(tr('إظهار للمستخدمين','Show to users'))),
+   ])),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))],
+  )));
+  if(ok==true){
+   if(name.text.trim().length<2||value.text.trim().length<3||instructions.text.trim().length<5){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('أكمل اسم الطريقة وبيانات التحويل والتعليمات.','Complete the method name, transfer details and instructions.'))));
+   }else{
+    final payload={'method_name':name.text.trim(),'account_label':label.text.trim(),'account_value':value.text.trim(),'instructions':instructions.text.trim(),'is_active':active,'updated_at':DateTime.now().toUtc().toIso8601String()};
+    try{if(method==null){payload['sort_order']=paymentMethods.length+1;await Supabase.instance.client.from('coin_payment_methods').insert(payload);}else{await Supabase.instance.client.from('coin_payment_methods').update(payload).eq('id',method['id']);}await load();}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+   }
+  }
+  name.dispose();label.dispose();value.dispose();instructions.dispose();
+ }
+ Future<void> previewCoinProof(Map<String,dynamic> request)async{
+  try{
+   final url=await Supabase.instance.client.storage.from('coin-payment-proofs').createSignedUrl(request['proof_path'].toString(),300);
+   if(!mounted)return;
+   await showDialog<void>(context:context,builder:(ctx)=>Dialog(backgroundColor:_panel,child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,children:[
+    Text(tr('إثبات الدفع','Payment proof'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
+    const SizedBox(height:10),InteractiveViewer(child:Image.network(url,errorBuilder:(_,__,___)=>Text(tr('تعذر عرض الصورة.','Could not display image.'),style:const TextStyle(color:Colors.white70)))),
+    TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close'))),
+   ]))));
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
+ Future<void> reviewCoinRequest(Map<String,dynamic> request,bool approve)async{
+  String note='';
+  if(!approve){
+   final controller=TextEditingController();
+   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('رفض طلب الشحن','Reject top-up request')),content:TextField(controller:controller,maxLines:3,decoration:InputDecoration(labelText:tr('سبب الرفض (إلزامي)','Rejection reason (required)'))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تأكيد الرفض','Confirm rejection')))]));
+   if(ok!=true||controller.text.trim().length<3){controller.dispose();return;}note=controller.text.trim();controller.dispose();
+  }else{
+   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تأكيد إضافة العملات','Confirm coin credit')),content:Text(tr('سيتم إضافة ','This will credit ')+request['coin_amount'].toString()+tr(' عملة إلى محفظة العضو.',' coins to the member wallet.')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('رجوع','Back'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('موافقة وإضافة','Approve and credit')))]));
+   if(ok!=true)return;
+  }
+  try{await Supabase.instance.client.rpc('review_coin_payment_request',params:{'p_request_id':request['id'],'p_approve':approve,'p_review_note':note});await load();if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(approve?tr('تمت الموافقة وإضافة العملات.','Approved and coins credited.'):tr('تم رفض الطلب.','Request rejected.'))));}
+  catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
  }
  Future<void> changeRole(Map<String,dynamic> m,String role)async{try{await Supabase.instance.client.rpc('set_member_role',params:{'p_user_id':m['user_id'],'p_role':role});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
  Future<void> changeReport(Map<String,dynamic> r,String status)async{try{await Supabase.instance.client.from('user_reports').update({'status':status,'resolved_at':status=='resolved'||status=='dismissed'?DateTime.now().toUtc().toIso8601String():null}).eq('id',r['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
@@ -945,6 +999,29 @@ class _AdminScreenState extends State<AdminScreen>{
                     ),
                   )),
                   const SizedBox(height: 18),
+                  Text(tr('طرق الدفع لشحن العملات','Coin payment methods'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canManage)Align(alignment:AlignmentDirectional.centerStart,child:FilledButton.icon(onPressed:()=>editPaymentMethod(),icon:const Icon(Icons.add),label:Text(tr('إضافة طريقة دفع','Add payment method')))),
+                  ...paymentMethods.map((m)=>Card(color:_panel,child:ListTile(
+                   title:Text((m['method_name']??'').toString()),
+                   subtitle:Text((m['account_label']??'').toString()+' • '+(m['account_value']??'').toString()+' • '+(m['is_active']==true?tr('فعالة','Active'):tr('متوقفة','Inactive')),style:const TextStyle(color:_muted)),
+                   trailing:canManage?IconButton(icon:const Icon(Icons.edit,color:_gold),onPressed:()=>editPaymentMethod(m)):null,
+                  ))),
+                  const SizedBox(height:18),
+                  Text(tr('طلبات شحن العملات','Coin top-up requests'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(coinRequests.isEmpty)Padding(padding:const EdgeInsets.all(12),child:Text(tr('لا توجد طلبات شحن.','No coin top-up requests.'))),
+                  ...coinRequests.map((r)=>Card(color:_panel,child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                   Text('\${r['coin_amount']} 💎 • \$\${(r['price_usd'] as num).toStringAsFixed(2)} • \${r['package_code']}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+                   Text('UID: \${r['user_id']} • \${r['status']}',style:const TextStyle(color:_muted,fontSize:10)),
+                   if((r['transfer_reference']??'').toString().isNotEmpty)Text(tr('رقم الحوالة: ','Transfer ref: ')+(r['transfer_reference']).toString(),style:const TextStyle(color:_muted,fontSize:11)),
+                   Row(children:[
+                    TextButton.icon(onPressed:()=>previewCoinProof(r),icon:const Icon(Icons.image_search,color:_gold),label:Text(tr('عرض الإثبات','View proof'))),
+                    const Spacer(),
+                    if(canManage&&r['status']=='pending')IconButton(onPressed:()=>reviewCoinRequest(r,false),icon:const Icon(Icons.close,color:Colors.redAccent),tooltip:tr('رفض','Reject')),
+                    if(canManage&&r['status']=='pending')IconButton(onPressed:()=>reviewCoinRequest(r,true),icon:const Icon(Icons.check_circle,color:Colors.greenAccent),tooltip:tr('موافقة وإضافة العملات','Approve and credit')),
+                   ]),
+                   if((r['review_note']??'').toString().isNotEmpty)Text((r['review_note']).toString(),style:const TextStyle(color:_muted,fontSize:11)),
+                  ])))),
+                  const SizedBox(height:18),
                   Text(tr('البلاغات', 'Reports'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   if (reports.isEmpty)
