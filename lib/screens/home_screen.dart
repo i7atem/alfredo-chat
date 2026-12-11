@@ -1549,6 +1549,7 @@ class _StoreScreenState extends State<StoreScreen>{
  bool loading=true,buying=false,walletUnavailable=false;
  int walletBalance=0;
  Set<String> ownedItemIds=<String>{};
+ Map<String,String> equippedSlots=<String,String>{};
  String query='';
  String category='all';
  String tr(String a,String b)=>widget.english?b:a;
@@ -1558,6 +1559,16 @@ class _StoreScreenState extends State<StoreScreen>{
   {'id':'room_background','ar':'خلفيات الغرف','en':'Room backgrounds'},
   {'id':'mic_frame','ar':'إطارات المايك','en':'Mic frames'},
   {'id':'post_background','ar':'خلفيات المنشورات','en':'Post backgrounds'},
+  {'id':'animated_profile_frame','ar':'إطارات متحركة','en':'Animated frames'},
+  {'id':'entrance_effect','ar':'الدخوليات الأسطورية','en':'Legendary entrances'},
+  {'id':'animated_name','ar':'الأسماء المتحركة','en':'Animated names'},
+  {'id':'identity_card','ar':'بطاقات الهوية','en':'Identity cards'},
+  {'id':'animated_room_background','ar':'خلفيات رومات متحركة','en':'Animated room themes'},
+  {'id':'achievement_badge','ar':'شارات الإنجاز','en':'Achievement badges'},
+  {'id':'mic_effect','ar':'مؤثرات المايك','en':'Mic effects'},
+  {'id':'seasonal_item','ar':'الموسميات المحدودة','en':'Seasonal limited items'},
+  {'id':'royal_bundle','ar':'المجموعات الملكية','en':'Royal bundles'},
+  {'id':'seasonal_gift','ar':'الهدايا الموسمية','en':'Seasonal gifts'},
  ];
  String itemName(Map<String,dynamic> item){final englishName=(item['name_en']??'').toString().trim();return widget.english&&englishName.isNotEmpty?englishName:item['name'].toString();}
 
@@ -1572,7 +1583,7 @@ class _StoreScreenState extends State<StoreScreen>{
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر تحميل كتالوج الهدايا.','Could not load the gift catalog.'))));
   }
   try{
-   final rows=await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price').eq('is_active',true).order('sort_order');
+   final rows=await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price,description,description_en,rarity,animation_key,is_limited,starts_at,ends_at,stock_limit,stock_sold,campaign_key').eq('is_active',true).order('sort_order');
    final available=List<Map<String,dynamic>>.from(rows).where((x)=>(x['coin_price'] as num?)!=null&&((x['coin_price'] as num).toInt()>0)).toList();
    if(mounted)setState(()=>storeItems=available);
   }catch(e){debugPrint('Store items load: $e');}
@@ -1586,12 +1597,32 @@ class _StoreScreenState extends State<StoreScreen>{
      walletUnavailable=false;
      ownedItemIds=List<Map<String,dynamic>>.from(inventory).map((x)=>x['item_id'].toString()).toSet();
     });
+    final loadout=await db.from('user_cosmetic_loadout').select('slot,item_id').eq('user_id',uid);
+    if(mounted)setState(()=>equippedSlots={for(final row in List<Map<String,dynamic>>.from(loadout)) row['slot'].toString():row['item_id'].toString()});
    }
   }catch(e){walletUnavailable=true;debugPrint('Store wallet/inventory load: $e');}
   if(mounted)setState(()=>loading=false);
  }
  List<Map<String,dynamic>> get visibleGifts=>gifts.where((g)=>g['name'].toString().toLowerCase().contains(query.trim().toLowerCase())).toList();
  List<Map<String,dynamic>> get visibleStoreItems=>storeItems.where((x)=>(category=='all'||x['category']==category)&&(x['name'].toString().toLowerCase().contains(query.trim().toLowerCase())||(x['name_en']??'').toString().toLowerCase().contains(query.trim().toLowerCase()))).toList();
+ String? itemSlot(Map<String,dynamic> item)=>switch(item['category']){
+  'profile_frame'||'animated_profile_frame'=>'profile_frame',
+  'entrance_effect'=>'entrance_effect',
+  'animated_name'=>'animated_name',
+  'identity_card'=>'identity_card',
+  'room_background'||'animated_room_background'=>'room_background',
+  'mic_frame'||'mic_effect'=>'mic_effect',
+  'achievement_badge'=>'achievement_badge',
+  _=>null,
+ };
+ Future<void> equipItem(Map<String,dynamic> item)async{
+  final slot=itemSlot(item);if(slot==null)return;
+  try{
+   await Supabase.instance.client.rpc('equip_store_item',params:{'p_item_id':item['id'],'p_slot':slot});
+   if(mounted)setState(()=>equippedSlots[slot]=item['id'].toString());
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تفعيل العنصر.','Cosmetic equipped.'))));
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
  Future<void> purchaseItem(Map<String,dynamic> item)async{
   if(buying||ownedItemIds.contains(item['id'].toString()))return;
   final price=(item['coin_price'] as num).toInt();
@@ -1604,7 +1635,8 @@ class _StoreScreenState extends State<StoreScreen>{
   if(ok!=true)return;
   setState(()=>buying=true);
   try{
-   await Supabase.instance.client.rpc('purchase_store_item',params:{'p_item_id':item['id']});
+   final advanced=<String>{'animated_profile_frame','entrance_effect','animated_name','identity_card','animated_room_background','achievement_badge','mic_effect','seasonal_item','royal_bundle','seasonal_gift'}.contains(item['category']);
+   await Supabase.instance.client.rpc(advanced?'purchase_advanced_store_item':'purchase_store_item',params:{'p_item_id':item['id']});
    await load();
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم الشراء وإضافة العنصر إلى مكتبتك.','Purchase complete. The item is now in your library.'))));
   }catch(e){
@@ -1726,7 +1758,16 @@ class _StoreScreenState extends State<StoreScreen>{
         final icon=switch(item['category']){
          'profile_frame'=>Icons.account_circle_rounded,
          'room_background'=>Icons.wallpaper_rounded,
-         'mic_frame'=>Icons.mic_rounded,
+         'mic_frame'||'mic_effect'=>Icons.mic_rounded,
+         'animated_profile_frame'=>Icons.auto_awesome_rounded,
+         'entrance_effect'=>Icons.bolt_rounded,
+         'animated_name'=>Icons.text_fields_rounded,
+         'identity_card'=>Icons.badge_rounded,
+         'animated_room_background'=>Icons.motion_photos_on_rounded,
+         'achievement_badge'=>Icons.military_tech_rounded,
+         'seasonal_item'=>Icons.calendar_month_rounded,
+         'seasonal_gift'=>Icons.redeem_rounded,
+         'royal_bundle'=>Icons.workspace_premium_rounded,
          _=>Icons.palette_rounded,
         };
         return Card(
@@ -1735,9 +1776,17 @@ class _StoreScreenState extends State<StoreScreen>{
          child:ListTile(
           leading:Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFF54208B),Color(0xFF210B42)]),border:Border.all(color:_gold.withOpacity(.6))),child:Icon(icon,color:_gold)),
           title:Text(itemName(item),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:12)),
-          subtitle:Text(item['coin_price'].toString()+' '+tr('عملة','coins'),style:const TextStyle(color:_gold,fontSize:11)),
+          subtitle:Text([
+            item['coin_price'].toString()+' '+tr('عملة','coins'),
+            ((widget.english?item['description_en']:item['description'])??'').toString(),
+            tr('الندرة: ','Rarity: ')+(item['rarity']??'common').toString(),
+            item['is_limited']==true?tr('عنصر محدود','Limited item'):'',
+            item['stock_limit']!=null?tr('المتبقي: ','Remaining: ')+(((item['stock_limit'] as num).toInt()-(item['stock_sold'] as num? ?? 0).toInt()).clamp(0,999999)).toString():'',
+          ].where((v)=>v.trim().isNotEmpty).join(' • '),maxLines:3,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_gold,fontSize:10,height:1.4)),
           trailing:ownedItemIds.contains(item['id'].toString())
-           ?Text(tr('مملوك','Owned'),style:const TextStyle(color:Colors.greenAccent,fontWeight:FontWeight.w900,fontSize:11))
+           ?(itemSlot(item)==null
+             ?Text(tr('مملوك','Owned'),style:const TextStyle(color:Colors.greenAccent,fontWeight:FontWeight.w900,fontSize:11))
+             :TextButton(onPressed:equippedSlots[itemSlot(item)]==item['id'].toString()?null:()=>equipItem(item),child:Text(equippedSlots[itemSlot(item)]==item['id'].toString()?tr('مفعّل','Equipped'):tr('تفعيل','Equip'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900,fontSize:11))))
            :FilledButton(
             onPressed:buying||walletUnavailable||walletBalance<(item['coin_price'] as num).toInt()?null:()=>purchaseItem(item),
             style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A),disabledBackgroundColor:Colors.white12,disabledForegroundColor:Colors.white54,padding:const EdgeInsets.symmetric(horizontal:14,vertical:8)),
