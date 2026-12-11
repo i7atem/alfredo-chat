@@ -9,6 +9,7 @@ import '../widgets/home_dashboard.dart' show HomeDashboard;
 import 'rooms_screen.dart';
 import 'community_screen.dart';
 import 'profile_screen.dart';
+import 'create_post_screen.dart';
 
 const _bg=AlfredoTokens.background,_panel=AlfredoTokens.surface,_purple=AlfredoTokens.primary,_gold=AlfredoTokens.gold,_muted=AlfredoTokens.textSecondary;
 
@@ -1113,9 +1114,11 @@ class AssetsScreen extends StatefulWidget {
 }
 
 class _AssetsScreenState extends State<AssetsScreen> {
-  bool loading = true;
-  int balance = 0;
+  bool loading = true, applying = false, walletUnavailable = false;
+  int balance = 0, vipLevel = 1;
   String selected = 'frames';
+  String profileFrame = 'default', roomBackground = 'aurora', micFrame = 'default';
+  String? ownedRoomId;
   List<Map<String,dynamic>> transactions = [], gifts = [];
   String tr(String a, String b) => widget.english ? b : a;
 
@@ -1128,15 +1131,26 @@ class _AssetsScreenState extends State<AssetsScreen> {
   ];
 
   static const List<Map<String,dynamic>> _visualAssets = [
-    {'id':'royal_gold','category':'frames','name':'الإطار الملكي','en':'Royal Gold','desc':'حواف ذهبية ملكية حول الصورة','enDesc':'Royal gold edging around your avatar','icon':Icons.workspace_premium_rounded,'colors':[Color(0xFFFFE7A3),Color(0xFF8A5415),Color(0xFFFFD978)]},
-    {'id':'amethyst','category':'frames','name':'إطار الجمشت','en':'Amethyst Frame','desc':'طوق بنفسجي مرصّع','enDesc':'A jeweled amethyst profile ring','icon':Icons.diamond_rounded,'colors':[Color(0xFFD8B8FF),Color(0xFF54258A),Color(0xFF9D6BDB)]},
-    {'id':'ice_blue','category':'frames','name':'إطار الجليد','en':'Ice Blue','desc':'إطار فضي بلمعة زرقاء','enDesc':'Silver frame with an icy blue shine','icon':Icons.ac_unit_rounded,'colors':[Color(0xFFE5F6FF),Color(0xFF286A9B),Color(0xFF8AD8FF)]},
-    {'id':'vip_crown','category':'badges','name':'شارة التاج','en':'Crown Badge','desc':'شارة مميزة بجانب الاسم','enDesc':'A premium emblem beside your name','icon':Icons.workspace_premium_rounded,'colors':[Color(0xFFFFE7A3),Color(0xFF9A6419),Color(0xFFFFD978)]},
-    {'id':'diamond_vip','category':'badges','name':'شارة الألماس','en':'Diamond VIP','desc':'شارة مستويات VIP','enDesc':'A VIP level diamond insignia','icon':Icons.diamond_rounded,'colors':[Color(0xFFE8F5FF),Color(0xFF426A9C),Color(0xFF9CE5FF)]},
-    {'id':'royal_room','category':'rooms','name':'ليلة ملكية','en':'Royal Night','desc':'خلفية بنفسجية داكنة للغرفة','enDesc':'A deep purple royal room backdrop','icon':Icons.nightlight_round,'colors':[Color(0xFF7139A6),Color(0xFF1A0C32),Color(0xFF090316)]},
-    {'id':'aurora_room','category':'rooms','name':'الشفق القطبي','en':'Aurora','desc':'ألوان متدرجة هادئة للغرفة','enDesc':'A calm aurora-inspired room theme','icon':Icons.wb_twilight_rounded,'colors':[Color(0xFF247B83),Color(0xFF172A53),Color(0xFF31134B)]},
-    {'id':'gold_post','category':'posts','name':'لمسة ذهبية','en':'Golden Touch','desc':'خلفية أنيقة للمنشورات','enDesc':'An elegant background for posts','icon':Icons.auto_awesome_rounded,'colors':[Color(0xFF8B672A),Color(0xFF2D1B27),Color(0xFF100B1C)]},
-    {'id':'purple_post','category':'posts','name':'ليلكي','en':'Lilac','desc':'خلفية بنفسجية ناعمة','enDesc':'A soft lilac post background','icon':Icons.palette_rounded,'colors':[Color(0xFF9867C5),Color(0xFF42245F),Color(0xFF160D26)]},
+    {'id':'royal_gold','category':'frames','name':'الإطار الملكي','en':'Royal Gold','desc':'إطار ذهبي حول صورتك الشخصية','enDesc':'A royal gold frame around your profile photo','applyType':'profile_frame','applyValue':'gold','icon':Icons.workspace_premium_rounded,'colors':[Color(0xFFFFE7A3),Color(0xFF8A5415),Color(0xFFFFD978)]},
+    {'id':'amethyst','category':'frames','name':'إطار الجمشت','en':'Amethyst Frame','desc':'إطار بنفسجي مرصّع','enDesc':'A jeweled amethyst profile ring','applyType':'profile_frame','applyValue':'purple','icon':Icons.diamond_rounded,'colors':[Color(0xFFD8B8FF),Color(0xFF54258A),Color(0xFF9D6BDB)]},
+    {'id':'ice_blue','category':'frames','name':'إطار الجليد','en':'Ice Blue','desc':'إطار فضي بلمعة زرقاء','enDesc':'Silver frame with an icy blue shine','applyType':'profile_frame','applyValue':'diamond','icon':Icons.ac_unit_rounded,'colors':[Color(0xFFE5F6FF),Color(0xFF286A9B),Color(0xFF8AD8FF)]},
+    {'id':'vip_crown','category':'badges','name':'شارة التاج','en':'Crown Badge','desc':'تظهر الشارة وفق مستوى VIP الفعلي لحسابك','enDesc':'Your badge reflects your real VIP level','icon':Icons.workspace_premium_rounded,'colors':[Color(0xFFFFE7A3),Color(0xFF9A6419),Color(0xFFFFD978)]},
+    {'id':'diamond_vip','category':'badges','name':'شارة الألماس','en':'Diamond VIP','desc':'شارة مستويات VIP، وليست تفعيل شراء','enDesc':'VIP level insignia, not a purchasable activation','icon':Icons.diamond_rounded,'colors':[Color(0xFFE8F5FF),Color(0xFF426A9C),Color(0xFF9CE5FF)]},
+    {'id':'aurora','category':'rooms','name':'الشفق القطبي','en':'Aurora','desc':'خلفية هادئة متدرجة للغرفة','enDesc':'A calm aurora room background','applyType':'room_background','applyValue':'aurora','icon':Icons.wb_twilight_rounded,'colors':[Color(0xFF247B83),Color(0xFF172A53),Color(0xFF31134B)]},
+    {'id':'mountains','category':'rooms','name':'الجبال','en':'Mountains','desc':'مشهد جبلي هادئ','enDesc':'A calm mountain landscape','applyType':'room_background','applyValue':'mountains','icon':Icons.landscape_rounded,'colors':[Color(0xFF78909C),Color(0xFF31434E),Color(0xFF18232C)]},
+    {'id':'night_sky','category':'rooms','name':'سماء الليل','en':'Night Sky','desc':'سماء ليلية عميقة','enDesc':'A deep night sky','applyType':'room_background','applyValue':'night_sky','icon':Icons.nights_stay_rounded,'colors':[Color(0xFF40527B),Color(0xFF17213D),Color(0xFF090F20)]},
+    {'id':'ocean','category':'rooms','name':'المحيط','en':'Ocean','desc':'درجات زرقاء بحرية','enDesc':'Ocean blue tones','applyType':'room_background','applyValue':'ocean','icon':Icons.waves_rounded,'colors':[Color(0xFF36A6C7),Color(0xFF14516D),Color(0xFF09263D)]},
+    {'id':'forest','category':'rooms','name':'الغابة','en':'Forest','desc':'خلفية خضراء طبيعية','enDesc':'A natural forest background','applyType':'room_background','applyValue':'forest','icon':Icons.forest_rounded,'colors':[Color(0xFF5E8B65),Color(0xFF244B39),Color(0xFF102B25)]},
+    {'id':'desert','category':'rooms','name':'الصحراء','en':'Desert','desc':'ألوان رملية دافئة','enDesc':'Warm desert colors','applyType':'room_background','applyValue':'desert','icon':Icons.wb_sunny_rounded,'colors':[Color(0xFFD4A66B),Color(0xFF80502D),Color(0xFF39251C)]},
+    {'id':'city','category':'rooms','name':'المدينة','en':'City','desc':'أضواء المدينة ليلاً','enDesc':'City lights at night','applyType':'room_background','applyValue':'city','icon':Icons.location_city_rounded,'colors':[Color(0xFF7E79A7),Color(0xFF34304D),Color(0xFF151322)]},
+    {'id':'purple','category':'rooms','name':'ليلة بنفسجية','en':'Purple Night','desc':'خلفية ملكية بنفسجية','enDesc':'A royal purple backdrop','applyType':'room_background','applyValue':'purple','icon':Icons.nightlight_round,'colors':[Color(0xFF7139A6),Color(0xFF1A0C32),Color(0xFF090316)]},
+    {'id':'lake','category':'rooms','name':'البحيرة','en':'Lake','desc':'انعكاسات مائية هادئة','enDesc':'Quiet water reflections','applyType':'room_background','applyValue':'lake','icon':Icons.water_rounded,'colors':[Color(0xFF7DA9A8),Color(0xFF355B66),Color(0xFF172E3C)]},
+    {'id':'galaxy','category':'rooms','name':'المجرة','en':'Galaxy','desc':'مشهد فضائي عميق','enDesc':'A deep galaxy scene','applyType':'room_background','applyValue':'galaxy','icon':Icons.auto_awesome_rounded,'colors':[Color(0xFF7753B8),Color(0xFF2C1D5C),Color(0xFF0D0A24)]},
+    {'id':'mic_gold','category':'rooms','name':'إطار مايك ذهبي','en':'Gold Mic Frame','desc':'إطار ذهبي لمقاعد المايك في غرفتك','enDesc':'Gold microphone-seat frame for your room','applyType':'mic_frame','applyValue':'gold','icon':Icons.mic_rounded,'colors':[Color(0xFFFFE7A3),Color(0xFF8A5415),Color(0xFFFFD978)]},
+    {'id':'mic_purple','category':'rooms','name':'إطار مايك بنفسجي','en':'Purple Mic Frame','desc':'إطار بنفسجي لمقاعد المايك في غرفتك','enDesc':'Purple microphone-seat frame for your room','applyType':'mic_frame','applyValue':'purple','icon':Icons.mic_rounded,'colors':[Color(0xFFD8B8FF),Color(0xFF54258A),Color(0xFF9D6BDB)]},
+    {'id':'mic_diamond','category':'rooms','name':'إطار مايك ألماسي','en':'Diamond Mic Frame','desc':'إطار ألماسي لمقاعد المايك في غرفتك','enDesc':'Diamond microphone-seat frame for your room','applyType':'mic_frame','applyValue':'diamond','icon':Icons.diamond_rounded,'colors':[Color(0xFFE5F6FF),Color(0xFF286A9B),Color(0xFF8AD8FF)]},
+    {'id':'gold_post','category':'posts','name':'لمسة ذهبية','en':'Golden Touch','desc':'خلفية ذهبية أنيقة لمنشورك القادم','enDesc':'An elegant gold background for your next post','applyType':'post_background','applyValue':'gold_post','icon':Icons.auto_awesome_rounded,'colors':[Color(0xFF8B672A),Color(0xFF2D1B27),Color(0xFF100B1C)]},
+    {'id':'purple_post','category':'posts','name':'ليلكي','en':'Lilac','desc':'خلفية بنفسجية ناعمة لمنشورك القادم','enDesc':'A soft lilac background for your next post','applyType':'post_background','applyValue':'purple_post','icon':Icons.palette_rounded,'colors':[Color(0xFF9867C5),Color(0xFF42245F),Color(0xFF160D26)]},
   ];
 
   @override void initState() { super.initState(); load(); }
@@ -1145,21 +1159,46 @@ class _AssetsScreenState extends State<AssetsScreen> {
     if (mounted) setState(() => loading = true);
     final db = Supabase.instance.client;
     final uid = db.auth.currentUser?.id;
+    var nextBalance = 0, nextVip = 1;
+    var nextFrame = 'default', nextBackground = 'aurora', nextMicFrame = 'default';
+    String? nextRoomId;
+    var nextWalletUnavailable = false;
+    var nextTransactions = <Map<String,dynamic>>[];
+    var nextGifts = <Map<String,dynamic>>[];
     if (uid != null) {
       try {
+        final p = await db.from('profiles').select('profile_frame,vip_level').eq('id', uid).single();
+        nextFrame = (p['profile_frame'] ?? 'default').toString();
+        nextVip = (p['vip_level'] as num?)?.toInt() ?? 1;
+      } catch (e) { debugPrint('Asset profile load: $e'); }
+      try {
+        final room = await db.from('rooms').select('id,background_key,mic_frame').eq('owner_id', uid).maybeSingle();
+        if (room != null) {
+          nextRoomId = room['id']?.toString();
+          nextBackground = (room['background_key'] ?? 'aurora').toString();
+          nextMicFrame = (room['mic_frame'] ?? 'default').toString();
+        }
+      } catch (e) { debugPrint('Asset room load: $e'); }
+      try {
         final w = await db.from('wallet_accounts').select('balance').eq('user_id', uid).maybeSingle();
-        if (mounted) balance = (w?['balance'] as num?)?.toInt() ?? 0;
-      } catch (_) {}
+        nextBalance = (w?['balance'] as num?)?.toInt() ?? 0;
+      } catch (e) { nextWalletUnavailable = true; debugPrint('Asset wallet load: $e'); }
       try {
         final rows = await db.from('wallet_transactions').select('amount,transaction_type,description,created_at').eq('user_id', uid).order('created_at', ascending: false).limit(30);
-        if (mounted) transactions = List<Map<String,dynamic>>.from(rows);
-      } catch (_) {}
+        nextTransactions = List<Map<String,dynamic>>.from(rows);
+      } catch (e) { debugPrint('Asset transactions load: $e'); }
     }
     try {
       final rows = await db.from('gifts').select('id,name,coin_price').eq('is_active', true).order('sort_order');
-      if (mounted) gifts = List<Map<String,dynamic>>.from(rows);
-    } catch (_) {}
-    if (mounted) setState(() => loading = false);
+      nextGifts = List<Map<String,dynamic>>.from(rows);
+    } catch (e) { debugPrint('Asset gifts load: $e'); }
+    if (!mounted) return;
+    setState(() {
+      balance = nextBalance; vipLevel = nextVip; profileFrame = nextFrame;
+      roomBackground = nextBackground; micFrame = nextMicFrame; ownedRoomId = nextRoomId;
+      walletUnavailable = nextWalletUnavailable; transactions = nextTransactions; gifts = nextGifts;
+      loading = false;
+    });
   }
 
   List<Map<String,dynamic>> get visibleAssets {
@@ -1167,8 +1206,7 @@ class _AssetsScreenState extends State<AssetsScreen> {
       return gifts.map((g) => <String,dynamic>{
         'id':g['id'], 'category':'gifts', 'name':g['name'], 'en':g['name'],
         'desc':tr('هدية من كتالوج Alfredo','Gift from the Alfredo catalog'),
-        'enDesc':'Gift from the Alfredo catalog',
-        'icon':Icons.card_giftcard_rounded,
+        'enDesc':'Gift from the Alfredo catalog', 'icon':Icons.card_giftcard_rounded,
         'colors':[const Color(0xFFFFD978),const Color(0xFF7A3F8C),const Color(0xFF32105F)],
         'price':g['coin_price'],
       }).toList();
@@ -1176,8 +1214,55 @@ class _AssetsScreenState extends State<AssetsScreen> {
     return _visualAssets.where((a) => a['category'] == selected).toList();
   }
 
+  bool isActive(Map<String,dynamic> asset) {
+    final type = asset['applyType']?.toString(), value = asset['applyValue']?.toString();
+    if (type == 'profile_frame') return profileFrame == value;
+    if (type == 'room_background') return roomBackground == value;
+    if (type == 'mic_frame') return micFrame == value;
+    return false;
+  }
+
+  Future<void> applyAsset(Map<String,dynamic> asset, BuildContext sheetContext) async {
+    final type = asset['applyType']?.toString();
+    final value = asset['applyValue']?.toString();
+    if (type == null || value == null) return;
+    if (type == 'post_background') {
+      Navigator.pop(sheetContext);
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => CreatePostScreen(english: widget.english, initialBackground: value)));
+      return;
+    }
+    if ((type == 'room_background' || type == 'mic_frame') && ownedRoomId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('لازم تكون مالك غرفة حتى تطبق هذا العنصر.','You need to own a room to apply this item.'))));
+      return;
+    }
+    if (applying) return;
+    setState(() => applying = true);
+    try {
+      final db = Supabase.instance.client;
+      final uid = db.auth.currentUser!.id;
+      if (type == 'profile_frame') {
+        await db.from('profiles').update({'profile_frame': value}).eq('id', uid);
+        if (mounted) setState(() => profileFrame = value);
+      } else if (type == 'room_background') {
+        await db.from('rooms').update({'background_key': value}).eq('id', ownedRoomId!).eq('owner_id', uid);
+        if (mounted) setState(() => roomBackground = value);
+      } else if (type == 'mic_frame') {
+        await db.from('rooms').update({'mic_frame': value}).eq('id', ownedRoomId!).eq('owner_id', uid);
+        if (mounted) setState(() => micFrame = value);
+      }
+      if (sheetContext.mounted) Navigator.pop(sheetContext);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('تم تطبيق العنصر وحفظه.','Item applied and saved.'))));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('تعذر تطبيق العنصر: ', 'Could not apply item: ') + e.toString())));
+    } finally {
+      if (mounted) setState(() => applying = false);
+    }
+  }
+
   void previewAsset(Map<String,dynamic> asset) {
     final colors = (asset['colors'] as List).cast<Color>();
+    final type = asset['applyType']?.toString();
+    final canApply = type != null && (type == 'profile_frame' || type == 'post_background' || ownedRoomId != null);
     showModalBottomSheet<void>(
       context: context, backgroundColor: Colors.transparent,
       builder: (ctx) => Directionality(
@@ -1197,9 +1282,17 @@ class _AssetsScreenState extends State<AssetsScreen> {
             const SizedBox(height:7),
             Text(widget.english ? asset['enDesc'].toString() : asset['desc'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70)),
             if(asset['price']!=null) Padding(padding:const EdgeInsets.only(top:10),child:Text(asset['price'].toString()+' '+tr('عملة','coins'),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))),
+            if(asset['category']=='badges') Padding(padding:const EdgeInsets.only(top:10),child:Text('VIP ' + vipLevel.toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900))),
+            if(type=='room_background' && ownedRoomId==null) Padding(padding:const EdgeInsets.only(top:10),child:Text(tr('تحتاج إلى امتلاك غرفة لتطبيق الخلفية.','You need to own a room to apply this background.'),style:const TextStyle(color:Colors.white54,fontSize:11))),
             const SizedBox(height:16),
-            Text(tr('معاينة من مكتبة الأصول. التفعيل والشراء يجيان ضمن المرحلة المخصصة لهما.','Library preview. Activation and purchases will be enabled in their dedicated phase.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white54,fontSize:11,height:1.5)),
-            const SizedBox(height:12),
+            if (canApply) SizedBox(width:double.infinity,child:FilledButton.icon(
+              onPressed: applying ? null : () => applyAsset(asset, ctx),
+              icon: Icon(isActive(asset)?Icons.check_circle:Icons.auto_awesome_rounded),
+              label: Text(isActive(asset)?tr('مُطبق حالياً','Currently applied'):type=='post_background'?tr('استخدمها بمنشور','Use in a post'):tr('تطبيق وحفظ','Apply and save')),
+              style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24123B)),
+            )),
+            if (!canApply) Text(tr('هذه معاينة فقط. الشارات تعتمد على مستوى VIP الحقيقي، والهدايا تُرسل من داخل الغرفة.','Preview only. Badges follow your real VIP level, and gifts are sent from inside a room.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white54,fontSize:11,height:1.5)),
+            const SizedBox(height:8),
             OutlinedButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق المعاينة','Close preview'))),
           ]),
         ),
@@ -1209,23 +1302,24 @@ class _AssetsScreenState extends State<AssetsScreen> {
 
   Widget assetCard(Map<String,dynamic> asset) {
     final colors = (asset['colors'] as List).cast<Color>();
+    final active = isActive(asset);
     return InkWell(
       onTap:()=>previewAsset(asset),borderRadius:BorderRadius.circular(18),
       child:Container(
         padding:const EdgeInsets.all(11),
-        decoration:BoxDecoration(color:const Color(0xFF1A0D2D),borderRadius:BorderRadius.circular(18),border:Border.all(color:_gold.withOpacity(.22))),
+        decoration:BoxDecoration(color:const Color(0xFF1A0D2D),borderRadius:BorderRadius.circular(18),border:Border.all(color:active?_gold:_gold.withOpacity(.22),width:active?1.7:1)),
         child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Expanded(child:Container(width:double.infinity,decoration:BoxDecoration(
             borderRadius:BorderRadius.circular(13),gradient:LinearGradient(colors:colors,begin:Alignment.topLeft,end:Alignment.bottomRight),
           ),child:Stack(children:[
-            PositionedDirectional(top:8,end:8,child:Icon(Icons.auto_awesome_rounded,color:Colors.white.withOpacity(.5),size:17)),
+            PositionedDirectional(top:8,end:8,child:Icon(active?Icons.check_circle:Icons.auto_awesome_rounded,color:Colors.white.withOpacity(.8),size:17)),
             Center(child:Icon(asset['icon'] as IconData,color:Colors.white,size:37)),
           ]))),
           const SizedBox(height:9),
           Text(widget.english?asset['en'].toString():asset['name'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:11)),
           const SizedBox(height:4),
           Row(children:[
-            Expanded(child:Text(asset['price']==null?tr('معاينة','Preview'):asset['price'].toString()+' 💎',style:const TextStyle(color:_gold,fontSize:10,fontWeight:FontWeight.bold))),
+            Expanded(child:Text(active?tr('مُطبق','Applied'):asset['price']==null?tr('معاينة / تطبيق','Preview / Apply'):asset['price'].toString()+' 💎',style:TextStyle(color:active?_gold:Colors.white70,fontSize:10,fontWeight:FontWeight.bold))),
             const Icon(Icons.visibility_outlined,color:_gold,size:15),
           ]),
         ]),
@@ -1246,7 +1340,7 @@ class _AssetsScreenState extends State<AssetsScreen> {
             const Icon(Icons.diamond_rounded,color:_gold,size:34),const SizedBox(width:12),
             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Text(tr('رصيد العملات','Coin balance'),style:const TextStyle(color:Colors.white70,fontSize:11)),
-              const SizedBox(height:4),Text(balance.toString(),style:const TextStyle(fontSize:28,fontWeight:FontWeight.w900,color:_gold)),
+              const SizedBox(height:4),Text(walletUnavailable?tr('غير متاح حالياً','Unavailable'):balance.toString(),style:const TextStyle(fontSize:28,fontWeight:FontWeight.w900,color:_gold)),
             ])),
             FilledButton.icon(
               onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('الشحن سيُفعّل في مرحلة نظام الشراء.','Top-ups will be enabled in the purchase-system phase.')))),
@@ -1258,7 +1352,7 @@ class _AssetsScreenState extends State<AssetsScreen> {
         const SizedBox(height:20),
         Text(tr('استكشف مكتبة Alfredo','Explore the Alfredo library'),style:const TextStyle(color:_gold,fontSize:17,fontWeight:FontWeight.w900)),
         const SizedBox(height:5),
-        Text(tr('إطارات وشارات وزخارف وخلفيات وهدايا، بتصميم متناسق مع هوية التطبيق.','Frames, badges, room themes, post backgrounds and gifts in Alfredo style.'),style:const TextStyle(color:Colors.white60,fontSize:11,height:1.5)),
+        Text(tr('طبّق إطار ملفك، وخلفية غرفتك وإطار المايك، أو اختر خلفية لمنشورك القادم.','Apply your profile frame, room background and mic frame, or choose a background for your next post.'),style:const TextStyle(color:Colors.white60,fontSize:11,height:1.5)),
         const SizedBox(height:14),
         SizedBox(height:40,child:ListView(scrollDirection:Axis.horizontal,children:_categories.map((cat)=>Padding(
           padding:const EdgeInsetsDirectional.only(end:7),
