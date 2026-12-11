@@ -26,6 +26,7 @@ class HomeDashboard extends StatefulWidget {
     required this.onNotifications,
     required this.onLanguage,
     required this.onVip,
+    required this.onStore,
     required this.onRefresh,
     required this.onCommunity,
     required this.onProfile,
@@ -38,7 +39,7 @@ class HomeDashboard extends StatefulWidget {
   final bool loading;
   final VoidCallback onOpenRooms, onGames, onProfile;
   final Future<void> Function(Map<String, dynamic>) onOpenRoom;
-  final VoidCallback onSearch, onMessages, onNotifications, onLanguage, onVip, onCommunity;
+  final VoidCallback onSearch, onMessages, onNotifications, onLanguage, onVip, onStore, onCommunity;
   final Future<void> Function(Map<String, dynamic>) onMember;
   final Future<void> Function() onRefresh;
 
@@ -150,7 +151,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   Expanded(child: _quickTile(
                     icon: Icons.shopping_bag_rounded,
                     title: tr('المتجر','Store'),
-                    onTap: widget.onVip,
+                    onTap: widget.onStore,
                   )),
                 ],
               ),
