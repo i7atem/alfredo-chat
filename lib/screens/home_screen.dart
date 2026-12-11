@@ -251,6 +251,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     onNotifications:openNotifications,
     onLanguage:toggleLanguage,
     onVip:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en))),
+    onStore:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StoreScreen(english:en))),
     onRefresh:loadAll,
     onCommunity:openCommunity,
     onProfile:()=>changeTab(0),
@@ -1136,6 +1137,124 @@ class _SettingsScreenState extends State<SettingsScreen>{
  Future<void> save()async{setState(()=>saving=true);try{await AppDataService.instance.updatePreferences(theme:theme,language:english?'en':'ar');await Supabase.instance.client.from('profiles').update({'notifications_enabled':notifications,'sound_effects_enabled':sounds,'show_online_status':showOnline,'private_profile':privateProfile}).eq('id',Supabase.instance.client.auth.currentUser!.id);appThemeMode.value=theme=='light'?ThemeMode.light:theme=='system'?ThemeMode.system:ThemeMode.dark;if(mounted)Navigator.pop(context,english);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>saving=false);}}
  @override Widget build(BuildContext context)=>Directionality(textDirection:english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:Text(tr('الإعدادات','Settings'))),body:ListView(padding:const EdgeInsets.all(18),children:[Text(tr('المظهر','Appearance'),style:const TextStyle(fontWeight:FontWeight.bold)),RadioListTile<String>(value:'dark',groupValue:theme,title:Text(tr('الوضع الداكن','Dark mode')),onChanged:(v){setState(()=>theme=v!);appThemeMode.value=theme=='light'?ThemeMode.light:theme=='system'?ThemeMode.system:ThemeMode.dark;}),RadioListTile<String>(value:'light',groupValue:theme,title:Text(tr('الوضع الفاتح','Light mode')),onChanged:(v){setState(()=>theme=v!);appThemeMode.value=theme=='light'?ThemeMode.light:theme=='system'?ThemeMode.system:ThemeMode.dark;}),RadioListTile<String>(value:'system',groupValue:theme,title:Text(tr('حسب الجهاز','System default')),onChanged:(v){setState(()=>theme=v!);appThemeMode.value=theme=='light'?ThemeMode.light:theme=='system'?ThemeMode.system:ThemeMode.dark;}),const Divider(),Text(tr('اللغة','Language'),style:const TextStyle(fontWeight:FontWeight.bold)),SwitchListTile(value:english,onChanged:(v)=>setState(()=>english=v),title:Text(english?'English':'العربية')),const Divider(),Text(tr('الخصوصية والإشعارات','Privacy and notifications'),style:const TextStyle(fontWeight:FontWeight.bold)),SwitchListTile(value:notifications,onChanged:(v)=>setState(()=>notifications=v),title:Text(tr('الإشعارات','Notifications'))),SwitchListTile(value:sounds,onChanged:(v)=>setState(()=>sounds=v),title:Text(tr('المؤثرات الصوتية','Sound effects'))),SwitchListTile(value:showOnline,onChanged:(v)=>setState(()=>showOnline=v),title:Text(tr('إظهار حالة الاتصال','Show online status'))),SwitchListTile(value:privateProfile,onChanged:(v)=>setState(()=>privateProfile=v),title:Text(tr('حساب خاص','Private profile'))),FilledButton(onPressed:saving?null:save,child:Text(tr('حفظ الإعدادات','Save settings')))])));
 }
+
+class StoreScreen extends StatefulWidget {
+ const StoreScreen({super.key,required this.english});
+ final bool english;
+ @override State<StoreScreen> createState()=>_StoreScreenState();
+}
+class _StoreScreenState extends State<StoreScreen>{
+ List<Map<String,dynamic>> gifts=[];
+ bool loading=true;
+ String query='';
+ String category='all';
+ String tr(String a,String b)=>widget.english?b:a;
+ static const _gold=Color(0xFFFFD166),_purple=Color(0xFF9333EA);
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{
+  if(mounted)setState(()=>loading=true);
+  try{
+   final rows=await Supabase.instance.client.from('gifts').select('id,name,coin_price,is_active,sort_order').eq('is_active',true).order('sort_order');
+   if(mounted)setState(()=>gifts=List<Map<String,dynamic>>.from(rows));
+  }catch(e){
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر تحميل كتالوج الهدايا.','Could not load the gift catalog.'))));
+  }finally{if(mounted)setState(()=>loading=false);}
+ }
+ List<Map<String,dynamic>> get visibleGifts=>gifts.where((g)=>g['name'].toString().toLowerCase().contains(query.trim().toLowerCase())).toList();
+ void openGift(Map<String,dynamic> gift){
+  showModalBottomSheet<void>(context:context,backgroundColor:Colors.transparent,isScrollControlled:true,builder:(ctx)=>Directionality(
+   textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
+   child:Container(
+    padding:const EdgeInsets.fromLTRB(20,18,20,26),
+    decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF35105F),Color(0xFF170A2E),Color(0xFF090316)]),borderRadius:BorderRadius.vertical(top:Radius.circular(28)),border:Border(top:BorderSide(color:Color(0xFFC084FC),width:1.2))),
+    child:Column(mainAxisSize:MainAxisSize.min,children:[
+     Container(width:46,height:4,decoration:BoxDecoration(color:const Color(0xFFB58CFF),borderRadius:BorderRadius.circular(8))),
+     const SizedBox(height:18),
+     Container(width:76,height:76,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)]),boxShadow:[BoxShadow(color:_gold.withOpacity(.25),blurRadius:20)]),child:const Icon(Icons.card_giftcard_rounded,size:38,color:Color(0xFF24160A))),
+     const SizedBox(height:12),
+     Text(gift['name'].toString(),style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900)),
+     const SizedBox(height:6),
+     Text('${gift['coin_price']} ${tr('عملة','coins')}',style:const TextStyle(color:_gold,fontWeight:FontWeight.w800)),
+     const SizedBox(height:12),
+     Text(tr('تقدر ترسل هذه الهدية إلى أحد أعضاء المجتمع من داخل الغرفة الصوتية.','You can send this gift to a community member from inside a voice room.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,height:1.5)),
+     const SizedBox(height:18),
+     SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>Navigator.pop(ctx),style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14)),padding:const EdgeInsets.symmetric(vertical:14)),child:Text(tr('تمام','Got it'),style:const TextStyle(fontWeight:FontWeight.w900)))),
+    ]),
+   ),
+  ));
+ }
+ @override Widget build(BuildContext context){
+  final shown=visibleGifts;
+  return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
+   backgroundColor:const Color(0xFF090316),
+   appBar:AppBar(backgroundColor:const Color(0xFF130629),foregroundColor:Colors.white,elevation:0,title:Text(tr('متجر Alfredo','Alfredo Store'),style:const TextStyle(fontWeight:FontWeight.w900)),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded,color:_gold))]),
+   body:Container(
+    decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF2E1065),Color(0xFF130629),Color(0xFF090316)],stops:[0,.42,1])),
+    child:RefreshIndicator(color:_gold,onRefresh:load,child:ListView(
+     padding:const EdgeInsets.fromLTRB(16,14,16,28),
+     children:[
+      Container(
+       padding:const EdgeInsets.all(18),
+       decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF54208B),Color(0xFF210B42),Color(0xFF10051F)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xB8C084FC)),boxShadow:[BoxShadow(color:_purple.withOpacity(.25),blurRadius:22)]),
+       child:Row(children:[
+        Container(width:62,height:62,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)]),boxShadow:[BoxShadow(color:_gold.withOpacity(.3),blurRadius:16)]),child:const Icon(Icons.workspace_premium_rounded,size:34,color:Color(0xFF24160A))),
+        const SizedBox(width:13),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+         Text(tr('ارتقِ بعالمك','Upgrade your world'),style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
+         const SizedBox(height:4),
+         Text(tr('مستويات VIP ومكافآت حصرية','VIP levels and exclusive rewards'),style:const TextStyle(color:Color(0xFFE9D5FF),fontSize:11)),
+         const SizedBox(height:10),
+         Align(alignment:AlignmentDirectional.centerStart,child:FilledButton(
+          onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:widget.english))),
+          style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A),padding:const EdgeInsets.symmetric(horizontal:17,vertical:9),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),
+          child:Text(tr('استكشف VIP','Explore VIP'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:11)),
+         )),
+        ])),
+       ]),
+      ),
+      const SizedBox(height:22),
+      Row(children:[Expanded(child:Text(tr('كتالوج الهدايا','Gift catalog'),style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900))),Text('${gifts.length} ${tr('هدية متاحة','available gifts')}',style:const TextStyle(color:Color(0xFFD8B4FE),fontSize:10))]),
+      const SizedBox(height:12),
+      TextField(
+       onChanged:(v)=>setState(()=>query=v),
+       style:const TextStyle(color:Colors.white),
+       decoration:InputDecoration(
+        hintText:tr('ابحث عن هدية...','Search gifts...'),hintStyle:const TextStyle(color:Color(0xFFAA98C8)),
+        prefixIcon:const Icon(Icons.search_rounded,color:_gold),filled:true,fillColor:const Color(0xD9170A2E),
+        contentPadding:const EdgeInsets.symmetric(vertical:13),
+        enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:const BorderSide(color:Color(0x887C3AED))),
+        focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:const BorderSide(color:_gold,width:1.3)),
+       ),
+      ),
+      const SizedBox(height:14),
+      if(loading)const Padding(padding:EdgeInsets.all(30),child:Center(child:CircularProgressIndicator(color:_gold)))
+      else if(shown.isEmpty)Padding(padding:const EdgeInsets.all(28),child:Center(child:Text(tr('ماكو هدايا مطابقة حالياً.','No matching gifts found.'),style:const TextStyle(color:Colors.white70))))
+      else GridView.builder(
+       shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:shown.length,
+       gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:.78),
+       itemBuilder:(context,index){
+        final g=shown[index];
+        return Material(color:Colors.transparent,child:InkWell(borderRadius:BorderRadius.circular(18),onTap:()=>openGift(g),child:Ink(
+         decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xE6291252),Color(0xF20D061B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x887C3AED)),boxShadow:[BoxShadow(color:_purple.withOpacity(.16),blurRadius:13)]),
+         child:Padding(padding:const EdgeInsets.all(9),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+          Container(width:48,height:48,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B),Color(0xFFB7791F)]),boxShadow:[BoxShadow(color:_gold.withOpacity(.2),blurRadius:12)]),child:const Icon(Icons.card_giftcard_rounded,color:Color(0xFF24160A),size:24)),
+          const SizedBox(height:9),
+          Text(g['name'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800)),
+          const SizedBox(height:5),
+          Text('${g['coin_price']} ${tr('عملة','coins')}',maxLines:1,style:const TextStyle(color:_gold,fontSize:9,fontWeight:FontWeight.w800)),
+          const SizedBox(height:7),
+          Text(tr('تفاصيل','Details'),style:const TextStyle(color:Color(0xFFD8B4FE),fontSize:9,fontWeight:FontWeight.w700)),
+         ])),
+        )));
+       },
+      ),
+      const SizedBox(height:16),
+      Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(15),border:Border.all(color:const Color(0x557C3AED))),child:Row(children:[const Icon(Icons.info_outline_rounded,color:_gold,size:18),const SizedBox(width:9),Expanded(child:Text(tr('شراء المنتجات والاشتراكات غير متاح بعد. عرض الهدايا هنا للمعاينة، وإرسالها يتم من داخل الغرف.','Product purchases and subscriptions are not available yet. Gifts are shown for preview and can be sent from inside rooms.'),style:const TextStyle(color:Colors.white60,fontSize:10,height:1.4)))])),
+     ],
+    )),
+   ),
+  ));
+ }
 
 class VipScreen extends StatefulWidget{
  const VipScreen({super.key,required this.english,this.showSupport=false});
