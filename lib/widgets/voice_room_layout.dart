@@ -75,10 +75,9 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with TickerProviderSt
   }
   @override void didUpdateWidget(covariant VoiceRoomLayout oldWidget){
     super.didUpdateWidget(oldWidget);
-    final wasAnimated=(oldWidget.room['background_key']??'').toString().startsWith('room_animated_');
     final isAnimated=(widget.room['background_key']??'').toString().startsWith('room_animated_');
-    if(isAnimated&&!wasAnimated&&!_backgroundMotion.isAnimating)_backgroundMotion.repeat(reverse:true);
-    if(!isAnimated&&wasAnimated){_backgroundMotion.stop();_backgroundMotion.value=0;}
+    if(isAnimated&&!_backgroundMotion.isAnimating)_backgroundMotion.repeat(reverse:true);
+    if(!isAnimated&&_backgroundMotion.isAnimating){_backgroundMotion.stop();_backgroundMotion.value=0;}
     final next=widget.members.map((m)=>m['user_id']?.toString()??'').where((id)=>id.isNotEmpty).toSet();
     final joined=next.difference(_knownMemberIds);
     _knownMemberIds=next;
