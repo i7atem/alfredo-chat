@@ -361,7 +361,8 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
   Widget _ludo(Map<String,dynamic> s,int turn,bool mine,Map<String,dynamic> game){
     final ps=List<Map<String,dynamic>>.from((s['players'] as List).map((x)=>Map<String,dynamic>.from(x)));final me=ps.indexWhere((x)=>x['user_id']==widget.userId);final dice=(s['dice'] as num?)?.toInt();
     const playerColors=[Color(0xFFE34D63),Color(0xFF38C98A),Color(0xFF4C8DFF),Color(0xFFFFD34D)];
-    final canMove=dice!=null&&List<int>.from(ps[me]['tokens'] as List).any((pos)=>pos<0?dice==6:pos+dice<=57);
+    final rolledDice=dice??0;
+    final canMove=dice!=null&&List<int>.from(ps[me]['tokens'] as List).any((pos)=>pos<0?rolledDice==6:pos+rolledDice<=57);
     return panel([Text(tr('لوحة لودو','Ludo board'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),
       for(var p=0;p<ps.length;p++)Container(margin:const EdgeInsets.only(top:7),padding:const EdgeInsets.all(9),decoration:BoxDecoration(color:Colors.black26,borderRadius:BorderRadius.circular(12)),child:Row(children:[
         Container(width:9,height:34,decoration:BoxDecoration(color:playerColors[p%4],borderRadius:BorderRadius.circular(6))),const SizedBox(width:8),
