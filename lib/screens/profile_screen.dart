@@ -17,6 +17,8 @@ class ProfileScreen extends StatelessWidget {
     final avatar=profile['avatar_url']?.toString(),cover=profile['cover_url']?.toString();
     final code=(profile['user_code']??'').toString(),bio=(profile['bio']??'').toString().trim();
     final vip=(progress['vip_level'] as num?)?.toInt()??1,level=(progress['support_level'] as num?)?.toInt()??1;
+    final frame=(profile['profile_frame']??'default').toString();
+    final frameColor=switch(frame){'gold'=>gold,'purple'=>purple,'diamond'=>const Color(0xFF7BD9FF),_=>vip>1?gold:purple};
     final points=(progress['support_points'] as num?)?.toInt()??0;
     return Directionality(textDirection:english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
       backgroundColor:Theme.of(context).scaffoldBackgroundColor,
@@ -31,7 +33,7 @@ class ProfileScreen extends StatelessWidget {
           ]))),
         SliverToBoxAdapter(child:Transform.translate(offset:const Offset(0,-32),child:Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
-            GestureDetector(onTap:onEdit,child:Container(padding:const EdgeInsets.all(4),decoration:BoxDecoration(shape:BoxShape.circle,color:Theme.of(context).scaffoldBackgroundColor,border:Border.all(color:gold,width:2),boxShadow:[BoxShadow(color:purple.withOpacity(.3),blurRadius:20)]),child:RoyalAvatarFrame(size:100,accent:gold,child:avatar!=null&&avatar.isNotEmpty?Image.network(avatar,width:100,height:100,fit:BoxFit.cover,errorBuilder:(_,__,___)=>_avatar()):_avatar()))),
+            GestureDetector(onTap:onEdit,child:Container(padding:const EdgeInsets.all(4),decoration:BoxDecoration(shape:BoxShape.circle,color:Theme.of(context).scaffoldBackgroundColor,border:Border.all(color:frameColor,width:2),boxShadow:[BoxShadow(color:frameColor.withOpacity(.3),blurRadius:20)]),child:RoyalAvatarFrame(size:100,accent:frameColor,child:avatar!=null&&avatar.isNotEmpty?Image.network(avatar,width:100,height:100,fit:BoxFit.cover,errorBuilder:(_,__,___)=>_avatar()):_avatar()))),
             const Spacer(),Padding(padding:const EdgeInsets.only(bottom:8),child:FilledButton.tonalIcon(onPressed:onEdit,icon:const Icon(Icons.edit_rounded,size:17),label:Text(tr('تعديل الملف','Edit profile')),style:FilledButton.styleFrom(foregroundColor:gold,backgroundColor:purple.withOpacity(.18),side:BorderSide(color:gold.withOpacity(.5))))),
           ]),
           const SizedBox(height:10),Text(accountName,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:25,fontWeight:FontWeight.w900)),
