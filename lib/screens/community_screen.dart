@@ -54,13 +54,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
   ));
   Widget _heading(String a,String b)=>Padding(padding:const EdgeInsets.only(top:16,bottom:12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),Text(b,style:TextStyle(color:Theme.of(context).colorScheme.onSurface.withOpacity(.6),fontSize:11))]));
   Widget _empty(String s)=>Padding(padding:const EdgeInsets.all(20),child:Text(s,textAlign:TextAlign.center));
-  Widget _banner(Map<String,dynamic> b)=>Container(margin:const EdgeInsets.only(bottom:14),clipBehavior:Clip.antiAlias,decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),color:const Color(0xFF211638)),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+  Widget _banner(Map<String,dynamic> b)=>Container(margin:const EdgeInsets.only(bottom:14),clipBehavior:Clip.antiAlias,decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),color:const AlfredoTokens.surface),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     SizedBox(height:190,child:Stack(fit:StackFit.expand,children:[
       Image.network(b['image_url'].toString(),fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:AlfredoTokens.surfaceElevated,child:Icon(Icons.image_not_supported,color:Colors.white))),
       const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0xE6000000)]))),
       Positioned(left:14,right:14,bottom:14,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(b['title'].toString(),style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900)),Text((b['caption']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white))]))
     ])),
-    Padding(padding:const EdgeInsets.all(13),child:Row(children:[const Icon(Icons.event,color:Color(0xFFFFD36E)),const SizedBox(width:5),Expanded(child:Text(DateTime.tryParse(b['event_at']?.toString()??'')?.toLocal().toString().substring(0,16)??'',style:const TextStyle(color:Colors.white70,fontSize:11))),const Icon(Icons.place,color:Color(0xFF35D7C0)),Flexible(child:Text((b['venue']??'').toString(),style:const TextStyle(color:Colors.white70,fontSize:11),maxLines:1,overflow:TextOverflow.ellipsis))]))
+    Padding(padding:const EdgeInsets.all(13),child:Row(children:[const Icon(Icons.event,color:AlfredoTokens.gold),const SizedBox(width:5),Expanded(child:Text(DateTime.tryParse(b['event_at']?.toString()??'')?.toLocal().toString().substring(0,16)??'',style:const TextStyle(color:Colors.white70,fontSize:11))),const Icon(Icons.place,color:AlfredoTokens.gold),Flexible(child:Text((b['venue']??'').toString(),style:const TextStyle(color:Colors.white70,fontSize:11),maxLines:1,overflow:TextOverflow.ellipsis))]))
   ]));
   Widget _post(Map<String,dynamic> p){
     final author=p['author'] as Map<String,dynamic>?;final liked=p['liked_by_me']==true;
