@@ -198,7 +198,7 @@ class AppDataService {
   Future<List<Map<String, dynamic>>> fetchPosts() async {
     final followed = await _db.from('user_follows').select('followed_id').eq('follower_id', userId);
     final authorIds = <String>{userId, ...followed.map((r) => r['followed_id'] as String)}.toList();
-    final rows = await _db.from('posts').select('id,author_id,body,media_url,is_pinned,created_at').inFilter('author_id', authorIds).order('is_pinned', ascending: false).order('created_at', ascending: false).limit(60);
+    final rows = await _db.from('posts').select('id,author_id,body,media_url,background_key,is_pinned,created_at').inFilter('author_id', authorIds).order('is_pinned', ascending: false).order('created_at', ascending: false).limit(60);
     final posts = List<Map<String, dynamic>>.from(rows);
     if (posts.isEmpty) return posts;
     final ids = posts.map((p) => p['author_id'] as String).toSet().toList();
@@ -221,10 +221,17 @@ class AppDataService {
     return posts;
   }
 
-  Future<void> createPost(String body, {String? mediaUrl}) async {
+  Future<void> createPost(String body, {String? mediaUrl, String backgroundKey = 'none'}) async {
     final text = body.trim();
     if (text.isEmpty && (mediaUrl == null || mediaUrl.isEmpty)) return;
-    await _db.from('posts').insert({'author_id': userId, 'body': text, 'media_url': mediaUrl});
+    const allowedBackgrounds = {'none', 'gold_post', 'purple_post'};
+    if (!allowedBackgrounds.contains(backgroundKey)) throw ArgumentError('Invalid post background.');
+    await _db.from('posts').insert({
+      'author_id': userId,
+      'body': text,
+      'media_url': mediaUrl,
+      'background_key': backgroundKey,
+    });
   }
 
   Future<void> togglePostLike(String postId, bool currentlyLiked) async {
