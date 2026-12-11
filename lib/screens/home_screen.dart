@@ -651,6 +651,7 @@ class AdminScreen extends StatefulWidget{
 class _AdminScreenState extends State<AdminScreen>{
  List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[];bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
+ String itemName(Map<String,dynamic> item){final englishName=(item['name_en']??'').toString().trim();return widget.english&&englishName.isNotEmpty?englishName:item['name'].toString();}
  @override void initState(){super.initState();load();}
  Future<void> load()async{
   setState(()=>loading=true);
@@ -660,7 +661,7 @@ class _AdminScreenState extends State<AdminScreen>{
    final r=await db.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100);
    final rs=await db.from('rooms').select('id,name,owner_id,status,mic_count').order('created_at',ascending:false).limit(100);
    final gs=await db.from('gifts').select('id,name,coin_price,is_active').order('sort_order');
-   final si=await db.from('store_items').select('id,item_code,category,name,asset_key,coin_price,is_active,sort_order').order('sort_order');
+   final si=await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price,is_active,sort_order').order('sort_order');
    final bans=await db.from('user_restrictions').select('user_id,status,reason,expires_at');
    if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);});
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
@@ -703,7 +704,7 @@ class _AdminScreenState extends State<AdminScreen>{
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
    backgroundColor:_panel,title:Text(tr('تسعير عنصر المتجر','Set store item price')),
    content:Column(mainAxisSize:MainAxisSize.min,children:[
-    Text(item['name'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
+    Text(widget.english?(item['name_en']??item['name']).toString():item['name'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
     TextField(controller:price,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('السعر بالعملات','Price in coins'),hintText:tr('اتركه فارغاً لإيقاف البيع','Leave blank to keep unavailable'))),
     SwitchListTile(value:active,onChanged:(v)=>setDialogState(()=>active=v),title:Text(tr('إتاحة العنصر للبيع','Make item available'))),
    ]),
@@ -865,7 +866,7 @@ class _AdminScreenState extends State<AdminScreen>{
                   ...storeItems.map((item) => Card(
                     color: _panel,
                     child: ListTile(
-                      title: Text((item['name'] ?? '').toString()),
+                      title: Text(widget.english?(item['name_en']??item['name']).toString():(item['name']??'').toString()),
                       subtitle: Text((item['category'] ?? '').toString() + ' • ' +
                         (item['coin_price'] == null ? tr('السعر غير محدد','Price not set') : item['coin_price'].toString() + ' coins') +
                         (item['is_active'] == true ? ' • ' + tr('متاح','Active') : ' • ' + tr('متوقف','Inactive')),
@@ -1564,7 +1565,7 @@ class _StoreScreenState extends State<StoreScreen>{
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر تحميل كتالوج الهدايا.','Could not load the gift catalog.'))));
   }
   try{
-   final rows=await db.from('store_items').select('id,item_code,category,name,asset_key,coin_price').eq('is_active',true).order('sort_order');
+   final rows=await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price').eq('is_active',true).order('sort_order');
    final available=List<Map<String,dynamic>>.from(rows).where((x)=>(x['coin_price'] as num?)!=null&&((x['coin_price'] as num).toInt()>0)).toList();
    if(mounted)setState(()=>storeItems=available);
   }catch(e){debugPrint('Store items load: $e');}
@@ -1582,14 +1583,14 @@ class _StoreScreenState extends State<StoreScreen>{
   if(mounted)setState(()=>loading=false);
  }
  List<Map<String,dynamic>> get visibleGifts=>gifts.where((g)=>g['name'].toString().toLowerCase().contains(query.trim().toLowerCase())).toList();
- List<Map<String,dynamic>> get visibleStoreItems=>storeItems.where((x)=>x['name'].toString().toLowerCase().contains(query.trim().toLowerCase())).toList();
+ List<Map<String,dynamic>> get visibleStoreItems=>storeItems.where((x)=>x['name'].toString().toLowerCase().contains(query.trim().toLowerCase())||(x['name_en']??'').toString().toLowerCase().contains(query.trim().toLowerCase())).toList();
  Future<void> purchaseItem(Map<String,dynamic> item)async{
   if(buying||ownedItemIds.contains(item['id'].toString()))return;
   final price=(item['coin_price'] as num).toInt();
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
    backgroundColor:const Color(0xFF1A0D2D),
    title:Text(tr('تأكيد الشراء','Confirm purchase'),style:const TextStyle(color:Colors.white)),
-   content:Text(tr('شراء ','Buy ')+item['name'].toString()+'؟ '+price.toString()+' '+tr('عملة','coins'),style:const TextStyle(color:Colors.white70)),
+   content:Text(tr('شراء ','Buy ')+itemName(item)+'؟ '+price.toString()+' '+tr('عملة','coins'),style:const TextStyle(color:Colors.white70)),
    actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A)),child:Text(tr('شراء','Buy')))],
   ));
   if(ok!=true)return;
@@ -1710,7 +1711,7 @@ class _StoreScreenState extends State<StoreScreen>{
          shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),side:const BorderSide(color:Color(0x557C3AED))),
          child:ListTile(
           leading:Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFF54208B),Color(0xFF210B42)]),border:Border.all(color:_gold.withOpacity(.6))),child:Icon(icon,color:_gold)),
-          title:Text(item['name'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:12)),
+          title:Text(itemName(item),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:12)),
           subtitle:Text(item['coin_price'].toString()+' '+tr('عملة','coins'),style:const TextStyle(color:_gold,fontSize:11)),
           trailing:ownedItemIds.contains(item['id'].toString())
            ?Text(tr('مملوك','Owned'),style:const TextStyle(color:Colors.greenAccent,fontWeight:FontWeight.w900,fontSize:11))
