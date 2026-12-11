@@ -389,12 +389,37 @@ class _HomeDashboardState extends State<HomeDashboard> {
   }
 
   Widget _sectionTitle(String title, String subtitle) => Row(children: [
+    Container(
+      width: 3, height: 34,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(4),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [HomeVisualTokens.gold, HomeVisualTokens.violet],
+        ),
+        boxShadow: [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.18), blurRadius: 8)],
+      ),
+    ),
+    const SizedBox(width: 9),
     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w800)),
+      Text(title, style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w900, height: 1.2)),
+      const SizedBox(height: 2),
       Text(subtitle, style: TextStyle(color: muted, fontSize: 10)),
     ])),
     if (title == tr('الرومات المباشرة','Live rooms'))
-      TextButton(onPressed: widget.onOpenRooms, child: Text(tr('عرض الكل','See all'))),
+      TextButton(
+        onPressed: widget.onOpenRooms,
+        style: TextButton.styleFrom(
+          foregroundColor: HomeVisualTokens.gold,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          visualDensity: VisualDensity.compact,
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(tr('عرض الكل','See all'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+          const SizedBox(width: 3),
+          const Icon(Icons.chevron_right_rounded, size: 16),
+        ]),
+      ),
   ]);
 
   Widget _roomCard(Map<String, dynamic> room, int index) {
@@ -412,8 +437,14 @@ class _HomeDashboardState extends State<HomeDashboard> {
         onTap: widget.onOpenRooms,
         child: Container(
           width: 318,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(24),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(light ? .08 : .23), blurRadius: 22, offset: const Offset(0, 12))]),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: HomeVisualTokens.gold.withOpacity(light ? .28 : .34), width: .9),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withOpacity(light ? .08 : .23), blurRadius: 22, offset: const Offset(0, 12)),
+              BoxShadow(color: HomeVisualTokens.violet.withOpacity(light ? .04 : .09), blurRadius: 18, offset: const Offset(0, 2)),
+            ],
+          ),
           clipBehavior: Clip.antiAlias,
           child: Stack(fit: StackFit.expand, children: [
             if (cover.isNotEmpty) Image.network(cover, fit: BoxFit.cover,
@@ -462,9 +493,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
     builder: (_, v, child) => Transform.scale(scale: v, child: child),
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFD978), Color(0xFFE5AC48)]), borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: const Color(0xFFFFE7A8), width: .8),
-        boxShadow: [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.30), blurRadius: 15)]),
+      decoration: BoxDecoration(
+        color: const Color(0xFF160D20).withOpacity(.88),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: HomeVisualTokens.gold.withOpacity(.78), width: .9),
+        boxShadow: [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.18), blurRadius: 12)],
+      ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF4B2C0B), shape: BoxShape.circle)),
         const SizedBox(width: 5),
