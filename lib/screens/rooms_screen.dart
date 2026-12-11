@@ -413,7 +413,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       if(m is Map && m['user_id']==uid){me=m;break;}
     }
     return me?['admin_muted']!=true &&
-      !(widget.room['mic_locked']==true && myStaffRole=='member');
+      !(widget.room['mic_locked']==true && myStaffRole=='member' && !widget.isOwner);
   }
   int get micCount=>widget.room['mic_count'] as int;
   Future<void> manageSettings() async{
@@ -596,7 +596,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     )));
   }
   Future<void> takeSeat(int n) async{
-    if(widget.room['mic_locked']==true&&myStaffRole=='member'){notice(tr('المايكات مقفلة حالياً.','Room microphones are locked.'),isError:true);return;}
+    if(widget.room['mic_locked']==true&&myStaffRole=='member'&&!widget.isOwner){notice(tr('المايكات مقفلة حالياً.','Room microphones are locked.'),isError:true);return;}
     if(busy)return;setState(()=>busy=true);
     try{await Supabase.instance.client.rpc('take_room_seat',params:{'p_room_id':widget.room['id'],'p_seat_number':n});await refreshRoom();await connectAudio(enableMic:true);await data.setRoomMicMuted(widget.room['id'],false);if(audioError==null)notice(tr('تم حجز المقعد وتشغيل المايك.','Seat reserved and microphone enabled.'));}
     catch(e){notice(tr('المقعد غير متاح أو محجوز.','Seat unavailable or already taken.'),isError:true);}
