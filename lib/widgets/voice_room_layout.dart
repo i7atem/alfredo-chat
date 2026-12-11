@@ -407,12 +407,25 @@ class MicSeat extends StatefulWidget{
 class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
   late final AnimationController _pulse=AnimationController(vsync:this,duration:const Duration(milliseconds:900));
   @override void didChangeDependencies(){super.didChangeDependencies();_sync();}
-  @override void didUpdateWidget(covariant MicSeat old){super.didUpdateWidget(old);if(old.isActiveSpeaker!=widget.isActiveSpeaker)_sync();}
-  void _sync(){if(widget.isActiveSpeaker&&!MediaQuery.of(context).disableAnimations){if(!_pulse.isAnimating)_pulse.repeat(reverse:true);}else{_pulse.stop();_pulse.value=0;}}
+  @override void didUpdateWidget(covariant MicSeat old){super.didUpdateWidget(old);if(old.isActiveSpeaker!=widget.isActiveSpeaker||old.member!=widget.member)_sync();}
+  bool get _hasAnimatedName{
+    final profile=widget.member?['profile'] as Map?;
+    final cosmetics=profile?['cosmetics'] as Map?;
+    return cosmetics?['animated_name'] is Map;
+  }
+  void _sync(){
+    if((widget.isActiveSpeaker||_hasAnimatedName)&&!MediaQuery.of(context).disableAnimations){
+      if(!_pulse.isAnimating)_pulse.repeat(reverse:true);
+    }else{_pulse.stop();_pulse.value=0;}
+  }
   @override void dispose(){_pulse.dispose();super.dispose();}
   @override Widget build(BuildContext context){
     final m=widget.member;final p=m?['profile'] as Map<String,dynamic>?;final avatar=p?['avatar_url']?.toString();
     final name=p?['display_name']?.toString()??(widget.english?'Empty':'فارغ');final level=p?['support_level']??1;final vip=(p?['vip_level'] as num?)?.toInt()??1;final muted=m?['is_muted']==true||m?['admin_muted']==true;
+    final cosmetics=p?['cosmetics'] as Map? ?? const {};
+    final nameCosmetic=cosmetics['animated_name'] as Map?;
+    final nameKey=nameCosmetic?['asset_key']?.toString()??'';
+    final badgeCosmetic=cosmetics['achievement_badge'] as Map?;
     final roomFrame=switch(widget.micFrame){
       'gold'||'mic_flame'=>AlfredoTokens.gold,
       'purple'||'mic_stardust'=>const Color(0xFFB58CFF),
@@ -452,8 +465,21 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
         )),
       ),
       const SizedBox(height:3),
-      Text(m!=null?name:(widget.locked?'🔒':widget.seatNumber.toString()),maxLines:1,overflow:TextOverflow.ellipsis,
-        style:TextStyle(color:m!=null?Colors.white:AlfredoTokens.textSecondary,fontSize:9,fontWeight:FontWeight.w600)),
+      if(m!=null)Row(mainAxisSize:MainAxisSize.min,children:[
+        if(badgeCosmetic!=null)Padding(padding:const EdgeInsetsDirectional.only(end:2),child:Icon(
+          badgeCosmetic['asset_key']=='badge_legend'?Icons.workspace_premium_rounded:Icons.military_tech_rounded,
+          size:10,color:badgeCosmetic['asset_key']=='badge_legend'?AlfredoTokens.gold:const Color(0xFFB78AFF),
+        )),
+        AnimatedBuilder(animation:_pulse,builder:(context,child)=>Transform.scale(
+          scale:nameCosmetic!=null&&!MediaQuery.of(context).disableAnimations?1+_pulse.value*.035:1,
+          child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(
+            color:nameKey=='name_royal_gold'?AlfredoTokens.gold:nameKey=='name_nebula'?const Color(0xFFD8B8FF):Colors.white,
+            fontSize:9,fontWeight:FontWeight.w700,
+            shadows:nameCosmetic==null?null:[Shadow(color:nameKey=='name_royal_gold'?AlfredoTokens.gold:const Color(0xFFB78AFF),blurRadius:5)],
+          )),
+        )),
+      ]) else Text(widget.locked?'🔒':widget.seatNumber.toString(),maxLines:1,overflow:TextOverflow.ellipsis,
+        style:const TextStyle(color:AlfredoTokens.textSecondary,fontSize:9,fontWeight:FontWeight.w600)),
       if(m!=null)Row(mainAxisSize:MainAxisSize.min,children:[
         const Icon(Icons.diamond_rounded,color:AlfredoTokens.gold,size:9),const SizedBox(width:2),
         Text(level.toString(),style:const TextStyle(color:AlfredoTokens.gold,fontSize:8)),
