@@ -58,7 +58,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       final followerRows=await Supabase.instance.client.from('user_follows').select('follower_id').eq('followed_id',data.userId);
       final followingRows=await Supabase.instance.client.from('user_follows').select('followed_id').eq('follower_id',data.userId);
       if(mounted)setState(() { people=directory; conversations=recentChats; rooms=roomRows; profile=Map<String,dynamic>.from(ownProfile); progress=ownProgress; followers=(followerRows as List).length; followingCount=(followingRows as List).length; role=currentRole.toString(); en=ownProfile['app_language']=='en'; appThemeMode.value=ownProfile['theme_mode']=='light'?ThemeMode.light:ownProfile['theme_mode']=='system'?ThemeMode.system:ThemeMode.dark; });
-    }catch(e){debugPrint('Home data load: $e');}
+    }catch(e){debugPrint('Home data load: $e');if(mounted)notice(tr('تعذر تحديث بعض بيانات الواجهة. تحقق من الاتصال وحاول مجدداً.','Some home data could not be refreshed. Check your connection and try again.'));}
     finally{if(mounted)setState(()=>loading=false);}
   }
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
