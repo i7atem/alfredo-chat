@@ -500,9 +500,16 @@ class _HomeDashboardState extends State<HomeDashboard> {
         boxShadow: [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.18), blurRadius: 12)],
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF4B2C0B), shape: BoxShape.circle)),
-        const SizedBox(width: 5),
-        Text(tr('مباشر','LIVE'), style: const TextStyle(color: Color(0xFF4B2C0B), fontSize: 10, fontWeight: FontWeight.w900)),
+        Container(
+          width: 6, height: 6,
+          decoration: BoxDecoration(
+            color: const Color(0xFF62E6A5),
+            shape: BoxShape.circle,
+            boxShadow: [BoxShadow(color: const Color(0xFF62E6A5).withOpacity(.65), blurRadius: 7)],
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(tr('مباشر','LIVE'), style: const TextStyle(color: HomeVisualTokens.gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .5)),
       ]),
     ),
   );
