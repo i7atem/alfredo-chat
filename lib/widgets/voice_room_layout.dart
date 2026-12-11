@@ -93,7 +93,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
   )));
 
   @override Widget build(BuildContext context){
-    final room=widget.room;final count=(((room['mic_count'] as num?)?.toInt()??30).clamp(1,30)).toInt();
+    final room=widget.room;final count=(((room['mic_count'] as num?)?.toInt()??18).clamp(1,18)).toInt();
     final seats=<int,Map<String,dynamic>>{};
     for(final m in widget.members){final n=m['seat_number'];if(n is int)seats[n]=m;}
     final cover=room['cover_url']?.toString();final bg=(cover!=null&&cover.isNotEmpty)?cover:_backgrounds[room['background_key']?.toString()??''];
