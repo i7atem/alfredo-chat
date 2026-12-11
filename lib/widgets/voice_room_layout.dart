@@ -106,7 +106,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
         else const Positioned.fill(child:_RoomGradient()),
         Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(
           begin:Alignment.topCenter,end:Alignment.bottomCenter,
-          colors:[Colors.black.withOpacity(.32),const Color(0x990B1214),AlfredoTokens.background.withOpacity(.97)],
+          colors:[Colors.black.withOpacity(.20),const Color(0x660B1214),AlfredoTokens.background.withOpacity(.48)],
           stops:const [0,.42,1],
         )))),
         SafeArea(child:Column(children:[
@@ -132,9 +132,9 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
                 margin: const EdgeInsets.fromLTRB(12, 2, 12, 5),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
-                  color: AlfredoTokens.surface.withOpacity(.76),
+                  color: Colors.white.withOpacity(.09),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.white.withOpacity(.08)),
+                  border: Border.all(color: Colors.white.withOpacity(.18)),
                 ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if ((room['description'] ?? '').toString().trim().isNotEmpty)
