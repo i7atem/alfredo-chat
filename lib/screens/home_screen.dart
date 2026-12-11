@@ -752,7 +752,8 @@ class _AdminScreenState extends State<AdminScreen>{
    actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إضافة','Add')))],
   )));
   if(ok==true){
-   final name=n.text.trim(),price=int.tryParse(p.text.trim());
+   final name=n.text.trim();
+   final price=int.tryParse(p.text.trim());
    final startRaw=starts.text.trim(),endRaw=ends.text.trim();
    final startAt=startRaw.isEmpty?null:DateTime.tryParse(startRaw),endAt=endRaw.isEmpty?null:DateTime.tryParse(endRaw);
    final invalid=startRaw.isNotEmpty&&startAt==null||endRaw.isNotEmpty&&endAt==null||startAt!=null&&endAt!=null&&!endAt.isAfter(startAt);
