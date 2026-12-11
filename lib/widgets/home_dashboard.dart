@@ -91,7 +91,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
             begin: Alignment.topLeft, end: Alignment.bottomRight,
             colors: light
               ? [HomeVisualTokens.lightBackground, const Color(0xFFF1EEFF)]
-              : [HomeVisualTokens.midnightTop, HomeVisualTokens.midnightBottom],
+              : [const Color(0xFF12051F), const Color(0xFF05030B)],
           ),
         ))),
         if (!light) ...[
@@ -101,7 +101,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
         ],
         RefreshIndicator(
           onRefresh: widget.onRefresh,
-          color: HomeVisualTokens.pink,
+          color: const Color(0xFF9C20FF),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
@@ -195,7 +195,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     return Row(children: [
       _roundAction(Icons.notifications_none_rounded, HomeVisualTokens.pink, widget.onNotifications),
       const SizedBox(width: 5),
-      _roundAction(Icons.search_rounded, HomeVisualTokens.turquoise, widget.onSearch),
+      _roundAction(Icons.search_rounded, HomeVisualTokens.gold, widget.onSearch),
       const SizedBox(width: 7),
       _coinPill(coins.toString()),
       const SizedBox(width: 10),
