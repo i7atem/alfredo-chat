@@ -1,0 +1,284 @@
+import 'dart:math';
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/app_theme.dart';
+
+const _gold = AlfredoTokens.gold;
+const _purple = AlfredoTokens.primary;
+const _surface = AlfredoTokens.surfaceElevated;
+
+Future<void> showRoomGamesPanel({required BuildContext context, required String roomId, required String userId, required bool english}) async {
+  await showModalBottomSheet<void>(
+    context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
+    builder: (_) => _RoomGamesHub(roomId: roomId, userId: userId, english: english),
+  );
+}
+
+class _RoomGamesHub extends StatefulWidget {
+  const _RoomGamesHub({required this.roomId, required this.userId, required this.english});
+  final String roomId, userId;
+  final bool english;
+  @override State<_RoomGamesHub> createState() => _RoomGamesHubState();
+}
+
+class _RoomGamesHubState extends State<_RoomGamesHub> {
+  final db = Supabase.instance.client;
+  bool busy = false;
+  String tr(String a, String b) => widget.english ? b : a;
+
+  Future<void> create(String type) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final id = await db.rpc('create_room_game', params: {'p_room_id': widget.roomId, 'p_game_type': type, 'p_max_players': 4});
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => _RoomGameScreen(gameId: id.toString(), userId: widget.userId, english: widget.english)));
+    } catch (e) { toast(friendly(e)); }
+    finally { if (mounted) setState(() => busy = false); }
+  }
+
+  Future<void> open(Map<String,dynamic> game, bool joined, bool canJoin) async {
+    try {
+      if (!joined && canJoin) await db.rpc('join_room_game', params: {'p_game_id': game['id']});
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => _RoomGameScreen(gameId: game['id'].toString(), userId: widget.userId, english: widget.english)));
+    } catch (e) { toast(friendly(e)); }
+  }
+
+  String friendly(Object e) {
+    final s=e.toString();
+    if(s.contains('GAME_FULL')) return tr('الطاولة مكتملة.','This table is full.');
+    if(s.contains('GAME_ALREADY_STARTED')) return tr('بدأت المباراة بالفعل.','The match has already started.');
+    return tr('تعذر تنفيذ العملية. حاول مرة ثانية.','Could not complete the action. Try again.');
+  }
+  void toast(String s) { if(mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s))); }
+
+  @override Widget build(BuildContext context) {
+    final stream=db.from('room_games').stream(primaryKey:['id']).eq('room_id',widget.roomId).order('created_at');
+    return Directionality(
+      textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
+      child:Container(
+        height:MediaQuery.of(context).size.height*.78,
+        decoration:const BoxDecoration(color:Color(0xFF10071F),borderRadius:BorderRadius.vertical(top:Radius.circular(26)),border:Border(top:BorderSide(color:_gold))),
+        child:SafeArea(top:false,child:Column(children:[
+          const SizedBox(height:10),Container(width:42,height:4,decoration:BoxDecoration(color:Colors.white24,borderRadius:BorderRadius.circular(8))),
+          Padding(padding:const EdgeInsets.fromLTRB(18,15,18,12),child:Row(children:[
+            const Icon(Icons.sports_esports_rounded,color:_gold,size:27),const SizedBox(width:10),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(tr('ألعاب الغرفة','Room games'),style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.w900)),
+              Text(tr('العبوا سوا وأنتم داخل الروم الصوتي','Play together without leaving the voice room'),style:const TextStyle(color:Colors.white60,fontSize:10)),
+            ])),
+            IconButton(onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_rounded,color:Colors.white70)),
+          ])),
+          Padding(padding:const EdgeInsets.symmetric(horizontal:14),child:Row(children:[
+            _choice(Icons.casino_rounded,'LUDO',tr('لودو','Ludo'),busy?null:()=>create('ludo')),
+            const SizedBox(width:8),_choice(Icons.style_rounded,'JACKAROO',tr('جاكارو','Jackaroo'),busy?null:()=>create('jackaroo')),
+            const SizedBox(width:8),_choice(Icons.layers_rounded,'UNO',tr('أونو','UNO'),busy?null:()=>create('uno')),
+          ])),
+          if(busy)const Padding(padding:EdgeInsets.all(10),child:LinearProgressIndicator(color:_gold)),
+          Padding(padding:const EdgeInsets.fromLTRB(18,18,18,8),child:Align(alignment:AlignmentDirectional.centerStart,child:Text(tr('طاولات الروم','Room tables'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)))),
+          Expanded(child:StreamBuilder<List<Map<String,dynamic>>>(
+            stream:stream,
+            builder:(context,snap){
+              if(snap.hasError)return Center(child:Text(tr('تعذر تحميل الطاولات','Could not load tables'),style:const TextStyle(color:Colors.white70)));
+              if(!snap.hasData)return const Center(child:CircularProgressIndicator(color:_gold));
+              final games=snap.data!.where((g)=>g['status']!='finished').toList().reversed.toList();
+              if(games.isEmpty)return Center(child:Text(tr('ماكو طاولات حالياً. أنشئ أول لعبة!','No active tables yet. Create the first game!'),style:const TextStyle(color:Colors.white60)));
+              return ListView.separated(
+                padding:const EdgeInsets.fromLTRB(14,0,14,18),itemCount:games.length,separatorBuilder:(_,__)=>const SizedBox(height:8),
+                itemBuilder:(context,i){
+                  final g=games[i];final id=g['id'].toString();final status=g['status'].toString();
+                  return StreamBuilder<List<Map<String,dynamic>>>(
+                    stream:db.from('room_game_players').stream(primaryKey:['id']).eq('game_id',id).order('seat_no'),
+                    builder:(context,ps){
+                      final players=ps.data??const <Map<String,dynamic>>[];
+                      final joined=players.any((p)=>p['user_id']==widget.userId);
+                      final canJoin=status=='waiting'&&players.length<((g['max_players'] as num?)?.toInt()??4);
+                      final type=g['game_type'].toString();
+                      return Container(
+                        padding:const EdgeInsets.all(12),
+                        decoration:BoxDecoration(color:_surface,borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0x775E35A5))),
+                        child:Row(children:[
+                          Container(width:43,height:43,decoration:BoxDecoration(color:_purple.withOpacity(.22),borderRadius:BorderRadius.circular(13)),child:Icon(_icon(type),color:_gold)),
+                          const SizedBox(width:10),
+                          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                            Text(_title(type),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+                            Text(players.length.toString()+'/'+(g['max_players']??4).toString()+' • '+(status=='playing'?tr('مباراة جارية','In progress'):tr('بانتظار اللاعبين','Waiting')),style:const TextStyle(color:Colors.white60,fontSize:10)),
+                          ])),
+                          FilledButton(
+                            onPressed:(joined||canJoin)?()=>open(g,joined,canJoin):null,
+                            style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF28133D),disabledBackgroundColor:Colors.white12),
+                            child:Text(joined?tr('فتح','Open'):canJoin?tr('انضمام','Join'):tr('مكتملة','Full'),style:const TextStyle(fontSize:11,fontWeight:FontWeight.w900)),
+                          ),
+                        ]),
+                      );
+                    },
+                  );
+                },
+              );
+            },
+          )),
+        ])),
+      ),
+    );
+  }
+
+  Widget _choice(IconData icon,String title,String subtitle,VoidCallback? tap)=>Expanded(child:InkWell(
+    onTap:tap,borderRadius:BorderRadius.circular(16),
+    child:Container(padding:const EdgeInsets.symmetric(vertical:14,horizontal:4),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF38205B),Color(0xFF1B102D)]),borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0x99C084FC))),
+      child:Column(children:[Icon(icon,color:_gold,size:26),const SizedBox(height:6),Text(title,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:10)),Text(subtitle,style:const TextStyle(color:Colors.white60,fontSize:9))]),
+    ),
+  ));
+  String _title(String t)=>t=='ludo'?'لودو • Ludo':t=='jackaroo'?'جاكارو • Jackaroo':'أونو • UNO';
+  IconData _icon(String t)=>t=='ludo'?Icons.casino_rounded:t=='jackaroo'?Icons.style_rounded:Icons.layers_rounded;
+}
+
+class _RoomGameScreen extends StatefulWidget {
+  const _RoomGameScreen({required this.gameId,required this.userId,required this.english});
+  final String gameId,userId;
+  final bool english;
+  @override State<_RoomGameScreen> createState()=>_RoomGameScreenState();
+}
+
+class _RoomGameScreenState extends State<_RoomGameScreen> {
+  final db=Supabase.instance.client;
+  final random=Random();
+  bool busy=false;
+  String tr(String a,String b)=>widget.english?b:a;
+
+  List<String> unoDeck(){
+    const colors=['R','G','B','Y'];final cards=<String>[];
+    for(final c in colors){for(var n=0;n<=9;n++){cards.add(c+n.toString());if(n>0)cards.add(c+n.toString());}for(final s in ['S','V','D2']){cards.add(c+s);cards.add(c+s);}}
+    for(var i=0;i<4;i++){cards.add('W');cards.add('W4');}
+    return cards;
+  }
+
+  Map<String,dynamic> initial(String type,List<String> ids){
+    if(type=='ludo')return {'players':ids.map((id)=>{'user_id':id,'tokens':[-1,-1,-1,-1]}).toList(),'dice':null,'winner':null};
+    if(type=='jackaroo'){final deck=List<int>.generate(52,(i)=>(i%13)+1)..shuffle(random);return {'players':ids.map((id)=>{'user_id':id,'marbles':[-1,-1,-1,-1],'hand':<int>[]}).toList(),'deck':deck,'card':null,'winner':null};}
+    final deck=unoDeck()..shuffle(random);final hands=<String,dynamic>{};
+    for(final id in ids){hands[id]=List<String>.generate(7,(_)=>deck.removeLast());}
+    final first=deck.removeLast();
+    return {'players':ids,'hands':hands,'deck':deck,'discard':[first],'color':first.startsWith('W')?'R':first[0],'winner':null};
+  }
+
+  Future<void> start(Map<String,dynamic> game,List<Map<String,dynamic>> players)async{
+    if(busy||players.length<2)return;setState(()=>busy=true);
+    try{final ids=players.map((p)=>p['user_id'].toString()).toList();await db.rpc('start_room_game',params:{'p_game_id':widget.gameId,'p_initial_state':initial(game['game_type'].toString(),ids)});}
+    catch(e){toast(friendly(e));}finally{if(mounted)setState(()=>busy=false);}
+  }
+
+  int next(Map<String,dynamic> game,int turn){final ps=(game['state']?['players'] as List?)??const [];return (turn+1)%(ps.isEmpty?4:ps.length);}
+  Future<void> submit(Map<String,dynamic> state,int turn,{String status='playing'})async{
+    await db.rpc('submit_room_game_state',params:{'p_game_id':widget.gameId,'p_state':state,'p_next_turn':turn,'p_status':status});
+  }
+  Future<void> roll(Map<String,dynamic> state,int turn)async{await submit({...state,'dice':random.nextInt(6)+1},turn);}
+  Future<void> moveLudo(Map<String,dynamic> state,int turn,int token,Map<String,dynamic> game)async{
+    final dice=(state['dice'] as num?)?.toInt();if(dice==null)return;
+    final ps=List<Map<String,dynamic>>.from((state['players'] as List).map((p)=>Map<String,dynamic>.from(p)));
+    final me=ps.indexWhere((p)=>p['user_id']==widget.userId);if(me<0)return;
+    final ts=List<int>.from(ps[me]['tokens'] as List);final old=ts[token];
+    if(old<0&&dice!=6){toast(tr('تحتاج ٦ لإخراج الحجر.','You need a 6 to leave base.'));return;}
+    final pos=old<0?0:old+dice;if(pos>57)return;ts[token]=pos;ps[me]['tokens']=ts;
+    final won=ts.every((p)=>p==57);await submit({...state,'players':ps,'dice':null,'winner':won?widget.userId:null},won?turn:(dice==6?turn:next(game,turn)),status:won?'finished':'playing');
+  }
+  Future<void> drawJack(Map<String,dynamic> state,int turn)async{
+    final deck=List<int>.from(state['deck'] as List);if(deck.isEmpty)return;
+    final ps=List<Map<String,dynamic>>.from((state['players'] as List).map((p)=>Map<String,dynamic>.from(p)));
+    final me=ps.indexWhere((p)=>p['user_id']==widget.userId);final hand=List<int>.from(ps[me]['hand'] as List)..add(deck.removeLast());ps[me]['hand']=hand;
+    await submit({...state,'players':ps,'deck':deck,'card':hand.last},turn);
+  }
+  Future<void> moveJack(Map<String,dynamic> state,int turn,int token,Map<String,dynamic> game)async{
+    final card=(state['card'] as num?)?.toInt();if(card==null)return;
+    final ps=List<Map<String,dynamic>>.from((state['players'] as List).map((p)=>Map<String,dynamic>.from(p)));
+    final me=ps.indexWhere((p)=>p['user_id']==widget.userId);final ms=List<int>.from(ps[me]['marbles'] as List);final old=ms[token];
+    if(old<0&&card!=1&&card!=13){toast(tr('تحتاج آس أو ١٣ لإدخال الحجر.','You need an Ace or 13 to enter.'));return;}
+    ms[token]=old<0?0:old+card;ps[me]['marbles']=ms;
+    final hand=List<int>.from(ps[me]['hand'] as List)..remove(card);ps[me]['hand']=hand;
+    final won=ms.every((p)=>p>=52);await submit({...state,'players':ps,'card':null,'winner':won?widget.userId:null},won?turn:next(game,turn),status:won?'finished':'playing');
+  }
+  Future<void> drawUno(Map<String,dynamic> state,int turn,Map<String,dynamic> game)async{
+    final deck=List<String>.from(state['deck'] as List);final discard=List<String>.from(state['discard'] as List);
+    if(deck.isEmpty){if(discard.length<2)return;final top=discard.removeLast();deck.addAll(discard)..shuffle(random);discard..clear()..add(top);}
+    final ids=List<String>.from(state['players'] as List);final hands=Map<String,dynamic>.from(state['hands'] as Map);
+    final hand=List<String>.from(hands[ids[turn]] as List)..add(deck.removeLast());hands[ids[turn]]=hand;
+    await submit({...state,'hands':hands,'deck':deck,'discard':discard},next(game,turn));
+  }
+  Future<void> playUno(Map<String,dynamic> state,int turn,String card,Map<String,dynamic> game)async{
+    final ids=List<String>.from(state['players'] as List);final id=ids[turn];final hands=Map<String,dynamic>.from(state['hands'] as Map);
+    final hand=List<String>.from(hands[id] as List);if(!hand.contains(card))return;
+    final discard=List<String>.from(state['discard'] as List);final top=discard.last;final color=state['color'].toString();
+    if(!(card.startsWith('W')||card[0]==color||card.substring(1)==top.substring(1))){toast(tr('الورقة لا تطابق اللون أو الرمز.','Card must match color or symbol.'));return;}
+    hand.remove(card);hands[id]=hand;discard.add(card);
+    if(hand.isEmpty){await submit({...state,'hands':hands,'discard':discard,'winner':id},turn,status:'finished');return;}
+    var n=next(game,turn);var c=card.startsWith('W')?['R','G','B','Y'][random.nextInt(4)]:card[0];
+    if(card.endsWith('S')||card.endsWith('V')||card.endsWith('D2'))n=next(game,n);
+    await submit({...state,'hands':hands,'discard':discard,'color':c},n);
+  }
+
+  void toast(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
+  String friendly(Object e)=>e.toString().contains('NOT_YOUR_TURN')?tr('مو دورك هسه.','Not your turn.'):tr('ما تمت الحركة. حاول مرة ثانية.','Move failed. Try again.');
+  VoidCallback? run(Future<void> Function() action){if(busy)return null;return ()async{setState(()=>busy=true);try{await action();}catch(e){toast(friendly(e));}finally{if(mounted)setState(()=>busy=false);}};}
+
+  @override Widget build(BuildContext context){
+    final gs=db.from('room_games').stream(primaryKey:['id']).eq('id',widget.gameId);
+    final ps=db.from('room_game_players').stream(primaryKey:['id']).eq('game_id',widget.gameId).order('seat_no');
+    return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
+      backgroundColor:const Color(0xFF090316),appBar:AppBar(backgroundColor:const Color(0xFF170A2E),title:Text(tr('طاولة اللعبة','Game table'))),
+      body:StreamBuilder<List<Map<String,dynamic>>>(stream:gs,builder:(context,g){
+        if(!g.hasData||g.data!.isEmpty)return const Center(child:CircularProgressIndicator(color:_gold));
+        final game=g.data!.first;final type=game['game_type'].toString();final state=Map<String,dynamic>.from(game['state'] as Map???const {});
+        final status=game['status'].toString();final turn=(game['current_turn'] as num?)?.toInt()??0;
+        return StreamBuilder<List<Map<String,dynamic>>>(stream:ps,builder:(context,p){
+          final players=[...(p.data??const <Map<String,dynamic>>[])]..sort((a,b)=>(a['seat_no'] as num).compareTo(b['seat_no'] as num));
+          final my=players.indexWhere((x)=>x['user_id']==widget.userId);final myTurn=status=='playing'&&my==turn;final host=game['host_id']==widget.userId;
+          return ListView(padding:const EdgeInsets.all(16),children:[
+            Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF442078),Color(0xFF180C2B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:_gold.withOpacity(.6))),
+              child:Row(children:[Icon(type=='ludo'?Icons.casino_rounded:type=='jackaroo'?Icons.style_rounded:Icons.layers_rounded,color:_gold,size:30),const SizedBox(width:10),Expanded(child:Text(type=='ludo'?'لودو • Ludo':type=='jackaroo'?'جاكارو • Jackaroo':'أونو • UNO',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:17))),Text(players.length.toString()+'/4',style:const TextStyle(color:_gold))])),
+            const SizedBox(height:12),
+            Wrap(spacing:6,children:players.map((x)=>Chip(label:Text(x['user_id']==widget.userId?tr('أنت','You'):x['user_id'].toString().substring(0,8),style:const TextStyle(color:Colors.white,fontSize:10)),backgroundColor:_surface,side:BorderSide(color:x['seat_no']==turn&&status=='playing'?_gold:Colors.white24))).toList()),
+            if(status=='waiting')...[
+              Text(tr('بانتظار انضمام اللاعبين','Waiting for players'),style:const TextStyle(color:Colors.white70)),
+              if(host)FilledButton(onPressed:players.length>=2&&!busy?()=>start(game,players):null,child:Text(tr('ابدأ المباراة','Start match'))),
+            ]else if(status=='playing')...[
+              const SizedBox(height:12),
+              Text(myTurn?tr('دورك!','Your turn!'):tr('الدور على لاعب آخر','Another player is playing'),style:TextStyle(color:myTurn?_gold:Colors.white70,fontWeight:FontWeight.w900,fontSize:16)),
+              const SizedBox(height:12),
+              if(type=='ludo')_ludo(state,turn,myTurn,game)
+              else if(type=='jackaroo')_jack(state,turn,myTurn,game)
+              else _uno(state,turn,myTurn,game),
+            ]else Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:_surface,borderRadius:BorderRadius.circular(15)),child:Text(tr('انتهت المباراة. الفائز: ','Match finished. Winner: ')+(state['winner']?.toString().substring(0,8)??'—'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900))),
+          ]);
+        });
+      }),
+    ));
+  }
+
+  Widget panel(List<Widget> children)=>Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF2A1745),Color(0xFF140B24)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x88C084FC))),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:children));
+
+  Widget _ludo(Map<String,dynamic> s,int turn,bool mine,Map<String,dynamic> game){
+    final ps=List<Map<String,dynamic>>.from((s['players'] as List).map((x)=>Map<String,dynamic>.from(x)));final me=ps.indexWhere((x)=>x['user_id']==widget.userId);final dice=(s['dice'] as num?)?.toInt();
+    return panel([Text(tr('الزهر','Dice'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),Center(child:Text(dice?.toString()??'🎲',style:const TextStyle(color:Colors.white,fontSize:44,fontWeight:FontWeight.w900))),
+      if(mine&&dice==null)FilledButton(onPressed:run(()=>roll(s,turn)),child:Text(tr('ارمِ الزهر','Roll dice'))),
+      if(mine&&dice!=null)Wrap(spacing:6,children:List.generate(4,(i)=>ActionChip(label:Text((i+1).toString()+': '+ps[me]['tokens'][i].toString()),onPressed:run(()=>moveLudo(s,turn,i,game)),backgroundColor:_gold.withOpacity(.2),labelStyle:const TextStyle(color:Colors.white)))),
+    ]);
+  }
+  Widget _jack(Map<String,dynamic> s,int turn,bool mine,Map<String,dynamic> game){
+    final ps=List<Map<String,dynamic>>.from((s['players'] as List).map((x)=>Map<String,dynamic>.from(x)));final me=ps.indexWhere((x)=>x['user_id']==widget.userId);if(me<0)return const SizedBox.shrink();final card=(s['card'] as num?)?.toInt();
+    return panel([Text(tr('جاكارو: أوراقك وأحجارك','Jackaroo: cards and marbles'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),Text(tr('الأحجار: ','Marbles: ')+(ps[me]['marbles'] as List).join(' • '),style:const TextStyle(color:Colors.white)),Text(tr('الورقة: ','Card: ')+(card?.toString()??'—'),style:const TextStyle(color:Colors.white70)),
+      if(mine&&card==null)FilledButton(onPressed:run(()=>drawJack(s,turn)),child:Text(tr('اسحب ورقة','Draw card'))),
+      if(mine&&card!=null)Wrap(spacing:6,children:List.generate(4,(i)=>ActionChip(label:Text((i+1).toString()),onPressed:run(()=>moveJack(s,turn,i,game)),backgroundColor:_gold.withOpacity(.2),labelStyle:const TextStyle(color:Colors.white)))),
+    ]);
+  }
+  Widget _uno(Map<String,dynamic> s,int turn,bool mine,Map<String,dynamic> game){
+    final ids=List<String>.from(s['players'] as List);final hands=s['hands'] as Map;final hand=List<String>.from(hands[widget.userId] as List? ?? const []);final discard=List<String>.from(s['discard'] as List);final top=discard.last;
+    final color=s['color'].toString();final shade=color=='R'?const Color(0xFFD9364F):color=='G'?const Color(0xFF169B62):color=='B'?const Color(0xFF2466D1):color=='Y'?const Color(0xFFE0AE21):_purple;
+    return panel([Text(tr('الورقة الحالية','Current card'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),Center(child:Container(width:80,height:112,alignment:Alignment.center,decoration:BoxDecoration(color:shade,borderRadius:BorderRadius.circular(13),border:Border.all(color:Colors.white,width:2)),child:Text(top,style:const TextStyle(color:Colors.white,fontSize:24,fontWeight:FontWeight.w900)))),
+      const SizedBox(height:12),Text(tr('أوراقك','Your cards'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+      Wrap(spacing:5,runSpacing:5,children:hand.map((c)=>ActionChip(label:Text(c,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),backgroundColor:c.startsWith('W')?_purple:(c[0]=='R'?const Color(0xFFD9364F):c[0]=='G'?const Color(0xFF169B62):c[0]=='B'?const Color(0xFF2466D1):const Color(0xFFE0AE21)),onPressed:mine?run(()=>playUno(s,turn,c,game)):null)).toList()),
+      if(mine)FilledButton.icon(onPressed:run(()=>drawUno(s,turn,game)),icon:const Icon(Icons.add),label:Text(tr('اسحب ورقة','Draw card'))),
+      Text(tr('الأوراق المتبقية: ','Cards remaining: ')+ids.map((id)=>((hands[id] as List).length).toString()).join(' / '),style:const TextStyle(color:Colors.white54,fontSize:10)),
+      if(hand.length==1)const Text('UNO!',style:TextStyle(color:_gold,fontSize:24,fontWeight:FontWeight.w900)),
+    ]);
+  }
+}
