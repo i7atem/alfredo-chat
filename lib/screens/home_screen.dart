@@ -1256,6 +1256,8 @@ class _StoreScreenState extends State<StoreScreen>{
   ));
  }
 
+}
+
 class VipScreen extends StatefulWidget{
  const VipScreen({super.key,required this.english,this.showSupport=false});
  final bool english,showSupport;
