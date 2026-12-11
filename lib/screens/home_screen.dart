@@ -1475,8 +1475,9 @@ class StoreScreen extends StatefulWidget {
  @override State<StoreScreen> createState()=>_StoreScreenState();
 }
 class _StoreScreenState extends State<StoreScreen>{
- List<Map<String,dynamic>> gifts=[];
- bool loading=true;
+ List<Map<String,dynamic>> gifts=[],storeItems=[];
+ bool loading=true,buying=false;
+ int walletBalance=0;
  String query='';
  String category='all';
  String tr(String a,String b)=>widget.english?b:a;
@@ -1484,14 +1485,45 @@ class _StoreScreenState extends State<StoreScreen>{
  @override void initState(){super.initState();load();}
  Future<void> load()async{
   if(mounted)setState(()=>loading=true);
+  final db=Supabase.instance.client;
   try{
-   final rows=await Supabase.instance.client.from('gifts').select('id,name,coin_price,is_active,sort_order').eq('is_active',true).order('sort_order');
+   final rows=await db.from('gifts').select('id,name,coin_price,is_active,sort_order').eq('is_active',true).order('sort_order');
    if(mounted)setState(()=>gifts=List<Map<String,dynamic>>.from(rows));
   }catch(e){
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر تحميل كتالوج الهدايا.','Could not load the gift catalog.'))));
-  }finally{if(mounted)setState(()=>loading=false);}
+  }
+  try{
+   final rows=await db.from('store_items').select('id,item_code,category,name,asset_key,coin_price').eq('is_active',true).order('sort_order');
+   final available=List<Map<String,dynamic>>.from(rows).where((x)=>(x['coin_price'] as num?)!=null&&((x['coin_price'] as num).toInt()>0)).toList();
+   if(mounted)setState(()=>storeItems=available);
+  }catch(e){debugPrint('Store items load: $e');}
+  try{
+   final uid=db.auth.currentUser?.id;
+   if(uid!=null){final wallet=await db.from('wallet_accounts').select('balance').eq('user_id',uid).maybeSingle();if(mounted)setState(()=>walletBalance=(wallet?['balance'] as num?)?.toInt()??0);}
+  }catch(e){debugPrint('Store wallet load: $e');}
+  if(mounted)setState(()=>loading=false);
  }
  List<Map<String,dynamic>> get visibleGifts=>gifts.where((g)=>g['name'].toString().toLowerCase().contains(query.trim().toLowerCase())).toList();
+ List<Map<String,dynamic>> get visibleStoreItems=>storeItems.where((x)=>x['name'].toString().toLowerCase().contains(query.trim().toLowerCase())).toList();
+ Future<void> purchaseItem(Map<String,dynamic> item)async{
+  if(buying)return;
+  final price=(item['coin_price'] as num).toInt();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+   backgroundColor:const Color(0xFF1A0D2D),
+   title:Text(tr('تأكيد الشراء','Confirm purchase'),style:const TextStyle(color:Colors.white)),
+   content:Text(tr('شراء ','Buy ')+item['name'].toString()+'؟ '+price.toString()+' '+tr('عملة','coins'),style:const TextStyle(color:Colors.white70)),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A)),child:Text(tr('شراء','Buy')))],
+  ));
+  if(ok!=true)return;
+  setState(()=>buying=true);
+  try{
+   await Supabase.instance.client.rpc('purchase_store_item',params:{'p_item_id':item['id']});
+   await load();
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم الشراء وإضافة العنصر إلى مكتبتك.','Purchase complete. The item is now in your library.'))));
+  }catch(e){
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString().contains('Insufficient balance')?tr('رصيدك غير كافٍ.','Insufficient balance.'):e.toString())));
+  }finally{if(mounted)setState(()=>buying=false);}
+ }
  void openGift(Map<String,dynamic> gift){
   showModalBottomSheet<void>(context:context,backgroundColor:Colors.transparent,isScrollControlled:true,builder:(ctx)=>Directionality(
    textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
@@ -1579,8 +1611,39 @@ class _StoreScreenState extends State<StoreScreen>{
         )));
        },
       ),
+      const SizedBox(height:20),
+      Row(children:[
+       Expanded(child:Text(tr('الإطارات والزخارف','Frames & room cosmetics'),style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900))),
+       Text(tr('رصيدك: ','Balance: ')+walletBalance.toString()+' 💎',style:const TextStyle(color:_gold,fontSize:11,fontWeight:FontWeight.w900)),
+      ]),
+      const SizedBox(height:10),
+      if(visibleStoreItems.isEmpty)
+       Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(15),border:Border.all(color:const Color(0x557C3AED))),child:Text(tr('العناصر تظهر هنا بعد أن تحدد الإدارة أسعارها وتفعّلها.','Items appear here after the admin sets prices and activates them.'),style:const TextStyle(color:Colors.white60,fontSize:11,height:1.5)))
+      else
+       ...visibleStoreItems.map((item){
+        final icon=switch(item['category']){
+         'profile_frame'=>Icons.account_circle_rounded,
+         'room_background'=>Icons.wallpaper_rounded,
+         'mic_frame'=>Icons.mic_rounded,
+         _=>Icons.palette_rounded,
+        };
+        return Card(
+         color:const Color(0xD9170A2E),
+         shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),side:const BorderSide(color:Color(0x557C3AED))),
+         child:ListTile(
+          leading:Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFF54208B),Color(0xFF210B42)]),border:Border.all(color:_gold.withOpacity(.6))),child:Icon(icon,color:_gold)),
+          title:Text(item['name'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:12)),
+          subtitle:Text(item['coin_price'].toString()+' '+tr('عملة','coins'),style:const TextStyle(color:_gold,fontSize:11)),
+          trailing:FilledButton(
+           onPressed:buying?null:()=>purchaseItem(item),
+           style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A),padding:const EdgeInsets.symmetric(horizontal:14,vertical:8)),
+           child:Text(tr('شراء','Buy'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:11)),
+          ),
+         ),
+        );
+       }),
       const SizedBox(height:16),
-      Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(15),border:Border.all(color:const Color(0x557C3AED))),child:Row(children:[const Icon(Icons.info_outline_rounded,color:_gold,size:18),const SizedBox(width:9),Expanded(child:Text(tr('شراء المنتجات والاشتراكات غير متاح بعد. عرض الهدايا هنا للمعاينة، وإرسالها يتم من داخل الغرف.','Product purchases and subscriptions are not available yet. Gifts are shown for preview and can be sent from inside rooms.'),style:const TextStyle(color:Colors.white60,fontSize:10,height:1.4)))])),
+      Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(15),border:Border.all(color:const Color(0x557C3AED))),child:Row(children:[const Icon(Icons.info_outline_rounded,color:_gold,size:18),const SizedBox(width:9),Expanded(child:Text(tr('الرصيد يضيفه الأدمن حالياً. الدفع الإلكتروني الحقيقي مؤجل، واشتراك VIP الشهري 4.99$ لا يُخصم منه أي مبلغ الآن.','Coins are currently granted by the admin. Real online payments are deferred, and the $4.99 monthly VIP subscription will not charge anything now.'),style:const TextStyle(color:Colors.white60,fontSize:10,height:1.4)))])),
      ],
     )),
    ),
