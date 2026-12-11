@@ -445,7 +445,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
       curve: Curves.easeOutCubic,
       builder: (context, value, child) => Transform.scale(scale: value, child: child),
       child: GestureDetector(
-        onTap: () => widget.onOpenRoom(room),
+        onTap: demoMode ? null : () => widget.onOpenRoom(room),
         child: Container(
           width: 318,
           decoration: BoxDecoration(
