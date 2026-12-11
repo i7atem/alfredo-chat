@@ -6,7 +6,6 @@ import 'dart:io';
 import '../services/app_theme.dart';
 import '../services/app_data_service.dart';
 import '../widgets/home_dashboard.dart' show HomeDashboard;
-import '../widgets/royal_avatar_frame.dart';
 import 'rooms_screen.dart';
 import 'community_screen.dart';
 import 'profile_screen.dart';
