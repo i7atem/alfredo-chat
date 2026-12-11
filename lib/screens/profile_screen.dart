@@ -49,8 +49,8 @@ class ProfileScreen extends StatelessWidget {
     final vipPoints = (progress['vip_points'] as num?)?.toInt() ?? 0;
     final frame = (profile['profile_frame'] ?? 'default').toString();
     final frameColor = switch (frame) {
-      'gold' => gold,
-      'purple' => purple,
+      'gold' || 'frame_solar_flare' => gold,
+      'purple' || 'frame_void_crown' => const Color(0xFFB78AFF),
       'diamond' => const Color(0xFF7BD9FF),
       _ => vip > 1 ? gold : purple,
     };
@@ -234,7 +234,8 @@ class ProfileScreen extends StatelessWidget {
               RoyalAvatarFrame(
                 size: 92,
                 accent: frameColor,
-                active: vip > 1,
+                active: vip > 1 || frame != 'default',
+                animated: frame.startsWith('frame_'),
                 child: avatar.isNotEmpty
                     ? Image.network(avatar, fit: BoxFit.cover, errorBuilder: (_, __, ___) => _avatarFallback())
                     : _avatarFallback(),
