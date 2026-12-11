@@ -1495,6 +1495,7 @@ class _StoreScreenState extends State<StoreScreen>{
  List<Map<String,dynamic>> gifts=[],storeItems=[];
  bool loading=true,buying=false;
  int walletBalance=0;
+ Set<String> ownedItemIds=<String>{};
  String query='';
  String category='all';
  String tr(String a,String b)=>widget.english?b:a;
@@ -1516,14 +1517,21 @@ class _StoreScreenState extends State<StoreScreen>{
   }catch(e){debugPrint('Store items load: $e');}
   try{
    final uid=db.auth.currentUser?.id;
-   if(uid!=null){final wallet=await db.from('wallet_accounts').select('balance').eq('user_id',uid).maybeSingle();if(mounted)setState(()=>walletBalance=(wallet?['balance'] as num?)?.toInt()??0);}
-  }catch(e){debugPrint('Store wallet load: $e');}
+   if(uid!=null){
+    final wallet=await db.from('wallet_accounts').select('balance').eq('user_id',uid).maybeSingle();
+    final inventory=await db.from('user_inventory').select('item_id').eq('user_id',uid);
+    if(mounted)setState((){
+     walletBalance=(wallet?['balance'] as num?)?.toInt()??0;
+     ownedItemIds=List<Map<String,dynamic>>.from(inventory).map((x)=>x['item_id'].toString()).toSet();
+    });
+   }
+  }catch(e){debugPrint('Store wallet/inventory load: $e');}
   if(mounted)setState(()=>loading=false);
  }
  List<Map<String,dynamic>> get visibleGifts=>gifts.where((g)=>g['name'].toString().toLowerCase().contains(query.trim().toLowerCase())).toList();
  List<Map<String,dynamic>> get visibleStoreItems=>storeItems.where((x)=>x['name'].toString().toLowerCase().contains(query.trim().toLowerCase())).toList();
  Future<void> purchaseItem(Map<String,dynamic> item)async{
-  if(buying)return;
+  if(buying||ownedItemIds.contains(item['id'].toString()))return;
   final price=(item['coin_price'] as num).toInt();
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
    backgroundColor:const Color(0xFF1A0D2D),
@@ -1651,11 +1659,13 @@ class _StoreScreenState extends State<StoreScreen>{
           leading:Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFF54208B),Color(0xFF210B42)]),border:Border.all(color:_gold.withOpacity(.6))),child:Icon(icon,color:_gold)),
           title:Text(item['name'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:12)),
           subtitle:Text(item['coin_price'].toString()+' '+tr('عملة','coins'),style:const TextStyle(color:_gold,fontSize:11)),
-          trailing:FilledButton(
-           onPressed:buying?null:()=>purchaseItem(item),
-           style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A),padding:const EdgeInsets.symmetric(horizontal:14,vertical:8)),
-           child:Text(tr('شراء','Buy'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:11)),
-          ),
+          trailing:ownedItemIds.contains(item['id'].toString())
+           ?Text(tr('مملوك','Owned'),style:const TextStyle(color:Colors.greenAccent,fontWeight:FontWeight.w900,fontSize:11))
+           :FilledButton(
+            onPressed:buying?null:()=>purchaseItem(item),
+            style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A),padding:const EdgeInsets.symmetric(horizontal:14,vertical:8)),
+            child:Text(tr('شراء','Buy'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:11)),
+           ),
          ),
         );
        }),
