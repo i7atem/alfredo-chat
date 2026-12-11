@@ -108,7 +108,7 @@ class _CreateCommunityBannerScreenState extends State<CreateCommunityBannerScree
     Row(children:[
       Expanded(child:OutlinedButton(onPressed:chooseDate,child:Text(date==null?tr('التاريخ','Date'):'${date!.year}-${date!.month}-${date!.day}'))),
       const SizedBox(width:8),
-      Expanded(child:OutlinedButton(onPressed:chooseTime,child:Text(time?.format(context)??tr('الوقت','Time'))),
+      Expanded(child:OutlinedButton(onPressed:chooseTime,child:Text(time?.format(context)??tr('الوقت','Time')))),
     ]),
     const SizedBox(height:16),FilledButton(onPressed:saving?null:publish,child:saving?const CircularProgressIndicator():Text(tr('نشر الإعلان','Publish banner')))
   ])));
