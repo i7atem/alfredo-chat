@@ -804,126 +804,231 @@ class _NotificationsScreenState extends State<NotificationsScreen>{
  @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text(tr('الإشعارات','Notifications')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):rows.isEmpty?Center(child:Text(tr('لا توجد إشعارات حالياً.','No notifications yet.'))):ListView(children:rows.map((n)=>ListTile(leading:Icon(n['notification_type']=='gift'?Icons.card_giftcard:Icons.notifications,color:n['is_read']==true?_muted:_gold),title:Text((n['title']??'').toString()),subtitle:Text((n['body']??'').toString(),style:const TextStyle(color:_muted)),onTap:()=>markRead(n))).toList())));
 }
 
-class EditProfileScreen extends StatefulWidget{
- const EditProfileScreen({super.key,required this.english});final bool english;
- @override State<EditProfileScreen> createState()=>_EditProfileScreenState();
+class EditProfileScreen extends StatefulWidget {
+  const EditProfileScreen({super.key, required this.english});
+  final bool english;
+  @override
+  State<EditProfileScreen> createState() => _EditProfileScreenState();
 }
-class _EditProfileScreenState extends State<EditProfileScreen>{
- final name=TextEditingController(),bio=TextEditingController();bool loading=true,saving=false;String? avatarUrl,coverUrl;
- String tr(String a,String b)=>widget.english?b:a;
- @override void initState(){super.initState();load();}
- Future<void> load()async{try{final uid=Supabase.instance.client.auth.currentUser!.id;final p=await Supabase.instance.client.from('profiles').select('display_name,bio,avatar_url,cover_url').eq('id',uid).single();name.text=p['display_name']??'';bio.text=p['bio']??'';avatarUrl=p['avatar_url']?.toString();coverUrl=p['cover_url']?.toString();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
- Future<void> pickAvatar()async{final source=await showModalBottomSheet<ImageSource>(context:context,builder:(ctx)=>SafeArea(child:Wrap(children:[ListTile(leading:const Icon(Icons.photo_library_outlined),title:Text(tr('اختيار من المعرض','Choose from gallery')),onTap:()=>Navigator.pop(ctx,ImageSource.gallery)),ListTile(leading:const Icon(Icons.photo_camera_outlined),title:Text(tr('التقاط صورة بالكاميرا','Take a photo')),onTap:()=>Navigator.pop(ctx,ImageSource.camera))])));if(source==null)return;final image=await ImagePicker().pickImage(source:source,imageQuality:88,maxWidth:1200);if(image==null)return;try{final uid=Supabase.instance.client.auth.currentUser!.id;final path='$uid/avatar-${DateTime.now().millisecondsSinceEpoch}.jpg';await Supabase.instance.client.storage.from('avatars').upload(path,File(image.path),fileOptions:const FileOptions(upsert:true));final url=Supabase.instance.client.storage.from('avatars').getPublicUrl(path);await Supabase.instance.client.from('profiles').update({'avatar_url':url}).eq('id',uid);if(mounted)setState(()=>avatarUrl=url);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
- Future<void> pickCover()async{
-  final image=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:88,maxWidth:1800);
-  if(image==null)return;
-  try{final uid=Supabase.instance.client.auth.currentUser!.id;final path=uid+'/cover-'+DateTime.now().millisecondsSinceEpoch.toString()+'.jpg';await Supabase.instance.client.storage.from('profile-covers').upload(path,File(image.path),fileOptions:const FileOptions(upsert:true));final url=Supabase.instance.client.storage.from('profile-covers').getPublicUrl(path);await Supabase.instance.client.from('profiles').update({'cover_url':url}).eq('id',uid);if(mounted)setState(()=>coverUrl=url);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
- }
- Future<void> save()async{if(name.text.trim().length<2)return;setState(()=>saving=true);try{final uid=Supabase.instance.client.auth.currentUser!.id;await Supabase.instance.client.from('profiles').update({'display_name':name.text.trim(),'bio':bio.text.trim()}).eq('id',uid);if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم حفظ الملف الشخصي.','Profile saved.'))));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>saving=false);}}
- @override void dispose(){name.dispose();bio.dispose();super.dispose();}
- @override
- Widget build(BuildContext context) {
-  return Directionality(
-   textDirection: widget.english ? TextDirection.ltr : TextDirection.rtl,
-   child: Scaffold(
-    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-    appBar: AppBar(
-     backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-     title: Text(tr('تعديل الملف الشخصي', 'Edit profile')),
-    ),
-    body: loading
-     ? const Center(child: CircularProgressIndicator())
-     : ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-         Stack(
-          children: [
-           ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: coverUrl != null && coverUrl!.isNotEmpty
-             ? Image.network(
-                coverUrl!,
-                height: 150,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                 height: 150,
-                 width: double.infinity,
-                 color: Theme.of(context).colorScheme.surface,
-                 alignment: Alignment.center,
-                 child: const Icon(Icons.image_not_supported_outlined),
-                ),
-               )
-             : Container(
-                height: 150,
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                 borderRadius: BorderRadius.all(Radius.circular(18)),
-                 gradient: LinearGradient(
-                  colors: [Color(0xFF55217B), Color(0xFF15151D)],
-                 ),
-                ),
-                alignment: Alignment.center,
-                child: const Icon(Icons.image_outlined, size: 42, color: Colors.white70),
-               ),
-           ),
-           Positioned(
-            bottom: 8,
-            left: 8,
-            child: FilledButton.tonalIcon(
-             onPressed: pickCover,
-             icon: const Icon(Icons.wallpaper),
-             label: Text(tr('تغيير الغلاف', 'Change cover')),
-            ),
-           ),
-          ],
-         ),
-         const SizedBox(height: 18),
-         Center(
-          child: Stack(
-           children: [
-            CircleAvatar(
-             radius: 52,
-             backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl!) : null,
-             child: avatarUrl == null ? const Icon(Icons.person, size: 48) : null,
-            ),
-            Positioned(
-             bottom: 0,
-             right: 0,
-             child: IconButton.filled(
-              onPressed: pickAvatar,
-              icon: const Icon(Icons.camera_alt),
-             ),
-            ),
-           ],
-          ),
-         ),
-         const SizedBox(height: 18),
-         TextField(
-          controller: name,
-          maxLength: 40,
-          decoration: InputDecoration(labelText: tr('الاسم الظاهر', 'Display name')),
-         ),
-         const SizedBox(height: 14),
-         TextField(
-          controller: bio,
-          maxLength: 300,
-          maxLines: 5,
-          decoration: InputDecoration(labelText: tr('السيرة الذاتية', 'Bio')),
-         ),
-         const SizedBox(height: 20),
-         FilledButton(
-          onPressed: saving ? null : save,
-          child: saving
-           ? const CircularProgressIndicator()
-           : Text(tr('حفظ التغييرات', 'Save changes')),
-         ),
-        ],
-       ),
-   ),
-  );
- }
 
+class _EditProfileScreenState extends State<EditProfileScreen> {
+  final name = TextEditingController();
+  final bio = TextEditingController();
+  bool loading = true, saving = false, uploadingAvatar = false, uploadingCover = false;
+  String? avatarUrl, coverUrl;
+
+  String tr(String ar, String en) => widget.english ? en : ar;
+  void notice(String message) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw StateError('No active session');
+      final row = await Supabase.instance.client.from('profiles')
+        .select('display_name,bio,avatar_url,cover_url').eq('id', user.id).single();
+      if (!mounted) return;
+      name.text = (row['display_name'] ?? '').toString();
+      bio.text = (row['bio'] ?? '').toString();
+      setState(() {
+        avatarUrl = row['avatar_url']?.toString();
+        coverUrl = row['cover_url']?.toString();
+      });
+    } catch (e) {
+      debugPrint('Profile editor load failed: $e');
+      notice(tr('تعذر تحميل بيانات الملف الشخصي. حاول تحديث الصفحة.','Could not load profile details. Please try again.'));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> pickAvatar() async {
+    if (uploadingAvatar || saving) return;
+    setState(() => uploadingAvatar = true);
+    try {
+      final source = await showModalBottomSheet<ImageSource>(
+        context: context,
+        builder: (ctx) => SafeArea(child: Wrap(children: [
+          ListTile(leading: const Icon(Icons.photo_library_outlined),
+            title: Text(tr('اختيار من المعرض','Choose from gallery')),
+            onTap: () => Navigator.pop(ctx, ImageSource.gallery)),
+          ListTile(leading: const Icon(Icons.photo_camera_outlined),
+            title: Text(tr('التقاط صورة بالكاميرا','Take a photo')),
+            onTap: () => Navigator.pop(ctx, ImageSource.camera)),
+        ])),
+      );
+      if (source == null || !mounted) return;
+      final image = await ImagePicker().pickImage(source: source, imageQuality: 88, maxWidth: 1200);
+      if (image == null || !mounted) return;
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw StateError('No active session');
+      final path = user.id + '/avatar-' + DateTime.now().millisecondsSinceEpoch.toString() + '.jpg';
+      await Supabase.instance.client.storage.from('avatars')
+        .upload(path, File(image.path), fileOptions: const FileOptions(upsert: true));
+      final url = Supabase.instance.client.storage.from('avatars').getPublicUrl(path);
+      await Supabase.instance.client.from('profiles').update({'avatar_url': url}).eq('id', user.id);
+      if (mounted) {
+        setState(() => avatarUrl = url);
+        notice(tr('تم تحديث الصورة الشخصية.','Profile photo updated.'));
+      }
+    } catch (e) {
+      debugPrint('Avatar upload failed: $e');
+      notice(tr('تعذر رفع الصورة. تحقق من الاتصال وحاول مرة ثانية.','Could not upload the photo. Check your connection and try again.'));
+    } finally {
+      if (mounted) setState(() => uploadingAvatar = false);
+    }
+  }
+
+  Future<void> pickCover() async {
+    if (uploadingCover || saving) return;
+    setState(() => uploadingCover = true);
+    try {
+      final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 1800);
+      if (image == null || !mounted) return;
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw StateError('No active session');
+      final path = user.id + '/cover-' + DateTime.now().millisecondsSinceEpoch.toString() + '.jpg';
+      await Supabase.instance.client.storage.from('profile-covers')
+        .upload(path, File(image.path), fileOptions: const FileOptions(upsert: true));
+      final url = Supabase.instance.client.storage.from('profile-covers').getPublicUrl(path);
+      await Supabase.instance.client.from('profiles').update({'cover_url': url}).eq('id', user.id);
+      if (mounted) {
+        setState(() => coverUrl = url);
+        notice(tr('تم تحديث غلاف الملف الشخصي.','Profile cover updated.'));
+      }
+    } catch (e) {
+      debugPrint('Cover upload failed: $e');
+      notice(tr('تعذر رفع الغلاف. تحقق من الاتصال وحاول مرة ثانية.','Could not upload the cover. Check your connection and try again.'));
+    } finally {
+      if (mounted) setState(() => uploadingCover = false);
+    }
+  }
+
+  Future<void> save() async {
+    final displayName = name.text.trim();
+    if (displayName.length < 2 || displayName.length > 40) {
+      notice(tr('الاسم لازم يكون بين حرفين و40 حرفاً.','Name must be between 2 and 40 characters.'));
+      return;
+    }
+    if (bio.text.trim().length > 300 || saving || uploadingAvatar || uploadingCover) return;
+    setState(() => saving = true);
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw StateError('No active session');
+      await Supabase.instance.client.from('profiles').update({
+        'display_name': displayName,
+        'bio': bio.text.trim(),
+      }).eq('id', user.id);
+      if (mounted) {
+        notice(tr('تم حفظ الملف الشخصي.','Profile saved.'));
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      debugPrint('Profile save failed: $e');
+      notice(tr('تعذر حفظ التغييرات. حاول مرة أخرى.','Could not save your changes. Please try again.'));
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    name.dispose();
+    bio.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: widget.english ? TextDirection.ltr : TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(title: Text(tr('تعديل الملف الشخصي','Edit profile'))),
+      body: loading
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(padding: const EdgeInsets.all(18), children: [
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: _gold.withOpacity(.55)),
+              boxShadow: [BoxShadow(color: _purple.withOpacity(.12), blurRadius: 18)],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(21),
+              child: Stack(children: [
+                SizedBox(
+                  height: 158, width: double.infinity,
+                  child: coverUrl != null && coverUrl!.isNotEmpty
+                    ? Image.network(coverUrl!, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => _coverPlaceholder())
+                    : _coverPlaceholder(),
+                ),
+                PositionedDirectional(end: 10, bottom: 10,
+                  child: FilledButton.tonalIcon(
+                    onPressed: uploadingCover || saving ? null : pickCover,
+                    icon: uploadingCover
+                      ? const SizedBox(width: 16,height: 16,child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.wallpaper_rounded),
+                    label: Text(tr('تغيير الغلاف','Change cover')),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Center(child: Stack(children: [
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _gold, width: 2),
+                boxShadow: [BoxShadow(color: _purple.withOpacity(.22), blurRadius: 18)]),
+              child: CircleAvatar(
+                radius: 52,
+                backgroundColor: _panel,
+                backgroundImage: avatarUrl != null && avatarUrl!.isNotEmpty ? NetworkImage(avatarUrl!) : null,
+                onBackgroundImageError: (_, __) {},
+                child: avatarUrl == null || avatarUrl!.isEmpty
+                  ? const Icon(Icons.person_rounded, size: 48, color: _gold) : null,
+              ),
+            ),
+            Positioned(bottom: 0, right: 0, child: IconButton.filled(
+              onPressed: uploadingAvatar || saving ? null : pickAvatar,
+              icon: uploadingAvatar
+                ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.camera_alt_rounded),
+            )),
+          ])),
+          const SizedBox(height: 22),
+          TextField(controller: name, maxLength: 40, textInputAction: TextInputAction.next,
+            decoration: InputDecoration(labelText: tr('الاسم الظاهر','Display name'), prefixIcon: const Icon(Icons.badge_outlined))),
+          const SizedBox(height: 14),
+          TextField(controller: bio, maxLength: 300, maxLines: 4,
+            decoration: InputDecoration(labelText: tr('السيرة الذاتية','Bio'), alignLabelWithHint: true, prefixIcon: const Icon(Icons.notes_rounded))),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: saving || uploadingAvatar || uploadingCover ? null : save,
+            icon: saving ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.save_rounded),
+            label: Text(tr('حفظ التغييرات','Save changes')),
+          ),
+        ]),
+    ),
+  );
+
+  Widget _coverPlaceholder() => Container(
+    decoration: const BoxDecoration(gradient: LinearGradient(
+      begin: Alignment.topLeft, end: Alignment.bottomRight,
+      colors: [Color(0xFF55217B), Color(0xFF15151D)],
+    )),
+    alignment: Alignment.center,
+    child: const Icon(Icons.image_outlined, size: 42, color: Colors.white70),
+  );
 }
 
 class AssetsScreen extends StatefulWidget{
