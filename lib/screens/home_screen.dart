@@ -822,10 +822,11 @@ class _AdminScreenState extends State<AdminScreen>{
   if(ok==true){
    final raw=price.text.trim();final parsed=raw.isEmpty?null:int.tryParse(raw);
    final stockRaw=stock.text.trim();final stockLimit=stockRaw.isEmpty?null:int.tryParse(stockRaw);
+   final stockSold=(item['stock_sold'] as num?)?.toInt()??0;
    final startRaw=starts.text.trim(),endRaw=ends.text.trim();
    final startAt=startRaw.isEmpty?null:DateTime.tryParse(startRaw),endAt=endRaw.isEmpty?null:DateTime.tryParse(endRaw);
    final invalidWindow=startRaw.isNotEmpty&&startAt==null||endRaw.isNotEmpty&&endAt==null||startAt!=null&&endAt!=null&&!endAt.isAfter(startAt);
-   if(raw.isNotEmpty&&(parsed==null||parsed<=0)||active&&(parsed==null||parsed<=0)||stockRaw.isNotEmpty&&(stockLimit==null||stockLimit<0)||invalidWindow){
+   if(raw.isNotEmpty&&(parsed==null||parsed<=0)||active&&(parsed==null||parsed<=0)||stockRaw.isNotEmpty&&(stockLimit==null||stockLimit<stockSold)||invalidWindow){
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('السعر لازم يكون أكبر من صفر قبل تفعيل العنصر.','A price greater than zero is required before activation.'))));
    }else{
     try{await Supabase.instance.client.from('store_items').update({
@@ -1833,14 +1834,20 @@ class _StoreScreenState extends State<StoreScreen>{
   )));
   if(confirmed!=true||proof==null){reference.dispose();return;}
   setState(()=>submittingPayment=true);
+  String? uploadedPath;
   try{
    final user=Supabase.instance.client.auth.currentUser;if(user==null)throw StateError('No active session');
-   final path='${user.id}/coin-proof-${DateTime.now().microsecondsSinceEpoch}.jpg';
-   await Supabase.instance.client.storage.from('coin-payment-proofs').upload(path,File(proof!.path),fileOptions:const FileOptions(contentType:'image/jpeg',upsert:false));
-   await Supabase.instance.client.rpc('submit_coin_payment_request',params:{'p_package_id':package['id'],'p_payment_method_id':method['id'],'p_proof_path':path,'p_transfer_reference':reference.text.trim()});
+   final extension=proof!.name.toLowerCase().endsWith('.png')?'png':proof!.name.toLowerCase().endsWith('.webp')?'webp':'jpg';
+   final mime=extension=='png'?'image/png':extension=='webp'?'image/webp':'image/jpeg';
+   uploadedPath='${user.id}/coin-proof-${DateTime.now().microsecondsSinceEpoch}.$extension';
+   await Supabase.instance.client.storage.from('coin-payment-proofs').upload(uploadedPath,File(proof!.path),fileOptions:FileOptions(contentType:mime,upsert:false));
+   await Supabase.instance.client.rpc('submit_coin_payment_request',params:{'p_package_id':package['id'],'p_payment_method_id':method['id'],'p_proof_path':uploadedPath,'p_transfer_reference':reference.text.trim()});
    await load();
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('وصل طلبك للإدارة. العملات تُضاف بعد الموافقة.','Your request was sent to admin. Coins are credited after approval.'))));
-  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر إرسال الطلب: ','Could not submit request: ')+e.toString())));}
+  }catch(e){
+   if(uploadedPath!=null){try{await Supabase.instance.client.storage.from('coin-payment-proofs').remove([uploadedPath]);}catch(_){}}
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر إرسال الطلب: ','Could not submit request: ')+e.toString())));
+  }
   finally{reference.dispose();if(mounted)setState(()=>submittingPayment=false);}
  }
  Future<void> purchaseItem(Map<String,dynamic> item)async{
@@ -1984,8 +1991,9 @@ class _StoreScreenState extends State<StoreScreen>{
          onPressed:submittingPayment?null:()=>requestCoinPackage(p),
          style:OutlinedButton.styleFrom(side:const BorderSide(color:_gold),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(vertical:10)),
          child:Column(mainAxisSize:MainAxisSize.min,children:[
+          if(p['package_code']=='legend_1300k')Text(tr('أفضل قيمة','BEST VALUE'),style:const TextStyle(color:Colors.greenAccent,fontSize:8,fontWeight:FontWeight.w900)),
           Text('${p['coin_amount']} 💎',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900,fontSize:12)),
-          Text('\$${(p['price_usd'] as num).toStringAsFixed(2)} USD',style:const TextStyle(fontSize:10)),
+          Text('\${(p['price_usd'] as num).toStringAsFixed(2)} USD',style:const TextStyle(fontSize:10)),
          ]),
         ))).toList()),
         if(submittingPayment)const Padding(padding:EdgeInsets.only(top:8),child:LinearProgressIndicator(color:_gold,backgroundColor:Colors.white12)),
