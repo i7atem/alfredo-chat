@@ -227,12 +227,12 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
                 const SizedBox(height:16),
                 Wrap(spacing:8,runSpacing:8,alignment:WrapAlignment.center,children:[
                   OutlinedButton.icon(
-                    onPressed:()=>{Navigator.pop(ctx),moderateMember(memberId,'remove_mic')},
+                    onPressed:(){Navigator.pop(ctx);moderateMember(memberId,'remove_mic');},
                     icon:const Icon(Icons.mic_off_rounded,size:17),
                     label:Text(tr('إنزال من المايك','Remove mic')),
                   ),
                   FilledButton.tonalIcon(
-                    onPressed:()=>{Navigator.pop(ctx),moderateMember(memberId,isAdminMuted?'unmute':'mute')},
+                    onPressed:(){Navigator.pop(ctx);moderateMember(memberId,isAdminMuted?'unmute':'mute');},
                     icon:Icon(isAdminMuted?Icons.mic_rounded:Icons.volume_off_rounded,size:17),
                     label:Text(isAdminMuted?tr('فك الكتم','Unmute'):tr('كتم العضو','Mute')),
                   ),
