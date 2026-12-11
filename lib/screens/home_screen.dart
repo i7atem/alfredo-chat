@@ -253,7 +253,10 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     onNotifications:openNotifications,
     onLanguage:toggleLanguage,
     onVip:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en))),
-    onStore:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>StoreScreen(english:en))),
+    onStore:()async{
+      await Navigator.push(context,MaterialPageRoute(builder:(_)=>StoreScreen(english:en)));
+      if(mounted)await loadAll();
+    },
     onRefresh:loadAll,
     onCommunity:openCommunity,
     onProfile:()=>changeTab(0),
