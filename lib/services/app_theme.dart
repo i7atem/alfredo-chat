@@ -6,14 +6,14 @@ abstract final class AlfredoTokens {
   static const Color background = Color(0xFF05030B);
   static const Color surface = Color(0xFF10091B);
   static const Color surfaceElevated = Color(0xFF1B0D2C);
-  static const Color primary = Color(0xFF8B16F5);
-  static const Color gold = Color(0xFFFFC52E);
+  static const Color primary = Color(0xFF7B2CE8);
+  static const Color gold = Color(0xFFFFD36A);
   static const Color coral = Color(0xFFFF3C82);
   static const Color errorDark = Color(0xFFFF5577);
   static const Color errorLight = Color(0xFFB4233A);
   static const Color textPrimary = Color(0xFFF5F8F7);
   static const Color textSecondary = Color(0xFFC4BBD9);
-  static const Color outline = Color(0xFF63318A);
+  static const Color outline = Color(0xFF7545A0);
   static const Color lightBackground = Color(0xFFF6F3FF);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightText = Color(0xFF172224);
@@ -69,9 +69,9 @@ abstract final class AppTheme {
   static ThemeData _buildLight() {
     const scheme = ColorScheme(
       brightness: Brightness.light,
-      primary: Color(0xFF7843D8),
+      primary: Color(0xFF7134C8),
       onPrimary: Colors.white,
-      secondary: Color(0xFF9B741F),
+      secondary: Color(0xFF9A7020),
       onSecondary: Colors.white,
       error: AlfredoTokens.errorLight,
       onError: Colors.white,
