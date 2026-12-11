@@ -659,7 +659,7 @@ class _AdminScreenState extends State<AdminScreen>{
    final rows=await db.rpc('admin_list_members');
    final r=await db.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100);
    final rs=await db.from('rooms').select('id,name,owner_id,status,mic_count').order('created_at',ascending:false).limit(100);
-   final gs=await db.from('gifts').select('id,name,coin_price,is_active').order('sort_order');
+   final gs=await db.from('gifts').select('id,name,coin_price,is_active,is_seasonal,starts_at,ends_at,rarity,animation_key').order('sort_order');
    final si=await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price,is_active,sort_order,description,description_en,rarity,animation_key,is_limited,starts_at,ends_at,stock_limit,stock_sold,campaign_key').order('sort_order');
    final bans=await db.from('user_restrictions').select('user_id,status,reason,expires_at');
    if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);});
@@ -692,6 +692,46 @@ class _AdminScreenState extends State<AdminScreen>{
    }
   }
   n.dispose();p.dispose();
+ }
+ Future<void> editGift(Map<String,dynamic> gift)async{
+  final price=TextEditingController(text:gift['coin_price']?.toString()??'');
+  final starts=TextEditingController(text:gift['starts_at']?.toString()??'');
+  final ends=TextEditingController(text:gift['ends_at']?.toString()??'');
+  var active=gift['is_active']==true,seasonal=gift['is_seasonal']==true;
+  var rarity=(gift['rarity']??'common').toString();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+   backgroundColor:_panel,title:Text(tr('إعداد الهدية','Gift settings')),
+   content:Column(mainAxisSize:MainAxisSize.min,children:[
+    Text((gift['name']??'').toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
+    TextField(controller:price,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('السعر بالعملات','Price in coins'))),
+    DropdownButtonFormField<String>(value:rarity,decoration:InputDecoration(labelText:tr('الندرة','Rarity')),items:const [
+     DropdownMenuItem(value:'common',child:Text('Common')),DropdownMenuItem(value:'rare',child:Text('Rare')),
+     DropdownMenuItem(value:'epic',child:Text('Epic')),DropdownMenuItem(value:'legendary',child:Text('Legendary')),
+     DropdownMenuItem(value:'mythic',child:Text('Mythic')),
+    ],onChanged:(v)=>setDialogState(()=>rarity=v??'common')),
+    SwitchListTile(value:seasonal,onChanged:(v)=>setDialogState(()=>seasonal=v),title:Text(tr('هدية موسمية','Seasonal gift'))),
+    TextField(controller:starts,decoration:InputDecoration(labelText:tr('بداية العرض ISO (اختياري)','Campaign start ISO (optional)'))),
+    TextField(controller:ends,decoration:InputDecoration(labelText:tr('نهاية العرض ISO (اختياري)','Campaign end ISO (optional)'))),
+    SwitchListTile(value:active,onChanged:(v)=>setDialogState(()=>active=v),title:Text(tr('إتاحة الهدية','Enable gift'))),
+   ]),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))],
+  )));
+  if(ok==true){
+   final amount=int.tryParse(price.text.trim());
+   final startRaw=starts.text.trim(),endRaw=ends.text.trim();
+   final startAt=startRaw.isEmpty?null:DateTime.tryParse(startRaw),endAt=endRaw.isEmpty?null:DateTime.tryParse(endRaw);
+   final invalid=startRaw.isNotEmpty&&startAt==null||endRaw.isNotEmpty&&endAt==null||startAt!=null&&endAt!=null&&!endAt.isAfter(startAt);
+   if(amount==null||amount<=0||invalid){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تحقق من السعر وتواريخ العرض.','Check the price and campaign dates.'))));
+   }else{
+    try{await Supabase.instance.client.from('gifts').update({
+     'coin_price':amount,'is_active':active,'is_seasonal':seasonal,'rarity':rarity,
+     'starts_at':startAt?.toUtc().toIso8601String(),'ends_at':endAt?.toUtc().toIso8601String()
+    }).eq('id',gift['id']);await load();}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+   }
+  }
+  price.dispose();starts.dispose();ends.dispose();
  }
  Future<void> toggleGift(Map<String,dynamic> g)async{
   try{await Supabase.instance.client.from('gifts').update({'is_active':!(g['is_active']==true)}).eq('id',g['id']);await load();}
@@ -872,12 +912,16 @@ class _AdminScreenState extends State<AdminScreen>{
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   ...gifts.map((g) => Card(
                         color: _panel,
-                        child: SwitchListTile(
-                          value: g['is_active'] == true,
-                          onChanged: canManage ? (_) => toggleGift(g) : null,
+                        child: ListTile(
                           title: Text((g['name'] ?? '').toString()),
-                          subtitle: Text((g['coin_price'] ?? 0).toString() + ' coins',
-                              style: const TextStyle(color: _muted)),
+                          subtitle: Text((g['coin_price'] ?? 0).toString() + ' coins' +
+                            (g['is_seasonal']==true ? ' • '+tr('موسمية','Seasonal') : '') +
+                            ' • '+(g['rarity']??'common').toString(),
+                            style: const TextStyle(color: _muted)),
+                          trailing: canManage ? Row(mainAxisSize:MainAxisSize.min,children:[
+                           IconButton(icon:const Icon(Icons.edit,color:_gold),onPressed:()=>editGift(g)),
+                           Switch(value:g['is_active']==true,onChanged:(_)=>toggleGift(g)),
+                          ]) : null,
                         ),
                       )),
                   const SizedBox(height: 18),
@@ -1601,7 +1645,7 @@ class _StoreScreenState extends State<StoreScreen>{
   if(mounted)setState(()=>loading=true);
   final db=Supabase.instance.client;
   try{
-   final rows=await db.from('gifts').select('id,name,coin_price,is_active,sort_order').eq('is_active',true).order('sort_order');
+   final rows=await db.from('gifts').select('id,name,coin_price,is_active,sort_order,is_seasonal,starts_at,ends_at,rarity,animation_key').eq('is_active',true).order('sort_order');
    if(mounted)setState(()=>gifts=List<Map<String,dynamic>>.from(rows));
   }catch(e){
    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر تحميل كتالوج الهدايا.','Could not load the gift catalog.'))));
@@ -1627,7 +1671,13 @@ class _StoreScreenState extends State<StoreScreen>{
   }catch(e){walletUnavailable=true;debugPrint('Store wallet/inventory load: $e');}
   if(mounted)setState(()=>loading=false);
  }
- List<Map<String,dynamic>> get visibleGifts=>gifts.where((g)=>g['name'].toString().toLowerCase().contains(query.trim().toLowerCase())).toList();
+ List<Map<String,dynamic>> get visibleGifts=>gifts.where((g){
+  final now=DateTime.now().toUtc();
+  final start=DateTime.tryParse(g['starts_at']?.toString()??'');
+  final end=DateTime.tryParse(g['ends_at']?.toString()??'');
+  final inWindow=(start==null||!now.isBefore(start))&&(end==null||now.isBefore(end));
+  return inWindow&&g['name'].toString().toLowerCase().contains(query.trim().toLowerCase());
+ }).toList();
  List<Map<String,dynamic>> get visibleStoreItems=>storeItems.where((x)=>(category=='all'||x['category']==category)&&(x['name'].toString().toLowerCase().contains(query.trim().toLowerCase())||(x['name_en']??'').toString().toLowerCase().contains(query.trim().toLowerCase()))).toList();
  String? itemSlot(Map<String,dynamic> item)=>switch(item['category']){
   'profile_frame'||'animated_profile_frame'=>'profile_frame',
