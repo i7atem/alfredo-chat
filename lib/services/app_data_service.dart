@@ -8,7 +8,7 @@ class AppDataService {
   String get userId => _db.auth.currentUser!.id;
 
   Future<List<Map<String, dynamic>>> fetchRooms() async {
-    final rows = await _db.from('rooms').select('id,owner_id,name,description,mic_count,status,is_public,background_key,cover_url,is_locked,mic_locked,welcome_message,announcement,entrance_effect,mic_frame,created_at').or('status.eq.open,owner_id.eq.' + userId).order('created_at', ascending: false);
+    final rows = await _db.from('rooms').select('id,owner_id,name,description,category,mic_count,status,is_public,background_key,cover_url,is_locked,mic_locked,welcome_message,announcement,entrance_effect,mic_frame,created_at').or('status.eq.open,owner_id.eq.' + userId).order('created_at', ascending: false);
     final rooms = List<Map<String, dynamic>>.from(rows);
     if (rooms.isEmpty) return rooms;
     final ids = rooms.map((r) => r['id'] as String).toList();
@@ -45,8 +45,10 @@ class AppDataService {
     return row == null ? null : Map<String, dynamic>.from(row);
   }
 
-  Future<void> createRoom({required String name, required String description, required int micCount}) async {
-    await _db.from('rooms').insert({'owner_id': userId, 'name': name.trim(), 'description': description.trim(), 'mic_count': micCount});
+  Future<void> createRoom({required String name, required String description, required int micCount, String category = 'chat'}) async {
+    const allowed = {'chat', 'music', 'games', 'social'};
+    if (!allowed.contains(category)) throw ArgumentError('Invalid room category.');
+    await _db.from('rooms').insert({'owner_id': userId, 'name': name.trim(), 'description': description.trim(), 'category': category, 'mic_count': micCount});
   }
 
   Future<void> updateRoomMicCount(String roomId, int count) async {
