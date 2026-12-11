@@ -10,7 +10,7 @@ abstract final class HomeVisualTokens {
   static const lightGlass = Color(0xEFFFFFFF);
   static const pink = Color(0xFF9C20FF);
   static const orange = Color(0xFFFFC52E);
-  static const turquoise = Color(0xFFB45CFF);
+  static const turquoise = Color(0xFFFFC52E);
   static const gold = Color(0xFFFFC52E);
   static const error = Color(0xFFE5484D);
   static const ink = Color(0xFFF8F5FF);
@@ -18,11 +18,11 @@ abstract final class HomeVisualTokens {
   static const lightInk = Color(0xFF29234F);
   static const lightMuted = Color(0xFF77718F);
   static const roomGradients = <List<Color>>[
-    [Color(0xFF5B3B9D), Color(0xFF29245F)],
-    [Color(0xFFB43C79), Color(0xFF48245F)],
-    [Color(0xFF167E86), Color(0xFF243A70)],
+    [Color(0xFF6A3B9C), Color(0xFF211333)],
+    [Color(0xFF9B6A2C), Color(0xFF3B2059)],
+    [Color(0xFF6B3CA0), Color(0xFF24133E)],
     [Color(0xFF9A633A), Color(0xFF4C326C)],
-    [Color(0xFF5266B4), Color(0xFF29245F)],
+    [Color(0xFF8A642B), Color(0xFF39245B)],
     [Color(0xFF9D4F8E), Color(0xFF392B70)],
   ];
 }
