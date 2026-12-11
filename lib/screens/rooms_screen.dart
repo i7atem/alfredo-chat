@@ -486,7 +486,9 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   Future<void> toggleRoomMicLock() async{
     final next=widget.room['mic_locked']!=true;
     try{
-      await Supabase.instance.client.rpc('set_room_mic_lock',params:{'p_room_id':widget.room['id'],'p_locked':next});
+      await Supabase.instance.client.functions.invoke('livekit-room-control',body:{
+        'room_id':widget.room['id'],'action':next?'mic_lock':'mic_unlock',
+      });
       await refreshRoom();
       notice(next?tr('تم قفل المايكات.','Room microphones locked.'):tr('تم فتح المايكات.','Room microphones unlocked.'));
     }catch(e){notice(e.toString(),isError:true);}
@@ -508,9 +510,9 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   }
   Future<void> moderateMember(String memberId,String action,{int? duration}) async{
     try{
-      await Supabase.instance.client.rpc('moderate_room_member',params:{
-        'p_room_id':widget.room['id'],'p_user_id':memberId,'p_action':action,
-        'p_duration_minutes':duration,'p_reason':'Room moderation',
+      await Supabase.instance.client.functions.invoke('livekit-room-control',body:{
+        'room_id':widget.room['id'],'user_id':memberId,'action':action,
+        'duration_minutes':duration,'reason':'Room moderation',
       });
       await refreshRoom();
       notice(action=='kick'?tr('تم إخراج العضو من الروم.','Member removed from room.'):
