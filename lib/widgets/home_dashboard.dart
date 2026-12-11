@@ -193,11 +193,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final avatar = widget.profile['avatar_url']?.toString();
     final coins = widget.progress['wallet_balance'] ?? widget.progress['coins'] ?? widget.progress['coin_balance'] ?? '—';
     return Row(children: [
-      GestureDetector(
-        onLongPress: kDebugMode ? () => setState(() => demoMode = !demoMode) : null,
-        child: _avatar(avatar, widget.account, 48, online: true, seed: widget.profile['user_code']?.toString() ?? widget.account),
-      ),
-      const SizedBox(width: 11),
+      _roundAction(Icons.notifications_none_rounded, HomeVisualTokens.pink, widget.onNotifications),
+      const SizedBox(width: 5),
+      _roundAction(Icons.search_rounded, HomeVisualTokens.turquoise, widget.onSearch),
+      const SizedBox(width: 7),
+      _coinPill(coins.toString()),
+      const SizedBox(width: 10),
       Expanded(child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -206,11 +207,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
             style: TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w800)),
         ],
       )),
-      _roundAction(Icons.notifications_none_rounded, HomeVisualTokens.pink, widget.onNotifications),
-      const SizedBox(width: 5),
-      _roundAction(Icons.search_rounded, HomeVisualTokens.turquoise, widget.onSearch),
-      const SizedBox(width: 7),
-      _coinPill(coins.toString()),
+      const SizedBox(width: 10),
+      GestureDetector(
+        onLongPress: kDebugMode ? () => setState(() => demoMode = !demoMode) : null,
+        child: _avatar(avatar, widget.account, 48, online: true, seed: widget.profile['user_code']?.toString() ?? widget.account),
+      ),
     ]);
   }
 
