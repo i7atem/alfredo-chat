@@ -81,14 +81,16 @@ class _CommunityScreenState extends State<CommunityScreen> {
       _=>Theme.of(context).colorScheme.surface,
     };
     return Card(color:cardColor,margin:const EdgeInsets.only(bottom:12),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18)),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Row(children:[CircleAvatar(backgroundImage:author?['avatar_url']!=null?NetworkImage(author!['avatar_url']):null,child:author?['avatar_url']==null?const Icon(Icons.person):null),const SizedBox(width:9),Expanded(child:Text((author?['display_name']??'Member').toString(),style:const TextStyle(fontWeight:FontWeight.bold))),if(p['is_pinned']==true)const Icon(Icons.push_pin,color:AlfredoTokens.gold),if(p['author_id']==data.userId)PopupMenuButton<String>(onSelected:(v)async{await data.setPostPinned(p['id'].toString(),v=='pin');load();},itemBuilder:(_)=>[PopupMenuItem(value:p['is_pinned']==true?'unpin':'pin',child:Text(p['is_pinned']==true?tr('إلغاء التثبيت','Unpin'):tr('تثبيت في الملف','Pin to profile')))],icon:const Icon(Icons.more_vert))]),
+      Row(children:[CircleAvatar(backgroundImage:author?['avatar_url']!=null?NetworkImage(author!['avatar_url']):null,child:author?['avatar_url']==null?const Icon(Icons.person):null),const SizedBox(width:9),Expanded(child:Text((author?['display_name']??'Member').toString(),style:const TextStyle(fontWeight:FontWeight.bold))),if(p['is_pinned']==true)const Icon(Icons.push_pin,color:AlfredoTokens.gold),if(p['author_id']==data.userId)PopupMenuButton<String>(onSelected:(v)async{try{await data.setPostPinned(p['id'].toString(),v=='pin');await load();}catch(e){_notice(tr('تعذر تحديث تثبيت المنشور.','Could not update post pin.'),true);}},itemBuilder:(_)=>[PopupMenuItem(value:p['is_pinned']==true?'unpin':'pin',child:Text(p['is_pinned']==true?tr('إلغاء التثبيت','Unpin'):tr('تثبيت في الملف','Pin to profile')))],icon:const Icon(Icons.more_vert))]),
       if((p['body']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(p['body'].toString())),
       if((p['media_url']??'').toString().isNotEmpty)ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(p['media_url'].toString(),fit:BoxFit.cover,width:double.infinity)),
-      Row(children:[TextButton.icon(onPressed:()async{await data.togglePostLike(p['id'].toString(),liked);load();},icon:Icon(liked?Icons.favorite:Icons.favorite_border,color:liked?AlfredoTokens.gold:null),label:Text((p['likes_count']??0).toString())),TextButton.icon(onPressed:()=>_comments(p['id'].toString()),icon:const Icon(Icons.comment_outlined),label:Text(tr('تعليق','Comment'))),IconButton(onPressed:()async{
+      Row(children:[TextButton.icon(onPressed:()async{try{await data.togglePostLike(p['id'].toString(),liked);await load();}catch(e){_notice(tr('تعذر تحديث التفاعل. حاول مرة ثانية.','Could not update reaction. Please try again.'),true);}},icon:Icon(liked?Icons.favorite:Icons.favorite_border,color:liked?AlfredoTokens.gold:null),label:Text((p['likes_count']??0).toString())),TextButton.icon(onPressed:()=>_comments(p['id'].toString()),icon:const Icon(Icons.comment_outlined),label:Text(tr('تعليق','Comment'))),IconButton(onPressed:()async{
           final shareText=(p['body']??p['media_url']??'').toString().trim();
           if(shareText.isEmpty){_notice(tr('ماكو محتوى لنسخه.','There is no content to copy.'));return;}
-          await Clipboard.setData(ClipboardData(text:shareText));
-          if(mounted)_notice(tr('تم نسخ محتوى المنشور.','Post content copied.'));
+          try{
+            await Clipboard.setData(ClipboardData(text:shareText));
+            if(mounted)_notice(tr('تم نسخ محتوى المنشور.','Post content copied.'));
+          }catch(e){_notice(tr('تعذر نسخ المنشور.','Could not copy the post.'),true);}
         },tooltip:tr('نسخ المنشور','Copy post'),icon:const Icon(Icons.share_outlined))])
     ])));
   }
