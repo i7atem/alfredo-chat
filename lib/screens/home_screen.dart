@@ -651,7 +651,6 @@ class AdminScreen extends StatefulWidget{
 class _AdminScreenState extends State<AdminScreen>{
  List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[];bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
- String itemName(Map<String,dynamic> item){final englishName=(item['name_en']??'').toString().trim();return widget.english&&englishName.isNotEmpty?englishName:item['name'].toString();}
  @override void initState(){super.initState();load();}
  Future<void> load()async{
   setState(()=>loading=true);
@@ -1553,6 +1552,7 @@ class _StoreScreenState extends State<StoreScreen>{
  String query='';
  String category='all';
  String tr(String a,String b)=>widget.english?b:a;
+ String itemName(Map<String,dynamic> item){final englishName=(item['name_en']??'').toString().trim();return widget.english&&englishName.isNotEmpty?englishName:item['name'].toString();}
 
  @override void initState(){super.initState();load();}
  Future<void> load()async{
