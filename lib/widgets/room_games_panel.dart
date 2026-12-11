@@ -179,7 +179,12 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
     final me=ps.indexWhere((p)=>p['user_id']==widget.userId);if(me<0)return;
     final ts=List<int>.from(ps[me]['tokens'] as List);final old=ts[token];
     if(old<0&&dice!=6){toast(tr('تحتاج ٦ لإخراج الحجر.','You need a 6 to leave base.'));return;}
-    final pos=old<0?0:old+dice;if(pos>57)return;ts[token]=pos;ps[me]['tokens']=ts;
+    final pos=old<0?0:old+dice;if(pos>57)return;ts[token]=pos;
+    const safe={0,8,13,21,26,34,39,47};
+    if(pos<52){final global=(pos+me*13)%52;if(!safe.contains(global)){
+      for(var p=0;p<ps.length;p++){if(p==me)continue;final enemy=List<int>.from(ps[p]['tokens'] as List);for(var t=0;t<enemy.length;t++){final ep=enemy[t];if(ep>=0&&ep<52&&(ep+p*13)%52==global)enemy[t]=-1;}ps[p]['tokens']=enemy;}
+    }}
+    ps[me]['tokens']=ts;
     final won=ts.every((p)=>p==57);await submit({...state,'players':ps,'dice':null,'winner':won?widget.userId:null},won?turn:(dice==6?turn:next(game,turn)),status:won?'finished':'playing');
   }
   Future<String?> chooseUnoColor() async {
@@ -199,14 +204,54 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
     final me=ps.indexWhere((p)=>p['user_id']==widget.userId);final hand=List<int>.from(ps[me]['hand'] as List)..add(deck.removeLast());ps[me]['hand']=hand;
     await submit({...state,'players':ps,'deck':deck,'card':hand.last},turn);
   }
+  Future<List<int>?> _chooseJackarooSplit(List<int> marbles,int firstToken)async{
+    var secondToken=List.generate(4,(i)=>i).firstWhere((i)=>i!=firstToken,orElse:()=>0);var firstSteps=3;
+    return showDialog<List<int>>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialog)=>AlertDialog(
+      backgroundColor:const Color(0xFF1B102D),
+      title:Text(tr('قسّم السبعة بين حجرين','Split seven between two marbles'),style:const TextStyle(color:Colors.white)),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        DropdownButton<int>(value:secondToken,dropdownColor:_surface,style:const TextStyle(color:Colors.white),items:List.generate(4,(i)=>i).where((i)=>i!=firstToken&&marbles[i]>=0&&marbles[i]<52).map((i)=>DropdownMenuItem(value:i,child:Text(tr('الحجر ${i+1}','Marble ${i+1}')))).toList(),onChanged:(v){if(v!=null)setDialog(()=>secondToken=v);}),
+        Text(tr('الحركة الأولى: $firstSteps والثانية: ${7-firstSteps}','First move: $firstSteps, second: ${7-firstSteps}'),style:const TextStyle(color:Colors.white70)),
+        Slider(value:firstSteps.toDouble(),min:1,max:6,divisions:5,onChanged:(v)=>setDialog(()=>firstSteps=v.round())),
+      ]),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,[secondToken,firstSteps]),child:Text(tr('تأكيد','Apply')))],
+    )));
+  }
+
+  Future<List<int>?> _chooseJackarooTarget(List<Map<String,dynamic>> players,int myIndex)async{
+    final options=<List<int>>[];
+    for(var p=0;p<players.length;p++){if(p==myIndex)continue;final marbles=List<int>.from(players[p]['marbles'] as List);for(var t=0;t<marbles.length;t++){if(marbles[t]>=0&&marbles[t]<52)options.add([p,t]);}}
+    if(options.isEmpty)return null;
+    return showDialog<List<int>>(context:context,builder:(ctx)=>AlertDialog(
+      backgroundColor:const Color(0xFF1B102D),title:Text(tr('اختار الحجر المنافس','Choose an opponent marble'),style:const TextStyle(color:Colors.white)),
+      content:Column(mainAxisSize:MainAxisSize.min,children:options.map((o)=>ListTile(title:Text(tr('لاعب ${o[0]+1} • حجر ${o[1]+1}','Player ${o[0]+1} • Marble ${o[1]+1}'),style:const TextStyle(color:Colors.white)),onTap:()=>Navigator.pop(ctx,o))).toList()),
+    ));
+  }
+
   Future<void> moveJack(Map<String,dynamic> state,int turn,int token,Map<String,dynamic> game)async{
     final card=(state['card'] as num?)?.toInt();if(card==null)return;
     final ps=List<Map<String,dynamic>>.from((state['players'] as List).map((p)=>Map<String,dynamic>.from(p)));
     final me=ps.indexWhere((p)=>p['user_id']==widget.userId);final ms=List<int>.from(ps[me]['marbles'] as List);final old=ms[token];
-    if(old<0&&card!=1&&card!=13){toast(tr('تحتاج آس أو ١٣ لإدخال الحجر.','You need an Ace or 13 to enter.'));return;}
-    ms[token]=old<0?0:old+card;ps[me]['marbles']=ms;
+    if(card==11){
+      if(old<0||old>=52){toast(tr('لازم يكون حجرك على المسار حتى تبدّل.','Your marble must be on the track to swap.'));return;}
+      final target=await _chooseJackarooTarget(ps,me);if(target==null)return;
+      final other=List<int>.from(ps[target[0]]['marbles'] as List);final otherPos=other[target[1]];if(otherPos<0||otherPos>=52)return;
+      ms[token]=otherPos;other[target[1]]=old;ps[me]['marbles']=ms;ps[target[0]]['marbles']=other;
+    }else if(card==7){
+      if(old<0||old>=52){toast(tr('حجر التقسيم لازم يكون على المسار.','The first marble must be on the track to split.'));return;}
+      final split=await _chooseJackarooSplit(ms,token);if(split==null)return;
+      final otherToken=split[0],firstSteps=split[1],secondSteps=7-firstSteps;
+      final other=List<int>.from(ms);if(other[otherToken]<0||other[otherToken]>=52||old+firstSteps>57||other[otherToken]+secondSteps>57){toast(tr('التقسيم يتجاوز نهاية المسار أو يستخدم حجراً غير متاح.','That split exceeds the track or uses an unavailable marble.'));return;}
+      ms[token]=old+firstSteps;ms[otherToken]+=secondSteps;ps[me]['marbles']=ms;
+    }else{
+      if(old<0&&card!=1&&card!=13){toast(tr('تحتاج آس أو ملك لإدخال الحجر.','You need an Ace or King to enter.'));return;}
+      final steps=card==4?-4:card;
+      final pos=old<0?0:old+steps;
+      if(pos<0||pos>57){toast(tr('الحركة غير ممكنة بهذا الحجر.','That move is not possible for this marble.'));return;}
+      ms[token]=pos;ps[me]['marbles']=ms;
+    }
     final hand=List<int>.from(ps[me]['hand'] as List)..remove(card);ps[me]['hand']=hand;
-    final won=ms.every((p)=>p>=52);await submit({...state,'players':ps,'card':null,'winner':won?widget.userId:null},won?turn:next(game,turn),status:won?'finished':'playing');
+    final won=ms.every((p)=>p>=57);await submit({...state,'players':ps,'card':null,'winner':won?widget.userId:null},won?turn:next(game,turn),status:won?'finished':'playing');
   }
   Future<void> drawUno(Map<String,dynamic> state,int turn,Map<String,dynamic> game)async{
     final deck=List<String>.from(state['deck'] as List);final discard=List<String>.from(state['discard'] as List);
