@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:country_picker/country_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -56,7 +57,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
   void notice(String s,{bool isError=false}){if(mounted){final errorColor=Theme.of(context).colorScheme.error;ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor:isError?errorColor:null,content:Text(s)));}}
   Future<void> createRoom() async {
     if(mine!=null){notice(tr('لديك غرفة واحدة بالفعل.','You already have one room.'));return;}
-    final n=TextEditingController(), d=TextEditingController(); int m=8;
+    final n=TextEditingController(), d=TextEditingController(); int m=30;
     final ok=await showModalBottomSheet<bool>(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(c)=>StatefulBuilder(builder:(c,ss)=>Padding(
       padding:EdgeInsets.fromLTRB(20,20,20,MediaQuery.of(c).viewInsets.bottom+24),
       child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -211,6 +212,12 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   @override void dispose(){if(!_didLeave)unawaited(data.leaveRoom(widget.room['id'].toString()));_detachLiveKitListener();chatInput.dispose();if(roomChannel!=null)Supabase.instance.client.removeChannel(roomChannel!);VoiceAudioService.instance.disconnect();super.dispose();}
   Future<void> loadFollow()async{try{final value=await data.isFollowingRoom(widget.room['id']);final count=await data.roomFollowerCount(widget.room['id']);final fav=await Supabase.instance.client.from('room_favorites').select('room_id').eq('room_id',widget.room['id']).eq('user_id',uid).maybeSingle();if(mounted)setState((){following=value;followerCount=count;favorite=fav!=null;});}catch(_){}}
   Future<void> toggleFollow()async{final next=!following;try{await data.followRoom(widget.room['id'],next);final count=await data.roomFollowerCount(widget.room['id']);if(mounted)setState((){following=next;followerCount=count;});notice(next?tr('أصبحت تتابع الروم.','You are following this room.'):tr('تم إلغاء متابعة الروم.','Room unfollowed.'));}catch(e){notice(e.toString(),isError:true);}}
+  Future<void> shareRoomInvite()async{
+    final roomId=widget.room['id']?.toString()??'';
+    final roomName=widget.room['name']?.toString()??'Alfredo Chat';
+    await Clipboard.setData(ClipboardData(text:'انضم إلى غرفة $roomName في Alfredo Chat\\nRoom ID: $roomId'));
+    notice(tr('تم نسخ دعوة الغرفة.','Room invite copied.'));
+  }
   Future<void> showMoreRoomTools()async{
     await showModalBottomSheet(context:context,backgroundColor:_panel,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
       ListTile(leading:Icon(favorite?Icons.favorite:Icons.favorite_border,color:_gold),title:Text(favorite?tr('إزالة من المفضلة','Remove favorite'):tr('إضافة للمفضلة','Add to favorites')),onTap:()async{Navigator.pop(ctx);try{await data.toggleRoomFavorite(widget.room['id'],!favorite);if(mounted)setState(()=>favorite=!favorite);}catch(e){notice(e.toString(),isError:true);}}),
@@ -676,6 +683,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         onHoldStart: () => pushToTalk(true),
         onHoldEnd: () => pushToTalk(false),
         onMore: showMoreRoomTools,
+        onShare: shareRoomInvite,
         onGift: sendGift,
         onSettings: manageSettings,
         onManageMembers: manageMembers,
