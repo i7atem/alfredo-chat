@@ -11,7 +11,7 @@ import 'community_screen.dart';
 import 'message_requests_screen.dart';
 import 'follow_lists_screen.dart';
 
-const _bg=Color(0xFF050308),_panel=Color(0xFF100B18),_purple=Color(0xFFB65CFF),_gold=Color(0xFFFFD36E),_muted=Color(0xFFC6B9D3);
+const _bg=Color(0xFF090817),_panel=Color(0xFF151229),_purple=Color(0xFF9B5CFF),_gold=Color(0xFFFFD36E),_muted=Color(0xFFC4BBD9);
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
