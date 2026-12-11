@@ -41,6 +41,9 @@ jobs:
       - name: Analyze Flutter code
         run: flutter analyze --no-fatal-infos
 
+      - name: Run Flutter tests
+        run: flutter test --reporter expanded
+
       - name: Verify Supabase configuration
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
