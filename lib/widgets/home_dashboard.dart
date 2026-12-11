@@ -155,8 +155,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 ],
               ),
               const SizedBox(height: 20),
-              const SizedBox(height: 18),
-              const SizedBox(height: 18),
               _countryStrip(),
               const SizedBox(height: 14),
               _categoryChips(),
@@ -427,14 +425,14 @@ class _HomeDashboardState extends State<HomeDashboard> {
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
-              gradient: selected ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF7B2CE8), Color(0xFFD7A64A)]) : null,
+              gradient: selected ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFEF08A), Color(0xFFF59E0B), Color(0xFFD97706)]) : null,
               color: selected ? null : (light ? Colors.white.withOpacity(.82) : HomeVisualTokens.darkGlass),
               boxShadow: selected ? [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.20), blurRadius: 13, offset: const Offset(0, 5))] : null,
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icons[i], size: 14, color: selected ? Colors.white : muted),
+              Icon(icons[i], size: 14, color: selected ? const Color(0xFF32105F) : muted),
               const SizedBox(width: 6),
-              Text(labels[i], style: TextStyle(color: selected ? Colors.white : ink, fontSize: 11, fontWeight: FontWeight.w800)),
+              Text(labels[i], style: TextStyle(color: selected ? const Color(0xFF32105F) : ink, fontSize: 11, fontWeight: FontWeight.w900)),
             ]),
           ),
         );
@@ -493,10 +491,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
           width: 318,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: HomeVisualTokens.gold.withOpacity(light ? .28 : .34), width: .9),
+            border: Border.all(color: const Color(0xBFC084FC), width: 1.25),
             boxShadow: [
               BoxShadow(color: Colors.black.withOpacity(light ? .08 : .23), blurRadius: 22, offset: const Offset(0, 12)),
-              BoxShadow(color: HomeVisualTokens.violet.withOpacity(light ? .04 : .09), blurRadius: 18, offset: const Offset(0, 2)),
+              BoxShadow(color: const Color(0xFF9333EA).withOpacity(light ? .10 : .28), blurRadius: 22, spreadRadius: .5, offset: const Offset(0, 2)),
             ],
           ),
           clipBehavior: Clip.antiAlias,
@@ -662,11 +660,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
     onTap: onTap,
     child: Container(height: compact ? 40 : 52, padding: const EdgeInsets.symmetric(horizontal: 18),
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(40),
-        gradient: const LinearGradient(colors: [Color(0xFF7134C8), Color(0xFFD7A64A)]),
+        gradient: const LinearGradient(colors: [Color(0xFFFEF08A), Color(0xFFF59E0B), Color(0xFFD97706)]),
         boxShadow: [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.20), blurRadius: 17, offset: const Offset(0, 6))]),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
-        const SizedBox(width: 7), const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 16),
+        Text(label, style: const TextStyle(color: Color(0xFF32105F), fontWeight: FontWeight.w900, fontSize: 12)),
+        const SizedBox(width: 7), const Icon(Icons.arrow_forward_rounded, color: Color(0xFF32105F), size: 16),
       ]),
     ),
   );
