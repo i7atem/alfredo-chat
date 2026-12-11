@@ -98,7 +98,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
     final cover=room['cover_url']?.toString();final bg=(cover!=null&&cover.isNotEmpty)?cover:_backgrounds[room['background_key']?.toString()??''];
     final owner=room['owner'] as Map<String,dynamic>?;
     final listeners=widget.members;
-    final canManage=widget.isOwner||widget.members.any((m)=>m['user_id']==widget.currentUserId&&(m['member_role']=='moderator'||m['member_role']=='assistant'));
+    final canManage=widget.isOwner||widget.members.any((m)=>m['user_id']==widget.currentUserId&&(m['staff_role']=='moderator'||m['staff_role']=='assistant'));
     return Scaffold(
       backgroundColor:AlfredoTokens.background,
       body:Stack(fit:StackFit.expand,children:[
@@ -304,7 +304,7 @@ class RoomHeader extends StatelessWidget{
               )));
             }),
           ]))),
-          if(micLocked)_HeaderBadge(icon:Icons.lock_rounded,label:widget.english?'Mics locked':'المايكات مقفلة',color:AlfredoTokens.gold),
+          if(micLocked)_HeaderBadge(icon:Icons.lock_rounded,label:english?'Mics locked':'المايكات مقفلة',color:AlfredoTokens.gold),
           if(canManageMembers)IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:30,height:30),
             tooltip:micLocked?(english?'Unlock mics':'فتح المايكات'):(english?'Lock mics':'قفل المايكات'),
             onPressed:onToggleMicLock,icon:Icon(micLocked?Icons.lock_open_rounded:Icons.lock_rounded,color:AlfredoTokens.gold,size:16)),
