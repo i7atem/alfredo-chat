@@ -2134,7 +2134,7 @@ class _StoreScreenState extends State<StoreScreen>{
         );
        }),
       const SizedBox(height:16),
-      Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(15),border:Border.all(color:const Color(0x557C3AED))),child:Row(children:[const Icon(Icons.info_outline_rounded,color:_gold,size:18),const SizedBox(width:9),Expanded(child:Text(tr('الرصيد يضيفه الأدمن حالياً. الدفع الإلكتروني الحقيقي مؤجل، واشتراك VIP الشهري 4.99\$ لا يُخصم منه أي مبلغ الآن.','Coins are currently granted by the admin. Real online payments are deferred, and the \$4.99 monthly VIP subscription will not charge anything now.'),style:const TextStyle(color:Colors.white60,fontSize:10,height:1.4)))])),
+      Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(15),border:Border.all(color:const Color(0x557C3AED))),child:Row(children:[const Icon(Icons.info_outline_rounded,color:_gold,size:18),const SizedBox(width:9),Expanded(child:Text(tr('اشحن عبر طريقة الدفع التي تحددها الإدارة، وأرسل إثبات التحويل للمراجعة. تُضاف العملات بعد الموافقة. اشتراك VIP منفصل.','Use an admin-configured payment method and submit your transfer proof for review. Coins are credited after approval. VIP subscription is separate.'),style:const TextStyle(color:Colors.white60,fontSize:10,height:1.4)))])),
      ],
     )),
    ),
