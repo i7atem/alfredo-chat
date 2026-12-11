@@ -660,7 +660,7 @@ class _AdminScreenState extends State<AdminScreen>{
    final r=await db.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100);
    final rs=await db.from('rooms').select('id,name,owner_id,status,mic_count').order('created_at',ascending:false).limit(100);
    final gs=await db.from('gifts').select('id,name,coin_price,is_active').order('sort_order');
-   final si=await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price,is_active,sort_order').order('sort_order');
+   final si=await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price,is_active,sort_order,description,description_en,rarity,animation_key,is_limited,starts_at,ends_at,stock_limit,stock_sold,campaign_key').order('sort_order');
    final bans=await db.from('user_restrictions').select('user_id,status,reason,expires_at');
    if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);});
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
@@ -699,26 +699,47 @@ class _AdminScreenState extends State<AdminScreen>{
  }
  Future<void> editStoreItem(Map<String,dynamic> item)async{
   final price=TextEditingController(text:item['coin_price']?.toString()??'');
-  var active=item['is_active']==true;
+  final stock=TextEditingController(text:item['stock_limit']?.toString()??'');
+  final starts=TextEditingController(text:item['starts_at']?.toString()??'');
+  final ends=TextEditingController(text:item['ends_at']?.toString()??'');
+  var active=item['is_active']==true, limited=item['is_limited']==true;
+  var rarity=(item['rarity']??'common').toString();
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
    backgroundColor:_panel,title:Text(tr('تسعير عنصر المتجر','Set store item price')),
    content:Column(mainAxisSize:MainAxisSize.min,children:[
     Text(widget.english?(item['name_en']??item['name']).toString():item['name'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
     TextField(controller:price,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('السعر بالعملات','Price in coins'),hintText:tr('اتركه فارغاً لإيقاف البيع','Leave blank to keep unavailable'))),
+    DropdownButtonFormField<String>(value:rarity,decoration:InputDecoration(labelText:tr('درجة الندرة','Rarity')),items:const [
+     DropdownMenuItem(value:'common',child:Text('Common')),DropdownMenuItem(value:'rare',child:Text('Rare')),
+     DropdownMenuItem(value:'epic',child:Text('Epic')),DropdownMenuItem(value:'legendary',child:Text('Legendary')),
+     DropdownMenuItem(value:'mythic',child:Text('Mythic')),
+    ],onChanged:(v)=>setDialogState(()=>rarity=v??'common')),
+    SwitchListTile(value:limited,onChanged:(v)=>setDialogState(()=>limited=v),title:Text(tr('عنصر محدود / موسمي','Limited / seasonal item'))),
+    TextField(controller:stock,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('حد المخزون (اختياري)','Stock limit (optional)'),hintText:tr('فارغ = غير محدود','Blank = unlimited'))),
+    TextField(controller:starts,decoration:InputDecoration(labelText:tr('بداية العرض ISO (اختياري)','Campaign start ISO (optional)'),hintText:'2026-12-20T00:00:00Z')),
+    TextField(controller:ends,decoration:InputDecoration(labelText:tr('نهاية العرض ISO (اختياري)','Campaign end ISO (optional)'),hintText:'2027-01-01T00:00:00Z')),
     SwitchListTile(value:active,onChanged:(v)=>setDialogState(()=>active=v),title:Text(tr('إتاحة العنصر للبيع','Make item available'))),
    ]),
    actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))],
   )));
   if(ok==true){
    final raw=price.text.trim();final parsed=raw.isEmpty?null:int.tryParse(raw);
-   if(raw.isNotEmpty&&(parsed==null||parsed<=0)||active&&(parsed==null||parsed<=0)){
+   final stockRaw=stock.text.trim();final stockLimit=stockRaw.isEmpty?null:int.tryParse(stockRaw);
+   final startRaw=starts.text.trim(),endRaw=ends.text.trim();
+   final startAt=startRaw.isEmpty?null:DateTime.tryParse(startRaw),endAt=endRaw.isEmpty?null:DateTime.tryParse(endRaw);
+   final invalidWindow=startRaw.isNotEmpty&&startAt==null||endRaw.isNotEmpty&&endAt==null||startAt!=null&&endAt!=null&&!endAt.isAfter(startAt);
+   if(raw.isNotEmpty&&(parsed==null||parsed<=0)||active&&(parsed==null||parsed<=0)||stockRaw.isNotEmpty&&(stockLimit==null||stockLimit<0)||invalidWindow){
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('السعر لازم يكون أكبر من صفر قبل تفعيل العنصر.','A price greater than zero is required before activation.'))));
    }else{
-    try{await Supabase.instance.client.from('store_items').update({'coin_price':parsed,'is_active':active,'updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',item['id']);await load();}
+    try{await Supabase.instance.client.from('store_items').update({
+     'coin_price':parsed,'is_active':active,'rarity':rarity,'is_limited':limited,
+     'stock_limit':stockLimit,'starts_at':startAt?.toUtc().toIso8601String(),
+     'ends_at':endAt?.toUtc().toIso8601String(),'updated_at':DateTime.now().toUtc().toIso8601String()
+    }).eq('id',item['id']);await load();}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
    }
   }
-  price.dispose();
+  price.dispose();stock.dispose();starts.dispose();ends.dispose();
  }
  Future<void> grantVip(Map<String,dynamic> member)async{
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تفعيل VIP لمدة 30 يوماً','Grant 30-day VIP')),content:Text(tr('سيتم تمديد اشتراك VIP للعضو 30 يوماً. لا توجد عملية دفع حقيقية حالياً.','This grants or extends the member VIP subscription by 30 days. No real payment is processed.')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تفعيل','Activate')))]));
@@ -868,7 +889,10 @@ class _AdminScreenState extends State<AdminScreen>{
                       title: Text(widget.english?(item['name_en']??item['name']).toString():(item['name']??'').toString()),
                       subtitle: Text((item['category'] ?? '').toString() + ' • ' +
                         (item['coin_price'] == null ? tr('السعر غير محدد','Price not set') : item['coin_price'].toString() + ' coins') +
-                        (item['is_active'] == true ? ' • ' + tr('متاح','Active') : ' • ' + tr('متوقف','Inactive')),
+                        (item['is_active'] == true ? ' • ' + tr('متاح','Active') : ' • ' + tr('متوقف','Inactive')) +
+                        ' • ' + (item['rarity']??'common').toString() +
+                        (item['is_limited']==true ? ' • ' + tr('محدود','Limited') : '') +
+                        (item['stock_limit']!=null ? ' • ' + tr('المخزون ','Stock ')+(item['stock_sold']??0).toString()+'/'+item['stock_limit'].toString() : ''),
                         style: const TextStyle(color: _muted)),
                       trailing: canManage ? IconButton(icon: const Icon(Icons.edit,color:_gold),onPressed:()=>editStoreItem(item)) : null,
                     ),
