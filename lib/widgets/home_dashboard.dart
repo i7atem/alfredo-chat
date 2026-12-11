@@ -201,7 +201,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final avatar = widget.profile['avatar_url']?.toString();
     final coins = widget.progress['wallet_balance'] ?? widget.progress['coins'] ?? widget.progress['coin_balance'] ?? '—';
     return Row(children: [
-      _roundAction(Icons.notifications_none_rounded, HomeVisualTokens.pink, widget.onNotifications),
+      _roundAction(Icons.notifications_none_rounded, HomeVisualTokens.violet, widget.onNotifications),
       const SizedBox(width: 5),
       _roundAction(Icons.search_rounded, HomeVisualTokens.gold, widget.onSearch),
       const SizedBox(width: 7),
@@ -238,7 +238,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
         ),
         boxShadow: [
           BoxShadow(color: HomeVisualTokens.gold.withOpacity(.16), blurRadius: 24, offset: const Offset(0, 10)),
-          BoxShadow(color: HomeVisualTokens.pink.withOpacity(.10), blurRadius: 22, offset: const Offset(-8, 2)),
+          BoxShadow(color: HomeVisualTokens.violet.withOpacity(.10), blurRadius: 22, offset: const Offset(-8, 2)),
         ],
       ),
       child: Stack(children: [
@@ -500,7 +500,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
       ),
       if (online) Positioned(bottom: 1, right: 1, child: Container(
         width: size * .23, height: size * .23,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: HomeVisualTokens.turquoise,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: HomeVisualTokens.statusGold,
           border: Border.all(color: light ? Colors.white : HomeVisualTokens.midnightBottom, width: 2)),
       )),
     ],
@@ -597,7 +597,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
   Widget _emptyPeople() => Padding(
     padding: const EdgeInsets.symmetric(vertical: 14),
     child: Row(children: [
-      const Icon(Icons.groups_rounded, size: 30, color: HomeVisualTokens.turquoise),
+      const Icon(Icons.groups_rounded, size: 30, color: HomeVisualTokens.statusGold),
       const SizedBox(width: 10),
       Expanded(child: Text(tr('مجتمعك يكبر بوجودك. كن أول من يرحّب بالأصدقاء.','Your community grows with you. Be the first to welcome friends.'),
         style: TextStyle(color: muted, fontSize: 11))),
