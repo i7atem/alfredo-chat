@@ -850,7 +850,7 @@ class _NotificationsScreenState extends State<NotificationsScreen>{
               gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:read?[const Color(0xD9170A2E),const Color(0xF20D061B)]:[const Color(0xF02B1252),const Color(0xF20D061B)]),
               borderRadius:BorderRadius.circular(18),
               border:Border.all(color:read?const Color(0x557C3AED):const Color(0xB8C084FC),width:read?1:1.2),
-              boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(read?.10:.20),blurRadius:14)],
+              boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(read ? 0.10 : 0.20),blurRadius:14)],
              ),
              child:Row(children:[
               Container(width:46,height:46,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)]),boxShadow:[BoxShadow(color:const Color(0xFFF59E0B).withOpacity(.18),blurRadius:12)]),child:Icon(icon,color:const Color(0xFF24160A),size:22)),
