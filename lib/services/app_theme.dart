@@ -3,21 +3,21 @@ import 'package:flutter/material.dart';
 /// Alfredo's shared design tokens. Keep visual decisions here rather than
 /// scattering colors, radii and motion values across screens.
 abstract final class AlfredoTokens {
-  static const Color background = Color(0xFF0B1214);
-  static const Color surface = Color(0xFF161C1E);
-  static const Color surfaceElevated = Color(0xFF1D2628);
-  static const Color primary = Color(0xFF1DD3C0);
-  static const Color gold = Color(0xFFE8C25A);
-  static const Color coral = Color(0xFFFF6B6B);
+  static const Color background = Color(0xFF090817);
+  static const Color surface = Color(0xFF151229);
+  static const Color surfaceElevated = Color(0xFF211B3D);
+  static const Color primary = Color(0xFF9B5CFF);
+  static const Color gold = Color(0xFFFFD36E);
+  static const Color coral = Color(0xFFFF5C9D);
   static const Color errorDark = Color(0xFFFF5577);
   static const Color errorLight = Color(0xFFB4233A);
   static const Color textPrimary = Color(0xFFF5F8F7);
-  static const Color textSecondary = Color(0xFFB5C0BE);
-  static const Color outline = Color(0xFF354345);
-  static const Color lightBackground = Color(0xFFF4F8F7);
+  static const Color textSecondary = Color(0xFFC4BBD9);
+  static const Color outline = Color(0xFF393052);
+  static const Color lightBackground = Color(0xFFF6F3FF);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightText = Color(0xFF172224);
-  static const Color lightMuted = Color(0xFF526164);
+  static const Color lightMuted = Color(0xFF716987);
 
   static const double space2 = 8;
   static const double space3 = 12;
@@ -45,9 +45,9 @@ abstract final class AppTheme {
     const scheme = ColorScheme(
       brightness: Brightness.dark,
       primary: AlfredoTokens.primary,
-      onPrimary: Color(0xFF06201D),
-      secondary: AlfredoTokens.gold,
-      onSecondary: Color(0xFF241B05),
+      onPrimary: Colors.white,
+      secondary: Color(0xFF35D7C0),
+      onSecondary: Color(0xFF06201D),
       error: AlfredoTokens.errorDark,
       onError: Color(0xFF2B0808),
       surface: AlfredoTokens.surface,
@@ -69,9 +69,9 @@ abstract final class AppTheme {
   static ThemeData _buildLight() {
     const scheme = ColorScheme(
       brightness: Brightness.light,
-      primary: Color(0xFF087F75),
+      primary: Color(0xFF7843D8),
       onPrimary: Colors.white,
-      secondary: Color(0xFF8A6815),
+      secondary: Color(0xFF9B741F),
       onSecondary: Colors.white,
       error: AlfredoTokens.errorLight,
       onError: Colors.white,
@@ -161,8 +161,8 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: isDark
-            ? const Color(0xFF111A1C)
-            : const Color(0xFFEDF3F1),
+            ? const Color(0xFF100E20)
+            : const Color(0xFFF0ECFA),
         hintStyle: TextStyle(color: muted),
         labelStyle: TextStyle(color: muted),
         contentPadding: const EdgeInsets.symmetric(
