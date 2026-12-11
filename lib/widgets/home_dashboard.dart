@@ -64,6 +64,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     'id': 'preview-room-$i',
     'name': ['سوالف المساء','ليالي بغداد','مزاج رايق','أصدقاء للأبد','قهوة ووناسة','عالم الألعاب','صوت المطر','استراحة الأحبة'][i],
     'description': 'مجتمع يجمعنا بالصوت',
+    'category': ['chat','music','social','games','chat','games','music','social'][i],
     'cover_url': _covers[i],
     'member_count': 12 + i * 3,
     'members': List.generate(3, (j) => {'profile': {'display_name': 'عضو ${i * 3 + j + 1}', 'avatar_url': 'https://i.pravatar.cc/100?img=${(i * 3 + j + 1)}'}}),
@@ -88,7 +89,10 @@ class _HomeDashboardState extends State<HomeDashboard> {
   @override
   Widget build(BuildContext context) {
     final allRooms = shownRooms;
-    final rooms = selectedCountryCode == 'ALL' ? allRooms : allRooms.where((r) => ((r['owner'] as Map?)?['country_iso'] ?? r['country_iso'] ?? '').toString().toUpperCase() == selectedCountryCode).toList();
+    final countryRooms = selectedCountryCode == 'ALL' ? allRooms : allRooms.where((r) => ((r['owner'] as Map?)?['country_iso'] ?? r['country_iso'] ?? '').toString().toUpperCase() == selectedCountryCode).toList();
+    const categoryKeys = ['all', 'chat', 'music', 'games', 'social'];
+    final activeCategory = categoryKeys[selectedCategory.clamp(0, categoryKeys.length - 1)];
+    final rooms = activeCategory == 'all' ? countryRooms : countryRooms.where((r) => (r['category'] ?? 'chat').toString().toLowerCase() == activeCategory).toList();
     final people = shownPeople;
     return Stack(
       children: [
