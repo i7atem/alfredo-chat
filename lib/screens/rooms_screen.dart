@@ -6,6 +6,7 @@ import 'package:country_picker/country_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:livekit_client/livekit_client.dart';
 import '../widgets/voice_room_layout.dart';
+import '../widgets/room_games_panel.dart';
 import '../services/app_data_service.dart';
 import '../services/app_theme.dart';
 import '../services/voice_audio_service.dart';
@@ -1143,6 +1144,9 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
 
     if (mounted) Navigator.pop(context);
   }
+  Future<void> openRoomGames() async {
+    await showRoomGamesPanel(context: context, roomId: widget.room['id'].toString(), userId: uid, english: widget.english);
+  }
   void notice(String s,{bool isError=false}){if(mounted){final errorColor=Theme.of(context).colorScheme.error;ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor:isError?errorColor:null,content:Text(s)));}}
   @override
   Widget build(BuildContext context) {
@@ -1174,6 +1178,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         onHoldStart: () => pushToTalk(true),
         onHoldEnd: () => pushToTalk(false),
         onMore: showMoreRoomTools,
+        onGames: openRoomGames,
         onShare: shareRoomInvite,
         onGift: sendGift,
         onSettings: manageSettings,
