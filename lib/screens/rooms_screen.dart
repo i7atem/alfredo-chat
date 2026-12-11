@@ -41,11 +41,13 @@ class _RoomsScreenState extends State<RoomsScreen> {
   bool sortByActivity = true;
   int _loadGeneration = 0;
   final Set<String> _enteringRoomIds = <String>{};
+  final TextEditingController _roomSearchController = TextEditingController();
   String? error;
   String tr(String a,String b)=>widget.english?b:a;
   String get uid=>Supabase.instance.client.auth.currentUser!.id;
   Map<String,dynamic>? get mine { for(final r in rooms){if(r['owner_id']==uid)return r;} return null; }
   @override void initState(){super.initState();load();}
+  @override void dispose(){_roomSearchController.dispose();super.dispose();}
   Future<void> load() async {
     if (!mounted) return;
     final generation = ++_loadGeneration;
@@ -103,6 +105,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
   Future<void> enter(Map<String,dynamic> r) async {
     final roomId = r['id']?.toString();
     if (roomId == null || roomId.isEmpty || !_enteringRoomIds.add(roomId)) return;
+    if (mounted) setState(() {});
     String? code;
     try {
       if (r['is_locked'] == true && r['owner_id'] != uid) {
@@ -151,6 +154,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
       }
     } finally {
       _enteringRoomIds.remove(roomId);
+      if (mounted) setState(() {});
     }
   }
   @override Widget build(BuildContext context) {
@@ -260,11 +264,12 @@ class _RoomsScreenState extends State<RoomsScreen> {
                     Text(tr('اكتشف الغرف','Discover rooms'),style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
                     const SizedBox(height:10),
                     TextField(
+                      controller:_roomSearchController,
                       onChanged:(value)=>setState(()=>roomQuery=value),
                       decoration:InputDecoration(
                         hintText:tr('ابحث باسم الغرفة أو الوصف أو المعرّف','Search by room name, description or ID'),
                         prefixIcon:const Icon(Icons.search_rounded),
-                        suffixIcon:roomQuery.isEmpty?null:IconButton(onPressed:()=>setState(()=>roomQuery=''),icon:const Icon(Icons.close_rounded)),
+                        suffixIcon:roomQuery.isEmpty?null:IconButton(onPressed:(){_roomSearchController.clear();setState(()=>roomQuery='');},icon:const Icon(Icons.close_rounded)),
                         filled:true,fillColor:theme.colorScheme.surface,
                         contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:13),
                         border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide(color:theme.dividerColor.withOpacity(.3))),
@@ -316,7 +321,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                           Text(tr('ما لقينا غرف تطابق بحثك','No rooms match your filters'),style:const TextStyle(fontWeight:FontWeight.w800)),
                           const SizedBox(height:5),
                           Text(tr('غيّر التصنيف أو الدولة أو كلمات البحث.','Try another category, country or search term.'),textAlign:TextAlign.center,style:TextStyle(color:theme.colorScheme.onSurface.withOpacity(.55),fontSize:11)),
-                          TextButton(onPressed:()=>setState(() { selectedCategory='all'; selectedCountry='ALL'; roomQuery=''; }),child:Text(tr('مسح الفلاتر','Clear filters'))),
+                          TextButton(onPressed:(){_roomSearchController.clear();setState(() { selectedCategory='all'; selectedCountry='ALL'; roomQuery=''; });},child:Text(tr('مسح الفلاتر','Clear filters'))),
                         ]),
                       )
                     else
