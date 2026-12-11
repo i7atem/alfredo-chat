@@ -427,7 +427,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                   _roomStatusPill(
                     locked?Icons.lock_rounded:Icons.graphic_eq_rounded,
                     locked?tr('خاصة برمز','Code protected'):isPrivate?tr('خاصة','Private'):tr('مفتوحة','Open'),
-                    locked?_gold:const Color(0xFF8DE2D6),
+                    _gold,
                   ),
                   const SizedBox(width:6),
                   _roomStatusPill(Icons.category_rounded,categoryLabel,Colors.white),
@@ -464,7 +464,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                           const SizedBox(width:5),
                           Flexible(child:Text((owner?['display_name']??tr('عضو','Member')).toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.w600))),
                           const SizedBox(width:11),
-                          const Icon(Icons.people_alt_rounded,color:Color(0xFF8DE2D6),size:13),
+                          const Icon(Icons.people_alt_rounded,color:Color(0xFFFFD978),size:13),
                           const SizedBox(width:3),
                           Text(count.toString(),style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),
                           const SizedBox(width:10),
@@ -488,12 +488,25 @@ class _RoomsScreenState extends State<RoomsScreen> {
                           foregroundColor:const Color(0xFF32105F),padding:const EdgeInsets.symmetric(horizontal:13,vertical:10),
                           minimumSize:const Size(0,38),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15)),
                         ),
-                        icon:entering?const SizedBox(width:13,height:13,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Icon(Icons.login_rounded,size:15),
-                        label:Text(entering?tr('جارٍ الدخول','Joining'):tr('دخول','Join'),style:const TextStyle(fontSize:11,fontWeight:FontWeight.w800)),
+                        icon:entering?const SizedBox(width:13,height:13,child:CircularProgressIndicator(strokeWidth:2,color:Color(0xFF32105F))):const Icon(Icons.login_rounded,size:15),
+                        label:Text(entering?tr('جارٍ الدخول','Joining'):tr('دخول','Join'),style:const TextStyle(fontSize:11,fontWeight:FontWeight.w900)),
                       ),
                     ),
                   ],
                 )),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: const Color(0xBFC084FC), width: 1.25),
+                        boxShadow: [
+                          BoxShadow(color: _purple.withOpacity(.24), blurRadius: 18, spreadRadius: .4),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ]),
             ),
           ),
