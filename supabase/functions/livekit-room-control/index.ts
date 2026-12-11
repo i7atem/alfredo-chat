@@ -40,7 +40,7 @@ Deno.serve(async (req: Request) => {
     const allowed = ["mute", "unmute", "remove_mic", "kick", "assign_mic", "mic_lock", "mic_unlock"];
     if (!roomId || !allowed.includes(action)) return Response.json({ error: "Invalid moderation request" }, { status: 400, headers: cors });
     if (action === "mic_lock" || action === "mic_unlock") {
-      const { error } = await userClient.rpc("set_room_mic_lock", { p_room_id: roomId, p_locked: action === "mic_lock" });
+      const { error } = await userClient.rpc("set_room_mic_lock_moderator_only", { p_room_id: roomId, p_locked: action === "mic_lock" });
       if (error) return Response.json({ error: error.message }, { status: 403, headers: cors });
     } else {
       if (!targetUserId) return Response.json({ error: "user_id is required" }, { status: 400, headers: cors });
