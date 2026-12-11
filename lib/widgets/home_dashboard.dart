@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:country_picker/country_picker.dart';
 import '../theme/home_visual_tokens.dart';
+import 'royal_avatar_frame.dart';
 
 // Main social dashboard, kept independent from account and voice services.
 class HomeDashboard extends StatefulWidget {
@@ -491,10 +492,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
   Widget _avatar(String? url, String name, double size, {bool online = false, String? seed}) => Stack(
     children: [
-      Container(width: size, height: size, padding: const EdgeInsets.all(2.4),
-        decoration: const BoxDecoration(shape: BoxShape.circle,
-          gradient: LinearGradient(colors: [HomeVisualTokens.pink, HomeVisualTokens.orange, HomeVisualTokens.turquoise])),
-        child: ClipOval(child: _avatarImage(url, name, seed: seed))),
+      RoyalAvatarFrame(
+        size: size,
+        accent: HomeVisualTokens.gold,
+        child: _avatarImage(url, name, seed: seed),
+      ),
       if (online) Positioned(bottom: 1, right: 1, child: Container(
         width: size * .23, height: size * .23,
         decoration: BoxDecoration(shape: BoxShape.circle, color: HomeVisualTokens.turquoise,
