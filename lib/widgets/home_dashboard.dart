@@ -91,7 +91,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final allRooms = shownRooms;
     final countryRooms = selectedCountryCode == 'ALL' ? allRooms : allRooms.where((r) => ((r['owner'] as Map?)?['country_iso'] ?? r['country_iso'] ?? '').toString().toUpperCase() == selectedCountryCode).toList();
     const categoryKeys = ['all', 'chat', 'music', 'games', 'social'];
-    final activeCategory = categoryKeys[selectedCategory.clamp(0, categoryKeys.length - 1)];
+    final activeCategory = categoryKeys[selectedCategory.clamp(0, categoryKeys.length - 1).toInt()];
     final rooms = activeCategory == 'all' ? countryRooms : countryRooms.where((r) => (r['category'] ?? 'chat').toString().toLowerCase() == activeCategory).toList();
     final people = shownPeople;
     return Stack(
