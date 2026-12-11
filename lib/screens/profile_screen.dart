@@ -141,6 +141,7 @@ class ProfileScreen extends StatelessWidget {
                         context,
                         avatar: avatar,
                         frameColor: frameColor,
+                        frame: frame,
                         vip: vip,
                         code: code,
                       ),
@@ -214,6 +215,7 @@ class ProfileScreen extends StatelessWidget {
     BuildContext context, {
     required String avatar,
     required Color frameColor,
+    required String frame,
     required int vip,
     required String code,
   }) {
