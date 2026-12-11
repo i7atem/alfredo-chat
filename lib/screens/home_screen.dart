@@ -310,55 +310,97 @@ class _FriendsHubScreenState extends State<FriendsHubScreen>{
   @override Widget build(BuildContext context)=>Directionality(
     textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
     child:Scaffold(
-      appBar:AppBar(title:Text(tr('الأصدقاء','Friends')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))]),
-      body:Column(children:[
-        Padding(padding:const EdgeInsets.fromLTRB(14,8,14,12),child:Container(
-          padding:const EdgeInsets.all(4),
-          decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(.55),borderRadius:BorderRadius.circular(18)),
-          child:Row(children:[
-            Expanded(child:_friendsTab(tr('الطلبات','Requests')+' ${requests.length}',tab==0,()=>setState(()=>tab=0))),
-            Expanded(child:_friendsTab(tr('الأصدقاء','Friends')+' ${widget.conversations.length}',tab==1,()=>setState(()=>tab=1))),
-          ]),
-        )),
-        Expanded(child:loading?const Center(child:CircularProgressIndicator()):tab==0
-          ?requests.isEmpty?Center(child:Text(tr('ما عندك طلبات حالياً.','No requests right now.'))):ListView.separated(
-            padding:const EdgeInsets.fromLTRB(14,0,14,18),itemCount:requests.length,separatorBuilder:(_,__)=>const SizedBox(height:8),
-            itemBuilder:(context,index){
-              final r=requests[index];final p=r['sender'] as Map<String,dynamic>?;
-              final avatarUrl=p?['avatar_url']?.toString();
-              return Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.4))),child:Column(children:[
-                Row(children:[
-                  CircleAvatar(backgroundImage:avatarUrl!=null&&avatarUrl.isNotEmpty?NetworkImage(avatarUrl):null,child:avatarUrl==null||avatarUrl.isEmpty?const Icon(Icons.person):null),
-                  const SizedBox(width:10),
-                  Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                    Text((p?['display_name']??'Member').toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
-                    Text('ID: ${p?['user_code']??''}',style:const TextStyle(color:_muted,fontSize:10)),
-                  ])),
-                ]),
-                if((r['message']??'').toString().trim().isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Align(alignment:AlignmentDirectional.centerStart,child:Text(r['message'].toString()))),
-                Row(children:[
-                  Expanded(child:OutlinedButton(onPressed:()=>respond(r,false),child:Text(tr('رفض','Decline')))),
-                  const SizedBox(width:8),
-                  Expanded(child:FilledButton(onPressed:()=>respond(r,true),child:Text(tr('قبول وفتح الخاص','Accept & chat')))),
-                ]),
-              ]));
-            },
-          )
-          :widget.conversations.isEmpty?Center(child:Text(tr('ما عندك محادثات بعد.','No conversations yet.'))):ListView.separated(
-            padding:const EdgeInsets.fromLTRB(14,0,14,18),itemCount:widget.conversations.length,separatorBuilder:(_,__)=>const Divider(height:1),
-            itemBuilder:(context,index){
-              final chat=widget.conversations[index];final p=chat['person'] as Map<String,dynamic>?;
-              final avatarUrl=p?['avatar_url']?.toString();
-              return ListTile(
-                leading:CircleAvatar(backgroundImage:avatarUrl!=null&&avatarUrl.isNotEmpty?NetworkImage(avatarUrl):null,child:avatarUrl==null||avatarUrl.isEmpty?const Icon(Icons.person):null),
-                title:Text((p?['display_name']??'Member').toString()),
-                subtitle:Text((chat['last_message'] as Map?)?['body']?.toString()??tr('ابدأ المحادثة','Start chatting'),maxLines:1,overflow:TextOverflow.ellipsis),
-                trailing:const Icon(Icons.chevron_right_rounded),
-                onTap:()=>widget.onOpenConversation(chat),
-              );
-            },
+      backgroundColor:const Color(0xFF090316),
+      appBar:AppBar(
+        backgroundColor:const Color(0xFF130629),
+        foregroundColor:Colors.white,
+        elevation:0,
+        title:Text(tr('الأعضاء والأصدقاء','Members & Friends'),style:const TextStyle(fontWeight:FontWeight.w900)),
+        actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded,color:Color(0xFFFFD166)))],
+      ),
+      body:Container(
+        decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF2E1065),Color(0xFF130629),Color(0xFF090316)],stops:[0,.42,1])),
+        child:Column(children:[
+          Padding(padding:const EdgeInsets.fromLTRB(14,14,14,12),child:Container(
+            padding:const EdgeInsets.all(5),
+            decoration:BoxDecoration(color:const Color(0xD9090316),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x887C3AED)),boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(.18),blurRadius:16)]),
+            child:Row(children:[
+              Expanded(child:_friendsTab(tr('الطلبات','Requests')+' ${requests.length}',tab==0,()=>setState(()=>tab=0))),
+              Expanded(child:_friendsTab(tr('الأصدقاء','Friends')+' ${widget.conversations.length}',tab==1,()=>setState(()=>tab=1))),
+            ]),
           )),
-      ]),
+          Expanded(child:loading
+            ?const Center(child:CircularProgressIndicator(color:Color(0xFFFFD166)))
+            :tab==0
+              ?requests.isEmpty
+                ?Center(child:Text(tr('ما عندك طلبات حالياً.','No requests right now.'),style:const TextStyle(color:Colors.white70)))
+                :ListView.separated(
+                  padding:const EdgeInsets.fromLTRB(14,0,14,20),itemCount:requests.length,separatorBuilder:(_,__)=>const SizedBox(height:10),
+                  itemBuilder:(context,index){
+                    final r=requests[index];final p=r['sender'] as Map<String,dynamic>?;
+                    final avatarUrl=p?['avatar_url']?.toString();
+                    return Container(
+                      padding:const EdgeInsets.all(14),
+                      decoration:BoxDecoration(
+                        gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xE6291252),Color(0xF20D061B)]),
+                        borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0x887C3AED),width:1.1),
+                        boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(.18),blurRadius:14)],
+                      ),
+                      child:Column(children:[
+                        Row(children:[
+                          Container(padding:const EdgeInsets.all(2),decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)])),child:CircleAvatar(radius:24,backgroundColor:const Color(0xFF170A2E),backgroundImage:avatarUrl!=null&&avatarUrl.isNotEmpty?NetworkImage(avatarUrl):null,child:avatarUrl==null||avatarUrl.isEmpty?const Icon(Icons.person,color:Colors.white):null)),
+                          const SizedBox(width:11),
+                          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                            Text((p?['display_name']??'Member').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:14)),
+                            Text('ID: ${p?['user_code']??''}',style:const TextStyle(color:Color(0xFFD8B4FE),fontSize:10)),
+                          ])),
+                          const Icon(Icons.person_add_alt_1_rounded,color:Color(0xFFFFD166)),
+                        ]),
+                        if((r['message']??'').toString().trim().isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Align(alignment:AlignmentDirectional.centerStart,child:Text(r['message'].toString(),style:const TextStyle(color:Colors.white70)))),
+                        Row(children:[
+                          Expanded(child:OutlinedButton(
+                            style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFFD8B4FE),side:const BorderSide(color:Color(0xFF9333EA)),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13))),
+                            onPressed:()=>respond(r,false),child:Text(tr('رفض','Decline')),
+                          )),
+                          const SizedBox(width:9),
+                          Expanded(child:FilledButton(
+                            style:FilledButton.styleFrom(backgroundColor:const Color(0xFFF59E0B),foregroundColor:const Color(0xFF24160A),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13))),
+                            onPressed:()=>respond(r,true),child:Text(tr('قبول وفتح الخاص','Accept & chat'),style:const TextStyle(fontWeight:FontWeight.w900)),
+                          )),
+                        ]),
+                      ]),
+                    );
+                  },
+                )
+              :widget.conversations.isEmpty
+                ?Center(child:Text(tr('ما عندك محادثات بعد.','No conversations yet.'),style:const TextStyle(color:Colors.white70)))
+                :ListView.separated(
+                  padding:const EdgeInsets.fromLTRB(14,0,14,20),itemCount:widget.conversations.length,separatorBuilder:(_,__)=>const SizedBox(height:9),
+                  itemBuilder:(context,index){
+                    final chat=widget.conversations[index];final p=chat['person'] as Map<String,dynamic>?;
+                    final avatarUrl=p?['avatar_url']?.toString();
+                    return Material(color:Colors.transparent,child:InkWell(
+                      borderRadius:BorderRadius.circular(18),onTap:()=>widget.onOpenConversation(chat),
+                      child:Container(
+                        padding:const EdgeInsets.all(12),
+                        decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x777C3AED)),boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(.12),blurRadius:12)]),
+                        child:Row(children:[
+                          Container(padding:const EdgeInsets.all(2),decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)])),child:CircleAvatar(radius:23,backgroundColor:const Color(0xFF170A2E),backgroundImage:avatarUrl!=null&&avatarUrl.isNotEmpty?NetworkImage(avatarUrl):null,child:avatarUrl==null||avatarUrl.isEmpty?const Icon(Icons.person,color:Colors.white):null)),
+                          const SizedBox(width:11),
+                          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                            Text((p?['display_name']??'Member').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+                            const SizedBox(height:3),
+                            Text((chat['last_message'] as Map?)?['body']?.toString()??tr('ابدأ المحادثة','Start chatting'),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Color(0xFFB9A8D4),fontSize:11)),
+                          ])),
+                          const Icon(Icons.chevron_right_rounded,color:Color(0xFFFFD166)),
+                        ]),
+                      ),
+                    ));
+                  },
+                ),
+          ),
+        ]),
+      ),
     ),
   );
   Widget _friendsTab(String label,bool selected,VoidCallback onTap)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(14),child:AnimatedContainer(
@@ -774,7 +816,62 @@ class _NotificationsScreenState extends State<NotificationsScreen>{
    debugPrint('Mark notification read failed: $e');
   }finally{_updating.remove(id);}
  }
- @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text(tr('الإشعارات','Notifications')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):rows.isEmpty?Center(child:Text(tr('لا توجد إشعارات حالياً.','No notifications yet.'))):ListView(children:rows.map((n)=>ListTile(leading:Icon(n['notification_type']=='gift'?Icons.card_giftcard:Icons.notifications,color:n['is_read']==true?_muted:_gold),title:Text((n['title']??'').toString()),subtitle:Text((n['body']??'').toString(),style:const TextStyle(color:_muted)),onTap:()=>markRead(n))).toList())));
+ @override Widget build(BuildContext context)=>Directionality(
+  textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
+  child:Scaffold(
+   backgroundColor:const Color(0xFF090316),
+   appBar:AppBar(
+    backgroundColor:const Color(0xFF130629),foregroundColor:Colors.white,elevation:0,
+    title:Text(tr('الإشعارات','Notifications'),style:const TextStyle(fontWeight:FontWeight.w900)),
+    actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded,color:Color(0xFFFFD166)))],
+   ),
+   body:Container(
+    decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF2E1065),Color(0xFF130629),Color(0xFF090316)],stops:[0,.42,1])),
+    child:loading
+      ?const Center(child:CircularProgressIndicator(color:Color(0xFFFFD166)))
+      :rows.isEmpty
+        ?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
+          Container(width:76,height:76,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xFF9333EA).withOpacity(.16),border:Border.all(color:const Color(0x887C3AED)),boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(.2),blurRadius:20)]),child:const Icon(Icons.notifications_none_rounded,size:36,color:Color(0xFFFFD166))),
+          const SizedBox(height:12),
+          Text(tr('لا توجد إشعارات حالياً.','No notifications yet.'),style:const TextStyle(color:Colors.white70)),
+        ]))
+        :ListView.separated(
+          padding:const EdgeInsets.fromLTRB(14,14,14,24),itemCount:rows.length,separatorBuilder:(_,__)=>const SizedBox(height:9),
+          itemBuilder:(context,index){
+           final n=rows[index];final read=n['is_read']==true;final type=n['notification_type']?.toString();
+           final icon=type=='gift'?Icons.card_giftcard_rounded:type=='follow'?Icons.person_add_alt_1_rounded:type=='message'?Icons.mark_chat_unread_rounded:Icons.notifications_active_rounded;
+           final created=DateTime.tryParse(n['created_at']?.toString()??'')?.toLocal();
+           final stamp=created==null?'': '${created.year}/${created.month.toString().padLeft(2,'0')}/${created.day.toString().padLeft(2,'0')}  ${created.hour.toString().padLeft(2,'0')}:${created.minute.toString().padLeft(2,'0')}';
+           return Material(color:Colors.transparent,child:InkWell(
+            borderRadius:BorderRadius.circular(18),onTap:()=>markRead(n),
+            child:Container(
+             padding:const EdgeInsets.all(13),
+             decoration:BoxDecoration(
+              gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:read?[const Color(0xD9170A2E),const Color(0xF20D061B)]:[const Color(0xF02B1252),const Color(0xF20D061B)]),
+              borderRadius:BorderRadius.circular(18),
+              border:Border.all(color:read?const Color(0x557C3AED):const Color(0xB8C084FC),width:read?1:1.2),
+              boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(read?.10:.20),blurRadius:14)],
+             ),
+             child:Row(children:[
+              Container(width:46,height:46,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)]),boxShadow:[BoxShadow(color:const Color(0xFFF59E0B).withOpacity(.18),blurRadius:12)]),child:Icon(icon,color:const Color(0xFF24160A),size:22)),
+              const SizedBox(width:12),
+              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+               Row(children:[
+                Expanded(child:Text((n['title']??'').toString(),style:TextStyle(color:Colors.white,fontSize:13,fontWeight:read?FontWeight.w600:FontWeight.w900))),
+                if(!read)Container(width:7,height:7,decoration:const BoxDecoration(shape:BoxShape.circle,color:Color(0xFFFFD166))),
+               ]),
+               const SizedBox(height:4),
+               Text((n['body']??'').toString(),style:const TextStyle(color:Color(0xFFC8B9DF),fontSize:11),maxLines:3,overflow:TextOverflow.ellipsis),
+               if(stamp.isNotEmpty)Padding(padding:const EdgeInsets.only(top:5),child:Text(stamp,style:const TextStyle(color:Color(0xFF9B86BC),fontSize:9))),
+              ])),
+             ]),
+            ),
+           ));
+          },
+         ),
+   ),
+  ),
+ );
 }
 
 class EditProfileScreen extends StatefulWidget {
