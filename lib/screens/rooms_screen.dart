@@ -26,6 +26,8 @@ const Map<String,String> _roomBackgrounds = {
   'purple': 'https://images.unsplash.com/photo-1518837695005-2083093ee35b?w=900&q=85',
   'lake': 'https://images.unsplash.com/photo-1470770841072-f978cf4d019e?w=900&q=85',
   'galaxy': 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=900&q=85',
+  'room_animated_aurora': 'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=900&q=85',
+  'room_animated_galaxy': 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=900&q=85',
 };
 
 class RoomsScreen extends StatefulWidget {
@@ -537,7 +539,7 @@ class VoiceRoomScreen extends StatefulWidget {
 }
 class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   final data=AppDataService.instance; final chatInput=TextEditingController();
-  Set<String> ownedRoomBackgroundKeys=<String>{},ownedMicFrameKeys=<String>{};
+  Set<String> ownedRoomBackgroundKeys=<String>{},ownedMicFrameKeys=<String>{},ownedEntranceEffectKeys=<String>{};
   Future<void> _loadOwnedRoomCosmetics() async {
     try {
       final db=Supabase.instance.client;
@@ -549,8 +551,9 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       final items=await db.from('store_items').select('category,asset_key').inFilter('id',ids);
       final rows=List<Map<String,dynamic>>.from(items);
       if(mounted)setState((){
-        ownedRoomBackgroundKeys=rows.where((row)=>row['category']=='room_background').map((row)=>row['asset_key'].toString()).toSet();
-        ownedMicFrameKeys=rows.where((row)=>row['category']=='mic_frame').map((row)=>row['asset_key'].toString()).toSet();
+        ownedRoomBackgroundKeys=rows.where((row)=>row['category']=='room_background'||row['category']=='animated_room_background').map((row)=>row['asset_key'].toString()).toSet();
+        ownedMicFrameKeys=rows.where((row)=>row['category']=='mic_frame'||row['category']=='mic_effect').map((row)=>row['asset_key'].toString()).toSet();
+        ownedEntranceEffectKeys=rows.where((row)=>row['category']=='entrance_effect').map((row)=>row['asset_key'].toString()).toSet();
       });
     } catch(e){debugPrint('Room cosmetic inventory load: $e');}
   }
@@ -862,7 +865,12 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
           )
         else
           ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.wallpaper_rounded,color:_gold),title:Text(tr('خلفية الغرفة','Room background')),subtitle:Text(backgroundKey),enabled:false),
-        DropdownButtonFormField<String>(value:effect,decoration:InputDecoration(labelText:tr('مؤثر الدخول','Entrance effect')),items:['none','sparkle','gold','purple'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>ss(()=>effect=v??'none')),
+        DropdownButtonFormField<String>(
+          value:effect,
+          decoration:InputDecoration(labelText:tr('مؤثر الدخول','Entrance effect')),
+          items:(<String>{'none','sparkle','gold','purple',...ownedEntranceEffectKeys,if(effect.isNotEmpty)effect}).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+          onChanged:(v)=>ss(()=>effect=v??'none'),
+        ),
         if(widget.isOwner)
           DropdownButtonFormField<String>(
             value:frame,
