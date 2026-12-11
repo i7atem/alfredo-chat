@@ -568,7 +568,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       final itemIds=rows.map((r)=>r['item_id'].toString()).toSet().toList();
       final itemMap=<String,Map<String,dynamic>>{};
       if(itemIds.isNotEmpty){
-        final items=await db.from('store_items').select('id,category,asset_key,animation_key,rarity,item_code').inFilter('id',itemIds);
+        final items=await db.from('store_items').select('id,category,asset_key,animation_key,rarity,item_code,name,name_en').inFilter('id',itemIds);
         for(final item in List<Map<String,dynamic>>.from(items)){itemMap[item['id'].toString()]=item;}
       }
       final byUser=<String,Map<String,dynamic>>{};
@@ -682,6 +682,16 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     final vipLevel = profile['vip_level'] ?? 1;
     final memberId = member['user_id']?.toString() ?? '';
     final isAdminMuted = member['admin_muted'] == true;
+    final cosmetics=profile['cosmetics'] as Map? ?? const {};
+    final identityCard=cosmetics['identity_card'] as Map?;
+    final badge=cosmetics['achievement_badge'] as Map?;
+    final profileFrame=(profile['profile_frame']??'default').toString();
+    final frameAccent=switch(profileFrame){
+      'gold'||'frame_solar_flare'=>_gold,
+      'purple'||'frame_void_crown'=>const Color(0xFFB78AFF),
+      'diamond'=>const Color(0xFF7BD9FF),
+      _=>_purple,
+    };
     final canManageTarget = canManageMembers && memberId != uid &&
         (widget.isOwner || staffRole == 'member');
     showModalBottomSheet(
@@ -700,21 +710,41 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
               Container(width:42,height:4,decoration:BoxDecoration(
                 color:Colors.white24,borderRadius:BorderRadius.circular(8))),
               const SizedBox(height:18),
-              Container(
-                padding:const EdgeInsets.all(3),
-                decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(
-                  color:vipLevel is num && vipLevel>1?_gold:_purple,width:2)),
-                child:CircleAvatar(
-                  radius:39,
-                  backgroundColor:_purple.withOpacity(.25),
-                  backgroundImage:avatar!=null&&avatar.isNotEmpty?NetworkImage(avatar):null,
-                  child:avatar==null||avatar.isEmpty?const Icon(Icons.person,color:_gold,size:36):null,
-                ),
+              RoyalAvatarFrame(
+                size:76,showCrown:false,accent:frameAccent,
+                active:profileFrame!='default',
+                animated:profileFrame.startsWith('frame_'),
+                child:avatar!=null&&avatar.isNotEmpty
+                  ?Image.network(avatar,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF35105F),child:Icon(Icons.person,color:_gold,size:36)))
+                  :const ColoredBox(color:Color(0xFF35105F),child:Icon(Icons.person,color:_gold,size:36)),
               ),
               const SizedBox(height:10),
               Text(name,style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.bold)),
               const SizedBox(height:5),
               Text('ID: $userCode',style:const TextStyle(color:_gold,fontSize:12)),
+              if(badge!=null)Padding(padding:const EdgeInsets.only(top:7),child:Chip(
+                avatar:Icon(badge['asset_key']=='badge_legend'?Icons.workspace_premium_rounded:Icons.military_tech_rounded,size:16,color:_gold),
+                label:Text((badge['name']??tr('شارة إنجاز','Achievement badge')).toString()),
+                backgroundColor:const Color(0xFF2B1744),labelStyle:const TextStyle(color:_gold,fontWeight:FontWeight.bold),
+              )),
+              if(identityCard!=null)Container(
+                width:double.infinity,margin:const EdgeInsets.only(top:12,bottom:8),padding:const EdgeInsets.all(14),
+                decoration:BoxDecoration(
+                  gradient:LinearGradient(colors:identityCard['asset_key']=='identity_emperor'
+                    ?const [Color(0xFF6B4518),Color(0xFF24160A),Color(0xFF8A5415)]
+                    :const [Color(0xFF3D2B75),Color(0xFF170A2E),Color(0xFF28104A)]),
+                  borderRadius:BorderRadius.circular(16),border:Border.all(color:_gold.withOpacity(.65)),
+                  boxShadow:[BoxShadow(color:_gold.withOpacity(.12),blurRadius:14)],
+                ),
+                child:Row(children:[
+                  const Icon(Icons.badge_rounded,color:_gold,size:28),const SizedBox(width:10),
+                  Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Text((identityCard[widget.english?'name_en':'name']??tr('بطاقة الهوية الشخصية','Personal identity card')).toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+                    Text(tr('هوية Alfredo المميزة','Alfredo premium identity'),style:const TextStyle(color:Colors.white70,fontSize:10)),
+                  ])),
+                  const Icon(Icons.verified_rounded,color:_gold,size:20),
+                ]),
+              ),
               const SizedBox(height:16),
               _memberInfoRow(Icons.mic,tr('مقعد المايك','Microphone seat'),seatNumber.toString()),
               _memberInfoRow(Icons.diamond_rounded,tr('مستوى الدعم','Support level'),supportLevel.toString()),
