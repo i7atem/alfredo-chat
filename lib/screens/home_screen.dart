@@ -18,7 +18,7 @@ class HomeScreen extends StatefulWidget {
 }
 class _HomeScreenState extends State<HomeScreen>{
   final data=AppDataService.instance;
-  int tab=0; bool en=false,loading=false;
+  int tab=4, friendsSection=0; bool en=false,loading=false;
   List<Map<String,dynamic>> people=[],conversations=[],rooms=[];
   Map<String,dynamic>? profile; Map<String,dynamic> progress={}; String role='member'; int followers=0,followingCount=0; Map<String,dynamic>? accountRestriction;
   String tr(String a,String b)=>en?b:a;
@@ -43,8 +43,14 @@ class _HomeScreenState extends State<HomeScreen>{
     finally{if(mounted)setState(()=>loading=false);}
   }
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
-  void openRooms()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>RoomsScreen(english:en)));
-  void openCommunity()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CommunityScreen(english:en)));
+  void openRooms()=>setState(()=>tab=2);
+  void openCommunity()=>setState(()=>tab=1);
+  void openFriendsChats()=>setState(()=>{tab=5,friendsSection=1});
+  void openNotifications()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en)));
+  void openSearch()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>Scaffold(
+    appBar:AppBar(title:Text(tr('البحث عن عضو','Search member'))),
+    body:searchMembers(),
+  )));
   Future<void> openConversation(Map<String,dynamic> conversation) async{
     final person=conversation['person'] as Map<String,dynamic>?;
     if(person==null)return;
@@ -59,7 +65,14 @@ class _HomeScreenState extends State<HomeScreen>{
     final account=(profile?['display_name'] as String?)?.trim().isNotEmpty==true?profile!['display_name']:((profile?['user_code']??u?.phone??'Member').toString());
     return Directionality(textDirection:en?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
       backgroundColor:Theme.of(context).scaffoldBackgroundColor,
-      body:SafeArea(child:accountRestriction!=null?accountBlocked():IndexedStack(index:tab,children:[trending(account.toString()),searchMembers(),roomsHub(),chats(),me(account.toString())])),
+      body:SafeArea(child:accountRestriction!=null?accountBlocked():IndexedStack(index:tab,children:[
+        me(account.toString()),
+        CommunityScreen(english:en),
+        RoomsScreen(english:en,onNotifications:openNotifications,onSearch:openSearch),
+        GamesHubScreen(english:en),
+        trending(account.toString()),
+        FriendsHubScreen(key:ValueKey(friendsSection),english:en,initialTab:friendsSection,conversations:conversations,onOpenConversation:openConversation,onChanged:loadAll),
+      ])),
       bottomNavigationBar:SafeArea(
         top:false,
         child:Padding(
@@ -76,22 +89,12 @@ class _HomeScreenState extends State<HomeScreen>{
                   boxShadow:[BoxShadow(color:Colors.black.withOpacity(.14),blurRadius:24,offset:const Offset(0,8))],
                 ),
                 child:Row(children:[
-                  _navItem(Icons.home_rounded,tr('الرئيسية','Home'),0),
-                  _navItem(Icons.search_rounded,tr('بحث ID','Search'),1),
-                  Expanded(child:Center(child:GestureDetector(
-                    onTap:()=>setState(()=>tab=2),
-                    child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-                      Container(width:48,height:48,
-                        decoration:BoxDecoration(shape:BoxShape.circle,
-                          gradient:const LinearGradient(colors:[Color(0xFFFF4F9A),Color(0xFFFF8A5C)]),
-                          boxShadow:[BoxShadow(color:const Color(0xFFFF4F9A).withOpacity(.32),blurRadius:18,offset:const Offset(0,6))]),
-                        child:const Icon(Icons.graphic_eq_rounded,color:Colors.white,size:24),
-                      ),
-                      Text(tr('الرومات','Rooms'),style:const TextStyle(color:Color(0xFFFF6A91),fontSize:9,fontWeight:FontWeight.w900)),
-                    ]),
-                  ))),
-                  _navItem(Icons.chat_bubble_outline_rounded,tr('الرسائل','Messages'),3),
-                  _navItem(Icons.person_outline_rounded,tr('حسابي','Profile'),4),
+                  _navItem(Icons.person_outline_rounded,tr('الملف','Profile'),0),
+                  _navItem(Icons.people_alt_outlined,tr('المجتمع','Community'),1),
+                  _navItem(Icons.graphic_eq_rounded,tr('الرومات','Rooms'),2),
+                  _navItem(Icons.sports_esports_rounded,tr('الألعاب','Games'),3),
+                  _navItem(Icons.home_rounded,tr('الرئيسية','Home'),4),
+                  _navItem(Icons.group_outlined,tr('الأصدقاء','Friends'),5),
                 ]),
               ),
             ),
@@ -128,33 +131,16 @@ class _HomeScreenState extends State<HomeScreen>{
     people:people,
     loading:loading,
     onOpenRooms:openRooms,
-    onSearch:()=>setState(()=>tab=1),
-    onMessages:()=>setState(()=>tab=3),
+    onSearch:openSearch,
+    onMessages:openFriendsChats,
     onMember:startChat,
-    onNotifications:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en))),
+    onNotifications:openNotifications,
     onLanguage:()=>setState(()=>en=!en),
     onVip:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en))),
     onRefresh:loadAll,
     onCommunity:openCommunity,
   );
   Widget searchMembers()=>MemberSearchPanel(english:en,onOpenChat:startChat);
-  Widget roomsHub()=>RefreshIndicator(onRefresh:loadAll,child:ListView(padding:const EdgeInsets.only(bottom:18),children:[
-    header(tr('الرومات الصوتية','Voice rooms'),tr('اكتشف الغرف المباشرة وانضم فوراً','Discover live rooms and join')),
-    Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:const LinearGradient(colors:[Color(0xFF54217F),Color(0xFF251044)])),child:Row(children:[const Icon(Icons.graphic_eq_rounded,size:42,color:Color(0xFFFF79D1)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr('صوتك يجمعنا','Your voice brings us together'),style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold)),Text(tr('أنشئ رومك أو ادخل إلى روم مفتوح','Create your room or enter an open room'),style:const TextStyle(color:_muted,fontSize:11))])),FilledButton(onPressed:openRooms,child:Text(tr('دخول','Open')))]))),
-    section(tr('الرومات المتاحة','Available rooms')),
-    if(loading)const Center(child:CircularProgressIndicator()),
-    if(rooms.isEmpty&&!loading)Padding(padding:const EdgeInsets.all(28),child:Text(tr('ماكو رومات معروضة حالياً. أنشئ أول روم!','No rooms are listed yet. Create the first one!'),textAlign:TextAlign.center,style:const TextStyle(color:_muted))),
-    ...rooms.map((r)=>Container(margin:const EdgeInsets.fromLTRB(16,0,16,12),decoration:box(),child:ListTile(contentPadding:const EdgeInsets.all(12),leading:ClipRRect(borderRadius:BorderRadius.circular(14),child:(r['cover_url'] as String?)?.isNotEmpty==true?Image.network(r['cover_url'],width:58,height:58,fit:BoxFit.cover):Container(width:58,height:58,color:_purple.withOpacity(.2),child:const Icon(Icons.graphic_eq,color:Color(0xFFFF79D1),size:30))),title:Text((r['name']??tr('روم صوتي','Voice room')).toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text((r['description']??'').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted,fontSize:11)),trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.circle,size:9,color:Colors.greenAccent),Text('${r['member_count']??0}',style:const TextStyle(color:_muted,fontSize:10))]),onTap:openRooms))),
-  ]));
-  Widget chats()=>ListView(children:[
-    header(tr('المحادثات','Chats'),tr('رسائلك وأعضاء المجتمع','Your messages and community members')),
-    if(loading)const Center(child:CircularProgressIndicator()),
-    if(conversations.isNotEmpty)section(tr('آخر المحادثات','Recent chats')),
-    ...conversations.map((chat){final person=chat['person'] as Map<String,dynamic>?;return ListTile(leading:avatar(person?['avatar_url'] as String?),title:Text((person?['display_name']??'Member').toString()),subtitle:Text((chat['last_message'] as Map?)?['body']?.toString()??tr('ابدأ المحادثة','Start chatting'),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted)),trailing:const Icon(Icons.chevron_right,color:_gold),onTap:()=>openConversation(chat));}),
-    section(tr('أعضاء جدد','Discover members')),
-    if(people.isEmpty&&!loading)Padding(padding:const EdgeInsets.all(30),child:Text(tr('لا يوجد أعضاء آخرون بعد.','No other members yet.'),textAlign:TextAlign.center,style:const TextStyle(color:_muted))),
-    ...people.map((p)=>ListTile(leading:avatar(p['avatar_url'] as String?),title:Text((p['display_name']??'Member').toString()),subtitle:Text('ID: '+(p['user_code']??'').toString(),style:const TextStyle(color:_muted)),trailing:const Icon(Icons.chat_bubble_outline,color:_gold),onTap:()=>startChat(p)))
-  ]);
   Widget me(String account)=>ListView(children:[
     header(tr('ملفي الشخصي','My profile'),tr('حسابك وإعداداتك','Your account and settings')),
     Container(margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(18),decoration:box(),child:Column(children:[
@@ -201,6 +187,143 @@ class _HomeScreenState extends State<HomeScreen>{
   BoxDecoration box()=>BoxDecoration(color:Theme.of(context).brightness==Brightness.light?Colors.white:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).brightness==Brightness.light?const Color(0xFFE3DDF0):const Color(0xFF30334A)));
   Widget profileShortcut(IconData icon,String label,VoidCallback tap)=>Material(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),child:InkWell(borderRadius:BorderRadius.circular(18),onTap:tap,child:Container(decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),border:Border.all(color:_purple.withOpacity(.20))),padding:const EdgeInsets.all(10),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Container(width:38,height:38,decoration:BoxDecoration(shape:BoxShape.circle,color:_purple.withOpacity(.16)),child:Icon(icon,color:_gold,size:21)),const SizedBox(height:8),Text(label,textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w600))]))));
   Widget actionTile(IconData icon,String title,String sub,VoidCallback tap)=>Container(margin:const EdgeInsets.fromLTRB(18,0,18,10),decoration:box(),child:ListTile(leading:Icon(icon,color:_gold),title:Text(title),subtitle:Text(sub,style:const TextStyle(color:_muted,fontSize:11)),trailing:const Icon(Icons.chevron_right),onTap:tap));
+}
+
+class FriendsHubScreen extends StatefulWidget {
+  const FriendsHubScreen({super.key,required this.english,required this.initialTab,required this.conversations,required this.onOpenConversation,required this.onChanged});
+  final bool english;
+  final int initialTab;
+  final List<Map<String,dynamic>> conversations;
+  final Future<void> Function(Map<String,dynamic>) onOpenConversation;
+  final Future<void> Function() onChanged;
+  @override State<FriendsHubScreen> createState()=>_FriendsHubScreenState();
+}
+class _FriendsHubScreenState extends State<FriendsHubScreen>{
+  int tab=0;
+  bool loading=true;
+  List<Map<String,dynamic>> requests=[];
+  String tr(String a,String b)=>widget.english?b:a;
+  @override void initState(){super.initState();tab=widget.initialTab;load();}
+  Future<void> load()async{
+    setState(()=>loading=true);
+    try{final rows=await AppDataService.instance.fetchIncomingMessageRequests();if(mounted)setState(()=>requests=rows);}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+    finally{if(mounted)setState(()=>loading=false);}
+  }
+  Future<void> respond(Map<String,dynamic> request,bool accept)async{
+    try{
+      await AppDataService.instance.respondMessageRequest(request['id'].toString(),accept:accept);
+      await widget.onChanged();
+      await load();
+      if(accept){
+        final sender=request['sender'] as Map<String,dynamic>?;
+        final senderId=sender?['user_id']?.toString();
+        final chats=await AppDataService.instance.fetchConversations();
+        for(final chat in chats){
+          final person=chat['person'] as Map<String,dynamic>?;
+          if(person?['user_id']?.toString()==senderId){if(mounted)await widget.onOpenConversation(chat);break;}
+        }
+      }
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+  }
+  @override Widget build(BuildContext context)=>Directionality(
+    textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
+    child:Scaffold(
+      appBar:AppBar(title:Text(tr('الأصدقاء','Friends')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))]),
+      body:Column(children:[
+        Padding(padding:const EdgeInsets.fromLTRB(14,8,14,12),child:Container(
+          padding:const EdgeInsets.all(4),
+          decoration:BoxDecoration(color:Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(.55),borderRadius:BorderRadius.circular(18)),
+          child:Row(children:[
+            Expanded(child:_friendsTab(tr('الطلبات','Requests')+' ${requests.length}',tab==0,()=>setState(()=>tab=0))),
+            Expanded(child:_friendsTab(tr('الأصدقاء','Friends')+' ${widget.conversations.length}',tab==1,()=>setState(()=>tab=1))),
+          ]),
+        )),
+        Expanded(child:loading?const Center(child:CircularProgressIndicator()):tab==0
+          ?requests.isEmpty?Center(child:Text(tr('ما عندك طلبات حالياً.','No requests right now.'))):ListView.separated(
+            padding:const EdgeInsets.fromLTRB(14,0,14,18),itemCount:requests.length,separatorBuilder:(_,__)=>const SizedBox(height:8),
+            itemBuilder:(context,index){
+              final r=requests[index];final p=r['sender'] as Map<String,dynamic>?;
+              final avatarUrl=p?['avatar_url']?.toString();
+              return Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.4))),child:Column(children:[
+                Row(children:[
+                  CircleAvatar(backgroundImage:avatarUrl!=null&&avatarUrl.isNotEmpty?NetworkImage(avatarUrl):null,child:avatarUrl==null||avatarUrl.isEmpty?const Icon(Icons.person):null),
+                  const SizedBox(width:10),
+                  Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Text((p?['display_name']??'Member').toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
+                    Text('ID: ${p?['user_code']??''}',style:const TextStyle(color:_muted,fontSize:10)),
+                  ])),
+                ]),
+                if((r['message']??'').toString().trim().isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:10),child:Align(alignment:AlignmentDirectional.centerStart,child:Text(r['message'].toString()))),
+                Row(children:[
+                  Expanded(child:OutlinedButton(onPressed:()=>respond(r,false),child:Text(tr('رفض','Decline')))),
+                  const SizedBox(width:8),
+                  Expanded(child:FilledButton(onPressed:()=>respond(r,true),child:Text(tr('قبول وفتح الخاص','Accept & chat')))),
+                ]),
+              ]));
+            },
+          )
+          :widget.conversations.isEmpty?Center(child:Text(tr('ما عندك محادثات بعد.','No conversations yet.'))):ListView.separated(
+            padding:const EdgeInsets.fromLTRB(14,0,14,18),itemCount:widget.conversations.length,separatorBuilder:(_,__)=>const Divider(height:1),
+            itemBuilder:(context,index){
+              final chat=widget.conversations[index];final p=chat['person'] as Map<String,dynamic>?;
+              final avatarUrl=p?['avatar_url']?.toString();
+              return ListTile(
+                leading:CircleAvatar(backgroundImage:avatarUrl!=null&&avatarUrl.isNotEmpty?NetworkImage(avatarUrl):null,child:avatarUrl==null||avatarUrl.isEmpty?const Icon(Icons.person):null),
+                title:Text((p?['display_name']??'Member').toString()),
+                subtitle:Text((chat['last_message'] as Map?)?['body']?.toString()??tr('ابدأ المحادثة','Start chatting'),maxLines:1,overflow:TextOverflow.ellipsis),
+                trailing:const Icon(Icons.chevron_right_rounded),
+                onTap:()=>widget.onOpenConversation(chat),
+              );
+            },
+          )),
+      ]),
+    ),
+  );
+  Widget _friendsTab(String label,bool selected,VoidCallback onTap)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(14),child:AnimatedContainer(
+    duration:const Duration(milliseconds:180),padding:const EdgeInsets.symmetric(vertical:11,horizontal:8),
+    decoration:BoxDecoration(color:selected?Theme.of(context).colorScheme.primary.withOpacity(.18):Colors.transparent,borderRadius:BorderRadius.circular(14)),
+    child:Text(label,textAlign:TextAlign.center,style:TextStyle(color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurface,fontWeight:FontWeight.w800,fontSize:12)),
+  ));
+}
+
+class GamesHubScreen extends StatelessWidget {
+  const GamesHubScreen({super.key,required this.english});
+  final bool english;
+  @override Widget build(BuildContext context)=>Directionality(
+    textDirection:english?TextDirection.ltr:TextDirection.rtl,
+    child:Scaffold(
+      appBar:AppBar(title:Text(english?'Games':'الألعاب')),
+      body:ListView(padding:const EdgeInsets.all(16),children:[
+        Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF39205F),Color(0xFF17364D)])),child:Row(children:[
+          const Icon(Icons.sports_esports_rounded,color:Color(0xFFFFD36E),size:40),const SizedBox(width:12),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(english?'Play together':'العبوا سوا',style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900)),
+            Text(english?'Room games and social challenges':'ألعاب جماعية وتحديات داخل الرومات',style:const TextStyle(color:Colors.white70,fontSize:11)),
+          ])),
+        ])),
+        const SizedBox(height:16),
+        _gameCard(context,Icons.casino_rounded,english?'Dice room':'النرد',english?'A quick room dice game':'لعبة نرد سريعة داخل الروم'),
+        _gameCard(context,Icons.quiz_rounded,english?'Quick questions':'تحدي الأسئلة',english?'Fun questions for room members':'أسئلة خفيفة لأعضاء الروم'),
+        _gameCard(context,Icons.extension_rounded,english?'Party games':'ألعاب جماعية',english?'Social games for friends':'ألعاب اجتماعية للأصدقاء'),
+        const SizedBox(height:8),
+        Text(english?'Game modes will be enabled as each game is connected.':'راح نفعل الألعاب تباعاً بعد ربط كل لعبة بوظيفتها.',textAlign:TextAlign.center,style:TextStyle(color:Theme.of(context).colorScheme.onSurface.withOpacity(.55),fontSize:11)),
+      ]),
+    ),
+  );
+  Widget _gameCard(BuildContext context,IconData icon,String title,String subtitle)=>Container(
+    margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(14),
+    decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.45))),
+    child:Row(children:[
+      Container(width:44,height:44,decoration:BoxDecoration(shape:BoxShape.circle,color:Theme.of(context).colorScheme.primary.withOpacity(.14)),child:Icon(icon,color:const Color(0xFFFFD36E))),
+      const SizedBox(width:12),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(title,style:const TextStyle(fontWeight:FontWeight.bold)),
+        Text(subtitle,style:TextStyle(color:Theme.of(context).colorScheme.onSurface.withOpacity(.55),fontSize:10)),
+      ])),
+      const Text('قريباً',style:TextStyle(color:Color(0xFFFFB85C),fontSize:10,fontWeight:FontWeight.bold)),
+    ]),
+  );
 }
 
 class MemberSearchPanel extends StatefulWidget {
