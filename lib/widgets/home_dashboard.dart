@@ -322,7 +322,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
         const SizedBox(width: 9),
         _countryChip('🇪🇬', tr('مصر','Egypt'), selectedCountryCode=='EG', () => setState(() { selectedCountryCode='EG'; selectedCountryName=tr('مصر','Egypt'); selectedCountryFlag='🇪🇬'; })),
         const SizedBox(width: 9),
-        _countryChip('🌐', tr('دول أكثر','More'), false, () => showCountryPicker(
+        _countryChip('🌐', tr('دول أكثر','More'), selectedCountryCode != 'ALL' && !['IQ','SA','KW','AE','EG'].contains(selectedCountryCode), () => showCountryPicker(
           context: context, showPhoneCode: false,
           countryListTheme: CountryListThemeData(
             backgroundColor: const Color(0xFF10091B),
