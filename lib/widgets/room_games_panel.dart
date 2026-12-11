@@ -350,7 +350,7 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
               if(type=='ludo')_ludo(state,turn,myTurn,game)
               else if(type=='jackaroo')_jack(state,turn,myTurn,game)
               else _uno(state,turn,myTurn,game),
-            ]else Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:_surface,borderRadius:BorderRadius.circular(15)),child:Text(tr('انتهت المباراة. الفائز: ','Match finished. Winner: ')+(state['winner']?.toString().substring(0,8)??'—'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900))),
+            ]else Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:_surface,borderRadius:BorderRadius.circular(15)),child:Text(state['ended_reason']=='player_left'?tr('انتهت المباراة لأن أحد اللاعبين غادر الطاولة.','The match ended because a player left the table.'):tr('انتهت المباراة. الفائز: ','Match finished. Winner: ')+(state['winner']?.toString().substring(0,8)??'—'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900))),
           ]);
         });
       }),
