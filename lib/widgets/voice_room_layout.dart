@@ -27,7 +27,7 @@ class VoiceRoomLayout extends StatefulWidget {
     required this.onTakeSeat, required this.onMemberTap, required this.onSendChat,
     required this.onMicToggle, required this.onHoldStart, required this.onHoldEnd,
     required this.onMore, required this.onGift, required this.onSettings,
-    required this.onManageMembers, required this.onLeave, required this.onToggleMicLock,
+    required this.onManageMembers, required this.onLeave, required this.onToggleMicLock, required this.onShare,
   });
   final Map<String,dynamic> room;
   final List<Map<String,dynamic>> members;
@@ -39,7 +39,7 @@ class VoiceRoomLayout extends StatefulWidget {
   final bool following, isOwner, hasSeat, micOn, audioReady, english;
   final String? audioError;
   final VoidCallback onRefresh, onFollow, onSendChat, onMicToggle, onHoldStart, onHoldEnd;
-  final VoidCallback onMore, onGift, onSettings, onManageMembers, onLeave, onToggleMicLock;
+  final VoidCallback onMore, onGift, onSettings, onManageMembers, onLeave, onToggleMicLock, onShare;
   final ValueChanged<int> onTakeSeat;
   final void Function(Map<String,dynamic>,int) onMemberTap;
   @override State<VoiceRoomLayout> createState()=>_VoiceRoomLayoutState();
