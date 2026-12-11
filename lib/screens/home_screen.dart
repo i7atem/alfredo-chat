@@ -1670,6 +1670,15 @@ class _StoreScreenState extends State<StoreScreen>{
     });
     final loadout=await db.from('user_cosmetic_loadout').select('slot,item_id').eq('user_id',uid);
     if(mounted)setState(()=>equippedSlots={for(final row in List<Map<String,dynamic>>.from(loadout)) row['slot'].toString():row['item_id'].toString()});
+    final ownedIds=List<Map<String,dynamic>>.from(inventory).map((x)=>x['item_id'].toString()).toList();
+    if(ownedIds.isNotEmpty){
+     final ownedRows=await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price,description,description_en,rarity,animation_key,is_limited,starts_at,ends_at,stock_limit,stock_sold,campaign_key').inFilter('id',ownedIds);
+     if(mounted)setState((){
+      final merged=<String,Map<String,dynamic>>{for(final row in storeItems)row['id'].toString():row};
+      for(final row in List<Map<String,dynamic>>.from(ownedRows)){merged[row['id'].toString()]=row;}
+      storeItems=merged.values.toList();
+     });
+    }
    }
   }catch(e){walletUnavailable=true;debugPrint('Store wallet/inventory load: $e');}
   if(mounted)setState(()=>loading=false);
