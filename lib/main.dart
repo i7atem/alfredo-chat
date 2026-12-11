@@ -247,7 +247,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     children: [
                                 Text(_isRegistering ? tr('أنشئ حسابك الجديد','Create your account') : tr('مرحباً بعودتك','Welcome back'), textAlign: TextAlign.right, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
-                Text(_isRegistering ? tr('اختر طريقة التسجيل وابدأ رحلتك.','Choose a sign-up method and start your journey.') : tr('سجّل الدخول للعودة إلى أصدقائك وغرفك.','Sign in to return to your friends and rooms.'), textAlign: TextAlign.right, style: const TextStyle(color: Color(0xFF9AA6BE), fontSize: 14)),
+                Text(_isRegistering ? tr('اختر طريقة التسجيل وابدأ رحلتك.','Choose a sign-up method and start your journey.') : tr('سجّل الدخول للعودة إلى أصدقائك وغرفك.','Sign in to return to your friends and rooms.'), textAlign: TextAlign.right, style: const TextStyle(color: AlfredoTokens.textSecondary, fontSize: 14)),
                 const SizedBox(height: 22),
                 InkWell(
                   onTap: _busy ? null : () => showCountryPicker(
@@ -255,7 +255,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     showPhoneCode: true,
                     favorite: const ['IQ'],
                     countryListTheme: CountryListThemeData(
-                      backgroundColor: const Color(0xFF182239),
+                      backgroundColor: AlfredoTokens.surface,
                       textStyle: const TextStyle(color: Colors.white),
                       searchTextStyle: const TextStyle(color: Colors.white),
                       inputDecoration: const InputDecoration(hintText: 'ابحث عن الدولة', prefixIcon: Icon(Icons.search)),
@@ -270,7 +270,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       Text(_country.flagEmoji, style: const TextStyle(fontSize: 21)),
                       const SizedBox(width: 10),
                       Expanded(child: Text(_country.name, style: const TextStyle(fontWeight: FontWeight.w600))),
-                      Text('+' + _country.phoneCode, textDirection: TextDirection.ltr, style: const TextStyle(color: Color(0xFFA895FF), fontWeight: FontWeight.bold)),
+                      Text('+' + _country.phoneCode, textDirection: TextDirection.ltr, style: const TextStyle(color: Color(0xFFC084FC), fontWeight: FontWeight.bold)),
                       const SizedBox(width: 6),
                       const Icon(Icons.keyboard_arrow_down, color: Color(0xFFAAB4C9)),
                     ]),
@@ -340,7 +340,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                   onPressed: _busy ? null : () => setState(() => _isRegistering = !_isRegistering),
                   child: Text.rich(TextSpan(
                     text: _isRegistering ? tr('لديك حساب؟ ','Already have an account? ') : tr('ليس لديك حساب؟ ','Don’t have an account? '),
-                    style: const TextStyle(color: Color(0xFFAAB4C9)),
+                    style: const TextStyle(color: AlfredoTokens.textSecondary),
                     children: [TextSpan(text: _isRegistering ? tr('سجّل دخولك','Sign in') : tr('أنشئ حساباً','Create account'), style: const TextStyle(color: Color(0xFFA895FF), fontWeight: FontWeight.bold))],
                   )),
                 )),
