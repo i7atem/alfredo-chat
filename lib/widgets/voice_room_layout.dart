@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/app_theme.dart';
+import 'royal_avatar_frame.dart';
 
 const _backgrounds = <String, String>{
   'aurora':'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=1200&q=85',
@@ -359,11 +360,11 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
         curve:AlfredoTokens.motionCurve,
         child:AnimatedBuilder(animation:_pulse,builder:(c,child)=>Transform.scale(
           scale:widget.isActiveSpeaker&&!MediaQuery.of(context).disableAnimations?1+_pulse.value*.045:1,
-          child:AnimatedContainer(duration:AlfredoTokens.motionStandard,curve:AlfredoTokens.motionCurve,width:43,height:43,padding:const EdgeInsets.all(2),
-            decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(
-              color:widget.isActiveSpeaker?const Color(0xFF57BFFF):(m!=null?frame:Colors.white24),width:widget.isActiveSpeaker?2.8:1.5),
-              boxShadow:widget.isActiveSpeaker?[BoxShadow(color:const Color(0xFF39B9FF).withOpacity(.18+_pulse.value*.25),blurRadius:8+_pulse.value*8,spreadRadius:1)]:null),
-            child:ClipOval(child:Stack(fit:StackFit.expand,children:[
+          child:RoyalAvatarFrame(
+            size:43,
+            accent:widget.isActiveSpeaker?AlfredoTokens.gold:(m!=null?frame:Colors.white38),
+            active:widget.isActiveSpeaker,
+            child:Stack(fit:StackFit.expand,children:[
               if(widget.locked)Container(color:AlfredoTokens.surfaceElevated,child:const Icon(Icons.lock_rounded,color:AlfredoTokens.gold,size:20))
               else if(avatar!=null&&avatar.isNotEmpty)Image.network(avatar,fit:BoxFit.cover,errorBuilder:(_,__,___)=>_fallback())
               else _fallback(),
@@ -371,7 +372,7 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
                 width:17,height:17,decoration:BoxDecoration(color:AlfredoTokens.coral,shape:BoxShape.circle,border:Border.all(color:AlfredoTokens.background,width:1.5)),
                 child:const Icon(Icons.mic_off_rounded,color:Colors.white,size:10),
               )),
-            ])),
+            ]),
           ),
         )),
       ),
