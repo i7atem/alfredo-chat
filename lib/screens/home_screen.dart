@@ -47,10 +47,33 @@ class _HomeScreenState extends State<HomeScreen>{
   void openCommunity()=>setState(()=>tab=1);
   void openFriendsChats()=>setState((){tab=5;friendsSection=1;});
   void openNotifications()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en)));
-  void openSearch()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>Scaffold(
-    appBar:AppBar(title:Text(tr('البحث عن عضو','Search member'))),
-    body:searchMembers(),
-  )));
+  void openSearch()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>GlobalSearchScreen(english:en,rooms:rooms,onOpenChat:startChat,onOpenRoom:openRoomFromSearch)));
+  Future<void> openRoomFromSearch(Map<String,dynamic> room) async{
+    String? code;
+    if(room['is_locked']==true && room['owner_id']!=Supabase.instance.client.auth.currentUser!.id){
+      final controller=TextEditingController();
+      final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:Text(tr('الروم مقفل','Locked room')),
+        content:TextField(controller:controller,obscureText:true,decoration:InputDecoration(labelText:tr('رمز الروم','Room code'))),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('دخول','Join'))),
+        ],
+      ));
+      if(accepted!=true){controller.dispose();return;}
+      code=controller.text;controller.dispose();
+    }
+    try{
+      await data.joinRoom(room['id'],accessCode:code);
+      final fresh=await data.fetchRooms();
+      final updated=fresh.firstWhere((r)=>r['id']==room['id']);
+      if(!mounted)return;
+      await Navigator.push(context,MaterialPageRoute(builder:(_)=>VoiceRoomScreen(
+        room:updated,english:en,isOwner:room['owner_id']==Supabase.instance.client.auth.currentUser!.id,
+      )));
+      await loadAll();
+    }catch(e){notice(e.toString().contains('ROOM_CODE_REQUIRED')?tr('رمز الروم غير صحيح.','Incorrect room code.'):e.toString());}
+  }
   Future<void> openConversation(Map<String,dynamic> conversation) async{
     final person=conversation['person'] as Map<String,dynamic>?;
     if(person==null)return;
@@ -324,6 +347,69 @@ class GamesHubScreen extends StatelessWidget {
       Text(english?'Coming soon':'قريباً',style:const TextStyle(color:Color(0xFFFFB85C),fontSize:10,fontWeight:FontWeight.bold)),
     ]),
   );
+}
+
+class GlobalSearchScreen extends StatelessWidget {
+  const GlobalSearchScreen({super.key,required this.english,required this.rooms,required this.onOpenChat,required this.onOpenRoom});
+  final bool english;
+  final List<Map<String,dynamic>> rooms;
+  final Future<void> Function(Map<String,dynamic>) onOpenChat,onOpenRoom;
+  String tr(String a,String b)=>english?b:a;
+  @override Widget build(BuildContext context)=>Directionality(
+    textDirection:english?TextDirection.ltr:TextDirection.rtl,
+    child:DefaultTabController(length:2,child:Scaffold(
+      appBar:AppBar(
+        title:Text(tr('البحث','Search')),
+        bottom:TabBar(tabs:[
+          Tab(icon:const Icon(Icons.person_search_rounded),text:tr('الأعضاء بالـ ID','Members by ID')),
+          Tab(icon:const Icon(Icons.meeting_room_rounded),text:tr('الرومات','Rooms')),
+        ]),
+      ),
+      body:TabBarView(children:[
+        MemberSearchPanel(english:english,onOpenChat:onOpenChat),
+        _RoomSearchPanel(english:english,rooms:rooms,onOpenRoom:onOpenRoom),
+      ]),
+    )),
+  );
+}
+
+class _RoomSearchPanel extends StatefulWidget {
+  const _RoomSearchPanel({required this.english,required this.rooms,required this.onOpenRoom});
+  final bool english;
+  final List<Map<String,dynamic>> rooms;
+  final Future<void> Function(Map<String,dynamic>) onOpenRoom;
+  @override State<_RoomSearchPanel> createState()=>_RoomSearchPanelState();
+}
+class _RoomSearchPanelState extends State<_RoomSearchPanel>{
+  final controller=TextEditingController();
+  String query='';
+  String tr(String a,String b)=>widget.english?b:a;
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context){
+    final q=query.trim().toLowerCase();
+    final results=widget.rooms.where((r)=>q.isEmpty||
+      r['name'].toString().toLowerCase().contains(q)||
+      r['id'].toString().toLowerCase().contains(q)).toList();
+    return Column(children:[
+      Padding(padding:const EdgeInsets.all(14),child:TextField(
+        controller:controller,onChanged:(v)=>setState(()=>query=v),
+        decoration:InputDecoration(prefixIcon:const Icon(Icons.search_rounded),hintText:tr('اسم الروم أو ID الروم','Room name or room ID')),
+      )),
+      Expanded(child:results.isEmpty?Center(child:Text(tr('ما لقينا رومات مطابقة.','No matching rooms found.'))):ListView.separated(
+        padding:const EdgeInsets.fromLTRB(14,0,14,18),itemCount:results.length,separatorBuilder:(_,__)=>const SizedBox(height:8),
+        itemBuilder:(context,index){
+          final room=results[index];
+          final cover=room['cover_url']?.toString();
+          return Container(decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.4))),child:ListTile(
+            leading:ClipRRect(borderRadius:BorderRadius.circular(10),child:cover!=null&&cover.isNotEmpty?Image.network(cover,width:48,height:48,fit:BoxFit.cover):Container(width:48,height:48,color:_purple.withOpacity(.18),child:const Icon(Icons.graphic_eq_rounded,color:_gold))),
+            title:Text(room['name'].toString(),maxLines:1,overflow:TextOverflow.ellipsis),
+            subtitle:Text('ID: ${room['id']}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:9,color:_muted)),
+            trailing:IconButton(onPressed:()=>widget.onOpenRoom(room),icon:const Icon(Icons.arrow_forward_rounded,color:_gold)),
+          ));
+        },
+      )),
+    ]);
+  }
 }
 
 class MemberSearchPanel extends StatefulWidget {
