@@ -388,7 +388,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       Map<String,dynamic>? me;
       for(final member in members){if(member['user_id']==uid){me=member;break;}}
       final forceMute=me?['admin_muted']==true ||
-        (found['mic_locked']==true && (me?['staff_role']??'member')=='member');
+        (found['mic_locked']==true && (me?['staff_role']??'member')=='member' && !widget.isOwner);
       if(mounted)setState(()=>widget.room.addAll(found));
       if(forceMute && micOn){
         await VoiceAudioService.instance.setMicrophoneEnabled(false);
