@@ -165,7 +165,16 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   Widget build(BuildContext context) => Directionality(
     textDirection: _english ? TextDirection.ltr : TextDirection.rtl,
     child: Scaffold(
-      body: SafeArea(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF2E1065), Color(0xFF130629), Color(0xFF090316)],
+            stops: [0, .46, 1],
+          ),
+        ),
+        child: SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
@@ -345,6 +354,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           ),
         ),
       ),
+        ),
     ),
   );
 
