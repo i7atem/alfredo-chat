@@ -757,6 +757,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     return 'member';
   }
   bool get canManageMembers=>widget.isOwner||myStaffRole=='assistant'||myStaffRole=='moderator';
+  bool get canToggleMicLock=>widget.isOwner||myStaffRole=='moderator';
   bool get canUseMic {
     Map? me;
     for(final m in (widget.room['members'] as List? ?? const [])){
@@ -835,6 +836,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     name.dispose();description.dispose();welcome.dispose();announcement.dispose();
   }
   Future<void> toggleRoomMicLock() async{
+    if(!canToggleMicLock){notice(tr('هذه الصلاحية للمالك والمشرف فقط.','Only the room owner and moderator can lock microphones.'),isError:true);return;}
     final next=widget.room['mic_locked']!=true;
     try{
       await Supabase.instance.client.functions.invoke('livekit-room-control',body:{
