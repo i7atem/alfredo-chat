@@ -99,6 +99,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
     final owner=room['owner'] as Map<String,dynamic>?;
     final listeners=widget.members;
     final canManage=widget.isOwner||widget.members.any((m)=>m['user_id']==widget.currentUserId&&(m['staff_role']=='moderator'||m['staff_role']=='assistant'));
+    final canManageSettings=widget.isOwner||widget.members.any((m)=>m['user_id']==widget.currentUserId&&m['staff_role']=='assistant');
     return Scaffold(
       backgroundColor:AlfredoTokens.background,
       body:Stack(fit:StackFit.expand,children:[
@@ -116,7 +117,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
             isFollowing:widget.following,canManageMembers:canManage,isOwner:widget.isOwner,
             onMinimize:()=>setState(()=>_minimized=!_minimized),onRefresh:widget.onRefresh,
             onFollow:widget.onFollow,onManageMembers:widget.onManageMembers,onSettings:widget.onSettings,
-            onLeave:widget.onLeave,onToggleMicLock:widget.onToggleMicLock,english:widget.english,
+            onLeave:widget.onLeave,onToggleMicLock:widget.onToggleMicLock,english:widget.english,canManageSettings:canManageSettings,
           ),
           if(widget.audioError!=null)Container(
             margin:const EdgeInsets.fromLTRB(12,4,12,6),padding:const EdgeInsets.all(9),
@@ -241,14 +242,14 @@ class RoomHeader extends StatelessWidget{
     super.key,required this.room,required this.owner,required this.roomId,required this.onlineCount,
     required this.listeners,required this.followerCount,required this.roomPoints,required this.isFollowing,
     required this.canManageMembers,required this.isOwner,required this.onMinimize,required this.onRefresh,
-    required this.onFollow,required this.onManageMembers,required this.onSettings,required this.onLeave,required this.onToggleMicLock,required this.english,
+    required this.onFollow,required this.onManageMembers,required this.onSettings,required this.onLeave,required this.onToggleMicLock,required this.english,required this.canManageSettings,
   });
   final Map<String,dynamic> room;
   final Map<String,dynamic>? owner;
   final String roomId;
   final int onlineCount,followerCount,roomPoints;
   final List<Map<String,dynamic>> listeners;
-  final bool isFollowing,canManageMembers,isOwner,english;
+  final bool isFollowing,canManageMembers,isOwner,english,canManageSettings;
   final VoidCallback onMinimize,onRefresh,onFollow,onManageMembers,onSettings,onLeave,onToggleMicLock;
 
   @override Widget build(BuildContext context){
@@ -310,7 +311,7 @@ class RoomHeader extends StatelessWidget{
             onPressed:onToggleMicLock,icon:Icon(micLocked?Icons.lock_open_rounded:Icons.lock_rounded,color:AlfredoTokens.gold,size:16)),
           if(canManageMembers)IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:30,height:30),
             tooltip:'Members',onPressed:onManageMembers,icon:const Icon(Icons.people_alt_rounded,color:Colors.white,size:16)),
-          if(isOwner)IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:30,height:30),
+          if(canManageSettings)IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:30,height:30),
             tooltip:'Settings',onPressed:onSettings,icon:const Icon(Icons.tune_rounded,color:Colors.white,size:16)),
           IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:30,height:30),
             tooltip:t.roomRefresh,onPressed:onRefresh,icon:const Icon(Icons.refresh_rounded,color:Colors.white,size:16)),
