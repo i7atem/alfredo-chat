@@ -616,7 +616,7 @@ class AdminScreen extends StatefulWidget{
  @override State<AdminScreen> createState()=>_AdminScreenState();
 }
 class _AdminScreenState extends State<AdminScreen>{
- List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],restrictions=[];bool loading=true;
+ List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[];bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
  @override void initState(){super.initState();load();}
  Future<void> load()async{
@@ -627,8 +627,9 @@ class _AdminScreenState extends State<AdminScreen>{
    final r=await db.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100);
    final rs=await db.from('rooms').select('id,name,owner_id,status,mic_count').order('created_at',ascending:false).limit(100);
    final gs=await db.from('gifts').select('id,name,coin_price,is_active').order('sort_order');
+   final si=await db.from('store_items').select('id,item_code,category,name,asset_key,coin_price,is_active,sort_order').order('sort_order');
    final bans=await db.from('user_restrictions').select('user_id,status,reason,expires_at');
-   if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);restrictions=List<Map<String,dynamic>>.from(bans);});
+   if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);});
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
   finally{if(mounted)setState(()=>loading=false);}
  }
@@ -643,6 +644,34 @@ class _AdminScreenState extends State<AdminScreen>{
   n.dispose();p.dispose();
  }
  Future<void> toggleGift(Map<String,dynamic> g)async{await Supabase.instance.client.from('gifts').update({'is_active':!(g['is_active']==true)}).eq('id',g['id']);await load();}
+ Future<void> editStoreItem(Map<String,dynamic> item)async{
+  final price=TextEditingController(text:item['coin_price']?.toString()??'');
+  var active=item['is_active']==true;
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+   backgroundColor:_panel,title:Text(tr('تسعير عنصر المتجر','Set store item price')),
+   content:Column(mainAxisSize:MainAxisSize.min,children:[
+    Text(item['name'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
+    TextField(controller:price,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('السعر بالعملات','Price in coins'),hintText:tr('اتركه فارغاً لإيقاف البيع','Leave blank to keep unavailable'))),
+    SwitchListTile(value:active,onChanged:(v)=>setDialogState(()=>active=v),title:Text(tr('إتاحة العنصر للبيع','Make item available'))),
+   ]),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))],
+  )));
+  if(ok==true){
+   final raw=price.text.trim();final parsed=raw.isEmpty?null:int.tryParse(raw);
+   if(raw.isNotEmpty&&(parsed==null||parsed<=0)||active&&(parsed==null||parsed<=0)){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('السعر لازم يكون أكبر من صفر قبل تفعيل العنصر.','A price greater than zero is required before activation.'))));
+   }else{
+    try{await Supabase.instance.client.from('store_items').update({'coin_price':parsed,'is_active':active,'updated_at':DateTime.now().toUtc().toIso8601String()}).eq('id',item['id']);await load();}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+   }
+  }
+  price.dispose();
+ }
+ Future<void> grantVip(Map<String,dynamic> member)async{
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تفعيل VIP لمدة 30 يوماً','Grant 30-day VIP')),content:Text(tr('سيتم تمديد اشتراك VIP للعضو 30 يوماً. لا توجد عملية دفع حقيقية حالياً.','This grants or extends the member VIP subscription by 30 days. No real payment is processed.')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تفعيل','Activate')))]));
+  if(ok==true){try{await Supabase.instance.client.rpc('admin_activate_vip_subscription',params:{'p_user_id':member['user_id']});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تفعيل VIP لمدة 30 يوماً.','VIP activated for 30 days.'))));await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+ }
+
  bool isBanned(Map<String,dynamic> m)=>restrictions.any((r)=>r['user_id']==m['user_id']&&r['status']=='banned'&&(r['expires_at']==null||DateTime.tryParse(r['expires_at'].toString())?.isAfter(DateTime.now().toUtc())==true));
  Future<void> toggleBan(Map<String,dynamic> m)async{
   final banned=isBanned(m);String reason='';
@@ -651,8 +680,19 @@ class _AdminScreenState extends State<AdminScreen>{
  }
  Future<void> adjustWallet(Map<String,dynamic> m,int sign)async{
   final amount=TextEditingController(),reason=TextEditingController();
-  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تعديل رصيد العضو','Adjust member balance')),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:amount,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('المبلغ','Amount'))),TextField(controller:reason,maxLength:300,decoration:InputDecoration(labelText:tr('سبب العملية','Reason')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تأكيد','Confirm')))]));
-  if(ok==true){try{await Supabase.instance.client.rpc('admin_adjust_wallet',params:{'p_user_id':m['user_id'],'p_amount_delta':sign*int.parse(amount.text),'p_reason':reason.text.trim()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تعديل الرصيد.','Balance updated.'))));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(sign>0?tr('إضافة رصيد مجاني','Grant free wallet credit'):tr('خصم من الرصيد','Debit wallet')),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:amount,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('المبلغ بالعملات','Amount in coins'))),TextField(controller:reason,maxLength:300,decoration:InputDecoration(labelText:tr('سبب العملية','Reason')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تأكيد','Confirm')))]));
+  if(ok==true){try{
+    final value=int.tryParse(amount.text.trim());
+    if(value==null||value<=0)throw ArgumentError(tr('أدخل مبلغاً صحيحاً أكبر من صفر.','Enter a valid amount greater than zero.'));
+    if(reason.text.trim().length<3)throw ArgumentError(tr('اكتب سبب العملية.','Enter a reason for this operation.'));
+    if(sign>0){
+      await Supabase.instance.client.rpc('admin_grant_wallet_credit',params:{'p_user_id':m['user_id'],'p_amount':value,'p_reason':reason.text.trim()});
+    }else{
+      await Supabase.instance.client.rpc('admin_adjust_wallet',params:{'p_user_id':m['user_id'],'p_amount_delta':-value,'p_reason':reason.text.trim()});
+    }
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(sign>0?tr('تمت إضافة الرصيد واحتساب نقاط VIP.','Credit added and VIP points updated.'):tr('تم خصم الرصيد.','Wallet debited.'))));
+    await load();
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
   amount.dispose();reason.dispose();
  }
  @override
@@ -697,6 +737,8 @@ class _AdminScreenState extends State<AdminScreen>{
                                       adjustWallet(m, 1);
                                     } else if (v == 'debit') {
                                       adjustWallet(m, -1);
+                                    } else if (v == 'vip') {
+                                      grantVip(m);
                                     } else if (v == 'ban' || v == 'unban') {
                                       toggleBan(m);
                                     } else {
@@ -712,6 +754,8 @@ class _AdminScreenState extends State<AdminScreen>{
                                       PopupMenuItem(value: 'credit', child: Text(tr('إضافة رصيد', 'Credit wallet'))),
                                     if (widget.role == 'super_admin')
                                       PopupMenuItem(value: 'debit', child: Text(tr('خصم رصيد', 'Debit wallet'))),
+                                    if (widget.role == 'super_admin')
+                                      PopupMenuItem(value: 'vip', child: Text(tr('تفعيل VIP لمدة 30 يوماً', 'Grant VIP for 30 days'))),
                                     PopupMenuItem(
                                       value: isBanned(m) ? 'unban' : 'ban',
                                       child: Text(isBanned(m) ? tr('إلغاء الحظر', 'Unban') : tr('حظر العضو', 'Ban member')),
@@ -762,6 +806,20 @@ class _AdminScreenState extends State<AdminScreen>{
                               style: const TextStyle(color: _muted)),
                         ),
                       )),
+                  const SizedBox(height: 18),
+                  Text(tr('عناصر المتجر','Store items'),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  ...storeItems.map((item) => Card(
+                    color: _panel,
+                    child: ListTile(
+                      title: Text((item['name'] ?? '').toString()),
+                      subtitle: Text((item['category'] ?? '').toString() + ' • ' +
+                        (item['coin_price'] == null ? tr('السعر غير محدد','Price not set') : item['coin_price'].toString() + ' coins') +
+                        (item['is_active'] == true ? ' • ' + tr('متاح','Active') : ' • ' + tr('متوقف','Inactive')),
+                        style: const TextStyle(color: _muted)),
+                      trailing: canManage ? IconButton(icon: const Icon(Icons.edit,color:_gold),onPressed:()=>editStoreItem(item)) : null,
+                    ),
+                  )),
                   const SizedBox(height: 18),
                   Text(tr('البلاغات', 'Reports'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
