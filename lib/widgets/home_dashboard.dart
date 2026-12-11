@@ -124,6 +124,38 @@ class _HomeDashboardState extends State<HomeDashboard> {
               _topBar(),
               const SizedBox(height: 22),
               _vipBanner(),
+              const SizedBox(height: 16),
+              _sectionTitle(tr('اختصارات سريعة','Quick access'), tr('كل ما تحتاجه بلمسة','Your world, one tap away')),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: _quickTile(
+                    icon: Icons.graphic_eq_rounded,
+                    title: tr('الغرف','Rooms'),
+                    onTap: widget.onOpenRooms,
+                  )),
+                  const SizedBox(width: 9),
+                  Expanded(child: _quickTile(
+                    icon: Icons.sports_esports_rounded,
+                    title: tr('الألعاب','Games'),
+                    onTap: widget.onGames,
+                  )),
+                  const SizedBox(width: 9),
+                  Expanded(child: _quickTile(
+                    icon: Icons.groups_rounded,
+                    title: tr('المجتمع','Community'),
+                    onTap: widget.onCommunity,
+                  )),
+                  const SizedBox(width: 9),
+                  Expanded(child: _quickTile(
+                    icon: Icons.shopping_bag_rounded,
+                    title: tr('المتجر','Store'),
+                    onTap: widget.onVip,
+                  )),
+                ],
+              ),
+              const SizedBox(height: 20),
+              const SizedBox(height: 18),
               const SizedBox(height: 18),
               _countryStrip(),
               const SizedBox(height: 14),
@@ -156,38 +188,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 ),
               ),
               const SizedBox(height: 22),
-              _sectionTitle(tr('اختصارات سريعة','Quick access'), tr('كل ما تحتاجه بلمسة','Your world, one tap away')),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(child: _quickTile(
-                    icon: Icons.graphic_eq_rounded,
-                    title: tr('الغرف','Rooms'),
-                    onTap: widget.onOpenRooms,
-                  )),
-                  const SizedBox(width: 9),
-                  Expanded(child: _quickTile(
-                    icon: Icons.sports_esports_rounded,
-                    title: tr('الألعاب','Games'),
-                    onTap: widget.onGames,
-                  )),
-                  const SizedBox(width: 9),
-                  Expanded(child: _quickTile(
-                    icon: Icons.groups_rounded,
-                    title: tr('المجتمع','Community'),
-                    onTap: widget.onCommunity,
-                  )),
-                  const SizedBox(width: 9),
-                  Expanded(child: _quickTile(
-                    icon: Icons.shopping_bag_rounded,
-                    title: tr('المتجر','Store'),
-                    onTap: widget.onVip,
-                  )),
-                ],
-              ),
-              const SizedBox(height: 20),
-              _sectionTitle(tr('الغرف الرائجة','Trending rooms'), tr('الأماكن الأكثر نشاطاً الآن','The most active places right now')),
-              const SizedBox(height: 12),
               if (demoMode) Padding(
                 padding: const EdgeInsets.only(top: 16),
                 child: Text(tr('وضع المعاينة التجريبي: بيانات محلية فقط','Demo preview: local sample data only'),
