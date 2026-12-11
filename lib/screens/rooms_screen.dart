@@ -1117,11 +1117,13 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     try {
       await data.leaveRoom(widget.room['id']);
     } catch (e) {
+      // Let dispose() make one final best-effort membership cleanup attempt.
+      _didLeave = false;
       debugPrint('Supabase room leave failed: $e');
       notice(
         tr(
-          'تعذر تحديث عضويتك في الغرفة. حاول تحديث قائمة الغرف.',
-          'Could not update your room membership. Please refresh the room list.',
+          'تعذر تحديث عضويتك في الغرفة. نحاول تنظيف العضوية مرة أخرى.',
+          'Could not update your room membership. Retrying cleanup.',
         ),
         isError: true,
       );
