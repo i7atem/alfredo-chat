@@ -37,26 +37,29 @@ Deno.serve(async (req: Request) => {
     const roomId = String(body.room_id ?? "");
     const action = String(body.action ?? "");
     const targetUserId = String(body.user_id ?? "");
-    if (!roomId || !["mute", "unmute", "remove_mic", "kick", "mic_lock", "mic_unlock"].includes(action)) {
-      return Response.json({ error: "Invalid moderation request" }, { status: 400, headers: cors });
-    }
+    const allowed = ["mute", "unmute", "remove_mic", "kick", "assign_mic", "mic_lock", "mic_unlock"];
+    if (!roomId || !allowed.includes(action)) return Response.json({ error: "Invalid moderation request" }, { status: 400, headers: cors });
     if (action === "mic_lock" || action === "mic_unlock") {
-      const { error } = await userClient.rpc("set_room_mic_lock", {
-        p_room_id: roomId, p_locked: action === "mic_lock",
-      });
+      const { error } = await userClient.rpc("set_room_mic_lock", { p_room_id: roomId, p_locked: action === "mic_lock" });
       if (error) return Response.json({ error: error.message }, { status: 403, headers: cors });
     } else {
       if (!targetUserId) return Response.json({ error: "user_id is required" }, { status: 400, headers: cors });
-      const duration = body.duration_minutes == null ? null : Number(body.duration_minutes);
-      const { error } = await userClient.rpc("moderate_room_member", {
-        p_room_id: roomId, p_user_id: targetUserId, p_action: action,
-        p_duration_minutes: duration, p_reason: String(body.reason ?? "Room moderation"),
-      });
+      let error;
+      if (action === "assign_mic") {
+        const seat = Number(body.seat_number);
+        if (!Number.isInteger(seat)) return Response.json({ error: "seat_number is required" }, { status: 400, headers: cors });
+        ({ error } = await userClient.rpc("assign_room_seat", { p_room_id: roomId, p_user_id: targetUserId, p_seat_number: seat }));
+      } else {
+        const duration = body.duration_minutes == null ? null : Number(body.duration_minutes);
+        ({ error } = await userClient.rpc("moderate_room_member", {
+          p_room_id: roomId, p_user_id: targetUserId, p_action: action,
+          p_duration_minutes: duration, p_reason: String(body.reason ?? "Room moderation"),
+        }));
+      }
       if (error) return Response.json({ error: error.message }, { status: 403, headers: cors });
     }
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: room, error: roomError } = await admin.from("rooms")
-      .select("id,owner_id,mic_locked").eq("id", roomId).maybeSingle();
+    const { data: room, error: roomError } = await admin.from("rooms").select("id,owner_id,mic_locked").eq("id", roomId).maybeSingle();
     if (roomError || !room) return Response.json({ ok: true, livekit_synced: false }, { headers: cors });
     const roomName = "alfredo_" + roomId;
     const roomService = new RoomServiceClient(livekitHost(livekitUrl), livekitKey, livekitSecret);
@@ -64,8 +67,7 @@ Deno.serve(async (req: Request) => {
       try { await roomService.removeParticipant(roomName, targetUserId); } catch (_) {}
       return Response.json({ ok: true, livekit_synced: true }, { headers: cors });
     }
-    const { data: members } = await admin.from("room_members")
-      .select("user_id,staff_role,seat_number,admin_muted").eq("room_id", roomId);
+    const { data: members } = await admin.from("room_members").select("user_id,staff_role,seat_number,admin_muted").eq("room_id", roomId);
     const memberById = new Map((members ?? []).map((m: any) => [m.user_id, m]));
     const participants = await roomService.listParticipants(roomName).catch(() => []);
     for (const participant of participants) {
@@ -75,13 +77,8 @@ Deno.serve(async (req: Request) => {
       const hasSeat = member?.seat_number != null;
       const adminMuted = member?.admin_muted === true;
       const canPublish = isOwner || (hasSeat && !adminMuted && (room.mic_locked !== true || staff));
-      try {
-        await roomService.updateParticipant(roomName, participant.identity, undefined, {
-          canPublish, canSubscribe: true,
-        });
-      } catch (error) {
-        console.error("participant permission sync:", participant.identity, error);
-      }
+      try { await roomService.updateParticipant(roomName, participant.identity, undefined, { canPublish, canSubscribe: true }); }
+      catch (error) { console.error("participant permission sync:", participant.identity, error); }
     }
     return Response.json({ ok: true, livekit_synced: true }, { headers: cors });
   } catch (error) {
