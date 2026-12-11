@@ -228,7 +228,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
             style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600)),
         ],
       )),
-      const SizedBox(width: 8),
+      const SizedBox(width: 5),
+      _roundAction(Icons.language_rounded, HomeVisualTokens.gold, widget.onLanguage),
+      const SizedBox(width: 6),
       _coinPill(coins.toString()),
       const SizedBox(width: 8),
       GestureDetector(
