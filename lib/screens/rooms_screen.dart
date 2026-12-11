@@ -25,13 +25,14 @@ const Map<String,String> _roomBackgrounds = {
 };
 
 class RoomsScreen extends StatefulWidget {
-  const RoomsScreen({super.key, this.english = false});
+  const RoomsScreen({super.key, this.english = false, this.onNotifications, this.onSearch});
   final bool english;
+  final VoidCallback? onNotifications, onSearch;
   @override State<RoomsScreen> createState() => _RoomsScreenState();
 }
 class _RoomsScreenState extends State<RoomsScreen> {
   final data = AppDataService.instance;
-  List<Map<String,dynamic>> rooms = [];
+  List<Map<String,dynamic>> rooms = [], officialBanners = [];
   bool loading = true;
   String selectedCountry = 'ALL';
   String? error;
@@ -41,8 +42,15 @@ class _RoomsScreenState extends State<RoomsScreen> {
   @override void initState(){super.initState();load();}
   Future<void> load() async {
     setState(()=>loading=true);
-    try { final result=await data.fetchRooms(); if(mounted)setState(()=>rooms=result); }
-    catch(e){if(mounted)setState(()=>error=e.toString());}
+    try {
+      final result=await data.fetchRooms();
+      List<Map<String,dynamic>> banners=[];
+      try{banners=await data.fetchCommunityBanners();}catch(_){}
+      if(mounted)setState((){
+        rooms=result;
+        officialBanners=banners.where((b)=>b['banner_type']=='official'&&b['status']=='published').toList();
+      });
+    } catch(e){if(mounted)setState(()=>error=e.toString());}
     finally{if(mounted)setState(()=>loading=false);}
   }
   void notice(String s,{bool isError=false}){if(mounted){final errorColor=Theme.of(context).colorScheme.error;ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor:isError?errorColor:null,content:Text(s)));}}
@@ -87,10 +95,31 @@ class _RoomsScreenState extends State<RoomsScreen> {
     final countryCodes=rooms.map((r)=>(r['owner'] as Map<String,dynamic>?)?['country_iso']?.toString().toUpperCase()??'').where((v)=>v.length==2).toSet().toList()..sort();
     final visibleRooms=selectedCountry=='ALL'?rooms:rooms.where((r)=>((r['owner'] as Map<String,dynamic>?)?['country_iso']??'').toString().toUpperCase()==selectedCountry).toList();
     return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
-      backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text(tr('الرومات الصوتية','Voice rooms')),actions:[IconButton(tooltip:tr('بحث عن عضو','Search member'),onPressed:()=>notice(tr('استخدم تبويب بحث ID من الصفحة الرئيسية.','Use Search ID from the home navigation.')),icon:const Icon(Icons.search)),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
+      backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text(tr('الرومات الصوتية','Voice rooms')),actions:[IconButton(tooltip:tr('الإشعارات','Notifications'),onPressed:widget.onNotifications,icon:const Icon(Icons.notifications_none_rounded)),IconButton(tooltip:tr('البحث','Search'),onPressed:widget.onSearch??_searchRooms,icon:const Icon(Icons.search_rounded)),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))]),
       floatingActionButton:FloatingActionButton.extended(onPressed:loading?null:createRoom,backgroundColor:_purple,icon:const Icon(Icons.add),label:Text(tr('إنشاء غرفة','Create room'))),
       body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error!,textAlign:TextAlign.center,style:TextStyle(color:Theme.of(context).colorScheme.error)),TextButton(onPressed:load,child:Text(tr('إعادة المحاولة','Retry')))])):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(18),children:[
-        Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF40347E),Color(0xFF192B49)])),child:Text(tr('مساحتك الصوتية 🎙️ اختر من 1 إلى 30 مقعداً للمايك.','Your voice space 🎙️ Choose 1 to 30 microphone seats.'),style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold))),
+        if(officialBanners.isNotEmpty)...[
+          SizedBox(height:154,child:PageView.builder(
+            itemCount:officialBanners.length,
+            itemBuilder:(context,index){
+              final banner=officialBanners[index];
+              return Padding(padding:const EdgeInsets.only(right:4,left:4,bottom:4),child:ClipRRect(
+                borderRadius:BorderRadius.circular(22),
+                child:Stack(fit:StackFit.expand,children:[
+                  Image.network(banner['image_url'].toString(),fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF30234F))),
+                  const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0xDD0D0A1A)]))),
+                  Positioned(right:14,left:14,bottom:12,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Text(banner['title'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w900)),
+                    if((banner['caption']??'').toString().isNotEmpty)Text(banner['caption'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:10)),
+                  ])),
+                  Positioned(top:10,right:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:const Color(0xCC211638),borderRadius:BorderRadius.circular(20)),child:Text(tr('إعلان رسمي','Official ad'),style:const TextStyle(color:Color(0xFFFFD36E),fontSize:9,fontWeight:FontWeight.bold)))),
+                ]),
+              ));
+            },
+          )),
+          const SizedBox(height:14),
+        ],
+        Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF40347E),Color(0xFF192B49)])),child:Text(tr('مساحتك الصوتية 🎙️ اختر من 1 إلى 30 مقعداً للمايك.','Your voice space 🎙️ Choose 1 to 30 microphone seats.'),style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold))),
         if(my!=null)...[const SizedBox(height:20),Text(tr('غرفتي','My room'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),roomTile(my,true,()=>enter(my),()=>deleteRoom(my))],
         const SizedBox(height:20),Text(tr('اختر الدولة','Choose a country'),style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
         const SizedBox(height:9),SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,children:[
@@ -103,9 +132,65 @@ class _RoomsScreenState extends State<RoomsScreen> {
       ]))
     ));
   }
+  Future<void> _searchRooms() async{
+    final controller=TextEditingController();
+    String query='';
+    await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(ctx)=>StatefulBuilder(builder:(ctx,ss)=>Padding(
+      padding:EdgeInsets.fromLTRB(18,18,18,MediaQuery.of(ctx).viewInsets.bottom+18),
+      child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(tr('البحث عن غرفة','Search rooms'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+        const SizedBox(height:10),
+        TextField(controller:controller,autofocus:true,onChanged:(v)=>ss(()=>query=v),decoration:InputDecoration(prefixIcon:const Icon(Icons.search),hintText:tr('اسم الروم أو ID الروم','Room name or room ID'))),
+        const SizedBox(height:10),
+        SizedBox(height:300,child:ListView(children:rooms.where((r){
+          final q=query.trim().toLowerCase();
+          return q.isEmpty||r['name'].toString().toLowerCase().contains(q)||r['id'].toString().toLowerCase().contains(q);
+        }).map((r)=>ListTile(title:Text(r['name'].toString()),subtitle:Text('ID: ${r['id']}'),onTap:(){Navigator.pop(ctx);enter(r);})).toList())),
+      ]),
+    )));
+    controller.dispose();
+  }
   Widget roomTile(Map<String,dynamic> r,bool own,VoidCallback tap,VoidCallback? del){
     final owner=r['owner'] as Map<String,dynamic>?;
-    return Card(color:_panel,child:ListTile(onTap:tap,leading:r['cover_url']!=null?ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.network(r['cover_url'],width:52,height:52,fit:BoxFit.cover)):const Icon(Icons.graphic_eq,color:_gold),title:Text(r['name']??''),subtitle:Text((r['description']??'')+' • '+(owner?['display_name']??'Member')+' • '+(r['mic_count']??8).toString()+' mics'),trailing:own?PopupMenuButton(itemBuilder:(_)=>[PopupMenuItem(value:'delete',child:Text(tr('حذف الغرفة','Delete room'),style:TextStyle(color:Theme.of(context).colorScheme.error)))],onSelected:(_)=>del?.call()):const Icon(Icons.chevron_right)));
+    final cover=r['cover_url']?.toString();
+    final fallback=_roomBackgrounds[r['background_key']?.toString()??'aurora']??_roomBackgrounds['aurora']!;
+    final count=(r['members'] as List? ?? const []).length;
+    final micCount=(r['mic_count'] as num?)?.toInt()??8;
+    final locked=r['is_locked']==true;
+    return Padding(
+      padding:const EdgeInsets.only(bottom:12),
+      child:InkWell(onTap:tap,borderRadius:BorderRadius.circular(20),child:ClipRRect(
+        borderRadius:BorderRadius.circular(20),
+        child:SizedBox(height:154,child:Stack(fit:StackFit.expand,children:[
+          Image.network(cover!=null&&cover.isNotEmpty?cover:fallback,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF292344))),
+          const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x22000000),Color(0xEE0A0918)]))),
+          Positioned(top:10,right:10,child:Row(children:[
+            if(locked)Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),decoration:BoxDecoration(color:Colors.black45,borderRadius:BorderRadius.circular(16)),child:const Icon(Icons.lock_rounded,color:_gold,size:14)),
+            if(own)PopupMenuButton<String>(onSelected:(v){if(v=='delete')del?.call();},itemBuilder:(_)=>[PopupMenuItem(value:'delete',child:Text(tr('حذف الغرفة','Delete room'),style:TextStyle(color:Theme.of(context).colorScheme.error)))],icon:const Icon(Icons.more_vert,color:Colors.white)),
+          ])),
+          Positioned(left:12,bottom:12,right:12,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+              Text(r['name']?.toString()??'',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
+              if((r['description']??'').toString().trim().isNotEmpty)Text(r['description'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:10)),
+              const SizedBox(height:6),
+              Row(children:[
+                if(owner?['avatar_url']!=null)CircleAvatar(radius:9,backgroundImage:NetworkImage(owner!['avatar_url'].toString())),
+                const SizedBox(width:5),
+                Flexible(child:Text((owner?['display_name']??'Member').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:9))),
+                const SizedBox(width:10),
+                const Icon(Icons.people_alt_rounded,color:Color(0xFF8DE2D6),size:12),
+                const SizedBox(width:3),Text(count.toString(),style:const TextStyle(color:Colors.white,fontSize:9)),
+                const SizedBox(width:9),
+                const Icon(Icons.mic_rounded,color:_gold,size:12),
+                const SizedBox(width:3),Text(micCount.toString(),style:const TextStyle(color:Colors.white,fontSize:9)),
+              ]),
+            ])),
+            const SizedBox(width:8),
+            if(!own)FilledButton(onPressed:tap,style:FilledButton.styleFrom(backgroundColor:_purple,foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:15,vertical:9),minimumSize:const Size(0,34)),child:Text(tr('دخول','Join'),style:const TextStyle(fontSize:11,fontWeight:FontWeight.bold))),
+          ])),
+        ])),
+      )),
+    );
   }
 }
 
