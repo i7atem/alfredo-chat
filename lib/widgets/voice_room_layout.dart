@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/app_theme.dart';
 import 'royal_avatar_frame.dart';
+import 'room_games_panel.dart';
 
 const _backgrounds = <String, String>{
   'aurora':'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=1200&q=85',
@@ -26,7 +27,7 @@ class VoiceRoomLayout extends StatefulWidget {
     required this.english, required this.audioError, required this.onRefresh, required this.onFollow,
     required this.onTakeSeat, required this.onMemberTap, required this.onSendChat,
     required this.onMicToggle, required this.onHoldStart, required this.onHoldEnd,
-    required this.onMore, required this.onGift, required this.onSettings,
+    required this.onMore, required this.onGift, required this.onSettings, required this.onGames,
     required this.onManageMembers, required this.onLeave, required this.onToggleMicLock, required this.onShare,
   });
   final Map<String,dynamic> room;
@@ -39,7 +40,7 @@ class VoiceRoomLayout extends StatefulWidget {
   final bool following, isOwner, hasSeat, micOn, audioReady, english;
   final String? audioError;
   final VoidCallback onRefresh, onFollow, onSendChat, onMicToggle, onHoldStart, onHoldEnd;
-  final VoidCallback onMore, onGift, onSettings, onManageMembers, onLeave, onToggleMicLock, onShare;
+  final VoidCallback onMore, onGift, onSettings, onGames, onManageMembers, onLeave, onToggleMicLock, onShare;
   final ValueChanged<int> onTakeSeat;
   final void Function(Map<String,dynamic>,int) onMemberTap;
   @override State<VoiceRoomLayout> createState()=>_VoiceRoomLayoutState();
@@ -178,7 +179,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
             onToggleChat:()=>setState(()=>_chatOpen=!_chatOpen),onEmoji:_emojiPicker,onVolume:_volumeHint,
             onMicToggle:widget.onMicToggle,onHoldStart:widget.onHoldStart,onHoldEnd:widget.onHoldEnd,
             onMore:widget.onMore,onGift:widget.onGift,onSend:widget.onSendChat,onLeave:widget.onLeave,
-            onMusic:()=>_utility(t.roomMusic),onEvents:()=>_utility(t.roomEvents),
+            onMusic:()=>_utility(t.roomMusic),onGames:widget.onGames,
             onDailyMission:()=>_utility(t.roomDailyMission),onShare:widget.onShare,english:widget.english,
           ),
         ])),
@@ -446,11 +447,11 @@ class RoomBottomBar extends StatelessWidget{
   const RoomBottomBar({
     super.key,required this.controller,required this.chatExpanded,required this.chatEnabled,required this.micOn,required this.hasSeat,required this.audioReady,
     required this.onToggleChat,required this.onEmoji,required this.onVolume,required this.onMicToggle,required this.onHoldStart,required this.onHoldEnd,
-    required this.onMore,required this.onGift,required this.onSend,required this.onLeave,required this.onMusic,required this.onEvents,required this.onDailyMission,required this.onShare,required this.english,
+    required this.onMore,required this.onGift,required this.onSend,required this.onLeave,required this.onMusic,required this.onGames,required this.onDailyMission,required this.onShare,required this.english,
   });
   final TextEditingController controller;
   final bool chatExpanded,chatEnabled,micOn,hasSeat,audioReady,english;
-  final VoidCallback onToggleChat,onEmoji,onVolume,onMicToggle,onHoldStart,onHoldEnd,onMore,onGift,onSend,onLeave,onMusic,onEvents,onDailyMission,onShare;
+  final VoidCallback onToggleChat,onEmoji,onVolume,onMicToggle,onHoldStart,onHoldEnd,onMore,onGift,onSend,onLeave,onMusic,onGames,onDailyMission,onShare;
 
   @override Widget build(BuildContext context){
     final t=AppLocalizations.of(context)!;
@@ -501,7 +502,7 @@ class RoomBottomBar extends StatelessWidget{
         const SizedBox(height:6),
         Row(children:[
           Expanded(child:_RoomAction(icon:Icons.card_giftcard_rounded,label:t.roomGifts,onTap:onGift,accent:AlfredoTokens.gold)),
-          Expanded(child:_RoomAction(icon:Icons.sports_esports_rounded,label:english?'Games':'الألعاب',onTap:onEvents,accent:const Color(0xFFC7A4FF))),
+          Expanded(child:_RoomAction(icon:Icons.sports_esports_rounded,label:english?'Games':'الألعاب',onTap:onGames,accent:const Color(0xFFC7A4FF))),
           Expanded(child:_RoomAction(icon:Icons.share_rounded,label:english?'Share':'مشاركة',onTap:onShare,accent:const Color(0xFFC7A4FF))),
           Expanded(child:_RoomAction(icon:Icons.volume_up_rounded,label:t.roomVolume,onTap:onVolume,accent:AlfredoTokens.gold)),
           Expanded(child:_RoomAction(icon:Icons.call_end_rounded,label:t.roomLeave,onTap:onLeave,accent:AlfredoTokens.coral)),
