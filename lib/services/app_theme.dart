@@ -3,17 +3,17 @@ import 'package:flutter/material.dart';
 /// Alfredo's shared design tokens. Keep visual decisions here rather than
 /// scattering colors, radii and motion values across screens.
 abstract final class AlfredoTokens {
-  static const Color background = Color(0xFF090817);
-  static const Color surface = Color(0xFF151229);
-  static const Color surfaceElevated = Color(0xFF211B3D);
-  static const Color primary = Color(0xFF9B5CFF);
-  static const Color gold = Color(0xFFFFD36E);
-  static const Color coral = Color(0xFFFF5C9D);
+  static const Color background = Color(0xFF05030B);
+  static const Color surface = Color(0xFF10091B);
+  static const Color surfaceElevated = Color(0xFF1B0D2C);
+  static const Color primary = Color(0xFF8B16F5);
+  static const Color gold = Color(0xFFFFC52E);
+  static const Color coral = Color(0xFFFF3C82);
   static const Color errorDark = Color(0xFFFF5577);
   static const Color errorLight = Color(0xFFB4233A);
   static const Color textPrimary = Color(0xFFF5F8F7);
   static const Color textSecondary = Color(0xFFC4BBD9);
-  static const Color outline = Color(0xFF393052);
+  static const Color outline = Color(0xFF63318A);
   static const Color lightBackground = Color(0xFFF6F3FF);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightText = Color(0xFF172224);
