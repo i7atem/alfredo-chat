@@ -204,9 +204,9 @@ class ProfileScreen extends StatelessWidget {
       ),
     ),
     child: Stack(children: [
-      Positioned(top: 24, end: 22, child: Icon(Icons.auto_awesome_rounded, size: 82, color: gold.withValues(alpha: .14))),
-      Positioned(bottom: 40, start: 30, child: Icon(Icons.graphic_eq_rounded, size: 108, color: Colors.white.withValues(alpha: .08))),
-      Positioned(top: 75, start: 120, child: Container(width: 150, height: 150, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: .05), width: 1.2)))),
+      PositionedDirectional(top: 24, end: 22, child: Icon(Icons.auto_awesome_rounded, size: 82, color: gold.withValues(alpha: .14))),
+      PositionedDirectional(bottom: 40, start: 30, child: Icon(Icons.graphic_eq_rounded, size: 108, color: Colors.white.withValues(alpha: .08))),
+      PositionedDirectional(top: 75, start: 120, child: Container(width: 150, height: 150, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha: .05), width: 1.2)))),
     ]),
   );
 
