@@ -182,6 +182,17 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
     final pos=old<0?0:old+dice;if(pos>57)return;ts[token]=pos;ps[me]['tokens']=ts;
     final won=ts.every((p)=>p==57);await submit({...state,'players':ps,'dice':null,'winner':won?widget.userId:null},won?turn:(dice==6?turn:next(game,turn)),status:won?'finished':'playing');
   }
+  Future<String?> chooseUnoColor() async {
+    return showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+      backgroundColor:const Color(0xFF1B102D),
+      title:Text(tr('اختار اللون','Choose a color'),style:const TextStyle(color:Colors.white)),
+      content:Wrap(spacing:10,children:[
+        for(final entry in const {'R':Color(0xFFD9364F),'G':Color(0xFF169B62),'B':Color(0xFF2466D1),'Y':Color(0xFFE0AE21)}.entries)
+          InkWell(onTap:()=>Navigator.pop(ctx,entry.key),child:Container(width:48,height:48,decoration:BoxDecoration(color:entry.value,borderRadius:BorderRadius.circular(12),border:Border.all(color:Colors.white,width:2))))
+      ]),
+    ));
+  }
+
   Future<void> drawJack(Map<String,dynamic> state,int turn)async{
     final deck=List<int>.from(state['deck'] as List);if(deck.isEmpty)return;
     final ps=List<Map<String,dynamic>>.from((state['players'] as List).map((p)=>Map<String,dynamic>.from(p)));
@@ -209,6 +220,9 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
     final hand=List<String>.from(hands[id] as List);if(!hand.contains(card))return;
     final discard=List<String>.from(state['discard'] as List);final top=discard.last;final color=state['color'].toString();
     if(!(card.startsWith('W')||card[0]==color||card.substring(1)==top.substring(1))){toast(tr('الورقة لا تطابق اللون أو الرمز.','Card must match color or symbol.'));return;}
+    if(card=='W4' && hand.any((c)=>!c.startsWith('W')&&c[0]==color)){toast(tr('ما تكدر تلعب +4 وعندك ورقة من نفس اللون.','You cannot play Wild +4 while holding a card of the current color.'));return;}
+    final chosenColor=card.startsWith('W')?await chooseUnoColor():card[0];
+    if(chosenColor==null)return;
     hand.remove(card);hands[id]=hand;discard.add(card);
     if(hand.isEmpty){await submit({...state,'hands':hands,'discard':discard,'winner':id},turn,status:'finished');return;}
     final direction=(state['direction'] as num?)?.toInt()??1;final count=ids.length;var dir=direction;var n=(turn+dir+count)%count;var penalty=0;
@@ -223,11 +237,15 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
         if(deck.isNotEmpty)targetHand.add(deck.removeLast());
       }
       hands[targetId]=targetHand;n=(target+dir+count)%count;
-      final wildColor=card.startsWith('W')?['R','G','B','Y'][random.nextInt(4)]:card[0];
-      await submit({...state,'hands':hands,'discard':discard,'deck':deck,'color':wildColor,'direction':dir},n);return;
+      await submit({...state,'hands':hands,'discard':discard,'deck':deck,'color':chosenColor,'direction':dir},n);return;
     }
-    final chosenColor=card.startsWith('W')?['R','G','B','Y'][random.nextInt(4)]:card[0];
     await submit({...state,'hands':hands,'discard':discard,'color':chosenColor,'direction':dir},n);
+  }
+
+  Future<bool> _leaveGame() async {
+    try { await db.rpc('leave_room_game',params:{'p_game_id':widget.gameId}); }
+    catch (_) { toast(tr('تعذر إنهاء جلستك بشكل كامل.','Could not fully close your game session.')); }
+    return true;
   }
 
   void toast(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
@@ -237,7 +255,7 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
   @override Widget build(BuildContext context){
     final gs=db.from('room_games').stream(primaryKey:['id']).eq('id',widget.gameId);
     final ps=db.from('room_game_players').stream(primaryKey:['id']).eq('game_id',widget.gameId).order('seat_no');
-    return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
+    return WillPopScope(onWillPop:_leaveGame,child:Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
       backgroundColor:const Color(0xFF090316),appBar:AppBar(backgroundColor:const Color(0xFF170A2E),title:Text(tr('طاولة اللعبة','Game table'))),
       body:StreamBuilder<List<Map<String,dynamic>>>(stream:gs,builder:(context,g){
         if(!g.hasData||g.data!.isEmpty)return const Center(child:CircularProgressIndicator(color:_gold));
@@ -253,7 +271,8 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
             Wrap(spacing:6,children:players.map((x)=>Chip(label:Text(x['user_id']==widget.userId?tr('أنت','You'):x['user_id'].toString().substring(0,8),style:const TextStyle(color:Colors.white,fontSize:10)),backgroundColor:_surface,side:BorderSide(color:x['seat_no']==turn&&status=='playing'?_gold:Colors.white24))).toList()),
             if(status=='waiting')...[
               Text(tr('بانتظار انضمام اللاعبين','Waiting for players'),style:const TextStyle(color:Colors.white70)),
-              if(host)FilledButton(onPressed:players.length>=2&&!busy?()=>start(game,players):null,child:Text(tr('ابدأ المباراة','Start match'))),
+              if(host)FilledButton(onPressed:players.length>=2&&!busy&&(type!='jackaroo'||players.length==4)?()=>start(game,players):null,child:Text(tr('ابدأ المباراة','Start match'))),
+              if(host&&type=='jackaroo'&&players.length<4)Text(tr('جاكارو تحتاج ٤ لاعبين حتى تبدأ.','Jackaroo requires exactly 4 players.'),style:const TextStyle(color:Colors.white60,fontSize:11)),
             ]else if(status=='playing')...[
               const SizedBox(height:12),
               Text(myTurn?tr('دورك!','Your turn!'):tr('الدور على لاعب آخر','Another player is playing'),style:TextStyle(color:myTurn?_gold:Colors.white70,fontWeight:FontWeight.w900,fontSize:16)),
@@ -265,7 +284,7 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
           ]);
         });
       }),
-    ));
+    )));
   }
 
   Widget panel(List<Widget> children)=>Container(padding:const EdgeInsets.all(15),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF2A1745),Color(0xFF140B24)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x88C084FC))),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:children));
