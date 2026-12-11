@@ -20,6 +20,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin{
   final data=AppDataService.instance;
   int tab=4, friendsSection=0, _loadGeneration=0; bool en=false,loading=false;
+  final Set<String> _openingRoomIds = <String>{};
+  bool _savingLanguage = false;
   late final AnimationController _tabController;
   late final Animation<double> _tabFade;
   late final Animation<Offset> _tabSlide;
@@ -82,13 +84,18 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   Future<void> toggleLanguage() async{
-    final next=!en;
-    setState(()=>en=next);
+    if(_savingLanguage)return;
+    _savingLanguage=true;
+    final previous=en;
+    final next=!previous;
+    if(mounted)setState(()=>en=next);
     try{
       await data.updatePreferences(theme:(profile?['theme_mode']??'dark').toString(),language:next?'en':'ar');
       if(mounted) setState(()=>profile={...?profile,'app_language':next?'en':'ar'});
     }catch(e){
-      if(mounted){setState(()=>en=!next);notice(tr('تعذر حفظ اللغة. حاول مرة أخرى.','Could not save language. Please try again.'));}
+      if(mounted){setState(()=>en=previous);notice(tr('تعذر حفظ اللغة. حاول مرة أخرى.','Could not save language. Please try again.'));}
+    }finally{
+      _savingLanguage=false;
     }
   }
   void openRooms(){changeTab(2);}
@@ -116,6 +123,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       code=controller.text.trim();controller.dispose();
       if(code.isEmpty){notice(tr('أدخل رمز الغرفة أولاً.','Enter the room code first.'));return;}
     }
+    if(!_openingRoomIds.add(roomId))return;
     try{
       await data.joinRoom(roomId,accessCode:code);
       final fresh=await data.fetchRooms();
@@ -140,6 +148,8 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         notice(tr('تعذر الدخول إلى الغرفة. تحقق من الاتصال وحاول مجدداً.','Could not join the room. Check your connection and try again.'));
         debugPrint('Open room failed: $e');
       }
+    }finally{
+      _openingRoomIds.remove(roomId);
     }
   }
   Future<void> openConversation(Map<String,dynamic> conversation) async{
@@ -841,11 +851,32 @@ class NotificationsScreen extends StatefulWidget{
  @override State<NotificationsScreen> createState()=>_NotificationsScreenState();
 }
 class _NotificationsScreenState extends State<NotificationsScreen>{
- List<Map<String,dynamic>> rows=[];bool loading=true;
+ List<Map<String,dynamic>> rows=[];bool loading=true;final Set<String> _updating= <String>{};int _loadGeneration=0;
  String tr(String a,String b)=>widget.english?b:a;
  @override void initState(){super.initState();load();}
- Future<void> load()async{try{final uid=Supabase.instance.client.auth.currentUser!.id;final r=await Supabase.instance.client.from('notifications').select('id,title,body,notification_type,is_read,created_at').eq('user_id',uid).order('created_at',ascending:false).limit(100);if(mounted)setState(()=>rows=List<Map<String,dynamic>>.from(r));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
- Future<void> markRead(Map<String,dynamic> n)async{await Supabase.instance.client.from('notifications').update({'is_read':true}).eq('id',n['id']);await load();}
+ Future<void> load()async{
+  final generation=++_loadGeneration;
+  if(mounted)setState(()=>loading=true);
+  try{
+   final user=Supabase.instance.client.auth.currentUser;
+   if(user==null)throw StateError('No active session');
+   final r=await Supabase.instance.client.from('notifications').select('id,title,body,notification_type,is_read,created_at').eq('user_id',user.id).order('created_at',ascending:false).limit(100);
+   if(mounted&&generation==_loadGeneration)setState(()=>rows=List<Map<String,dynamic>>.from(r));
+  }catch(e){
+   if(mounted&&generation==_loadGeneration)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر تحميل الإشعارات. تحقق من الاتصال وحاول مجدداً.','Could not load notifications. Check your connection and try again.'))));
+   debugPrint('Notifications load failed: $e');
+  }finally{if(mounted&&generation==_loadGeneration)setState(()=>loading=false);}
+ }
+ Future<void> markRead(Map<String,dynamic> n)async{
+  final id=n['id']?.toString();if(id==null||id.isEmpty||n['is_read']==true||!_updating.add(id))return;
+  try{
+   await Supabase.instance.client.from('notifications').update({'is_read':true}).eq('id',id);
+   if(mounted)setState(()=>n['is_read']=true);
+  }catch(e){
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر تحديث الإشعار. حاول مرة أخرى.','Could not update notification. Please try again.'))));
+   debugPrint('Mark notification read failed: $e');
+  }finally{_updating.remove(id);}
+ }
  @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text(tr('الإشعارات','Notifications')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):rows.isEmpty?Center(child:Text(tr('لا توجد إشعارات حالياً.','No notifications yet.'))):ListView(children:rows.map((n)=>ListTile(leading:Icon(n['notification_type']=='gift'?Icons.card_giftcard:Icons.notifications,color:n['is_read']==true?_muted:_gold),title:Text((n['title']??'').toString()),subtitle:Text((n['body']??'').toString(),style:const TextStyle(color:_muted)),onTap:()=>markRead(n))).toList())));
 }
 
