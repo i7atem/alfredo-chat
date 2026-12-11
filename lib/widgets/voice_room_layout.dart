@@ -108,7 +108,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
         else const Positioned.fill(child:_RoomGradient()),
         Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(
           begin:Alignment.topCenter,end:Alignment.bottomCenter,
-          colors:[Colors.black.withOpacity(.20),const Color(0x66301445),AlfredoTokens.background.withOpacity(.48)],
+          colors:[const Color(0x22090316),const Color(0x992E1065),const Color(0xF0090316)],
           stops:const [0,.42,1],
         )))),
         SafeArea(child:Column(children:[
@@ -134,9 +134,10 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
                 margin: const EdgeInsets.fromLTRB(12, 2, 12, 5),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(.09),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.white.withOpacity(.18)),
+                  color: const Color(0xD9170A2E),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0x73C084FC), width: 1.2),
+                  boxShadow: [BoxShadow(color: const Color(0xFF9333EA).withOpacity(.20), blurRadius: 18)],
                 ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if ((room['description'] ?? '').toString().trim().isNotEmpty)
@@ -187,7 +188,14 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
   Widget _chatPanel(){
     return Padding(
       padding:const EdgeInsets.fromLTRB(12,0,12,2),
-      child:StreamBuilder<List<Map<String,dynamic>>>(
+      child:Container(
+        decoration:BoxDecoration(
+          color:const Color(0xD9170A2E),
+          borderRadius:BorderRadius.circular(18),
+          border:Border.all(color:const Color(0x66C084FC),width:1.1),
+          boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(.16),blurRadius:16)],
+        ),
+        child:StreamBuilder<List<Map<String,dynamic>>>(
         stream:widget.messagesStream,
         builder:(c,s){
           if(s.hasError)return Align(alignment:Alignment.bottomCenter,child:Text(s.error.toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:9,color:Colors.white70)));
@@ -216,6 +224,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
           ]);
         },
       ),
+      ),
     );
   }
 }
@@ -224,7 +233,7 @@ class _RoomGradient extends StatelessWidget{
   const _RoomGradient();
   @override Widget build(BuildContext context)=>const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(
     begin:Alignment.topRight,end:Alignment.bottomLeft,
-    colors:[Color(0xFF40204F),Color(0xFF21102F),Color(0xFF10091B),AlfredoTokens.background],
+    colors:[Color(0xFF2E1065),Color(0xFF130629),Color(0xFF090316),Color(0xFF04010A)],
     stops:[0,.34,.72,1],
   )));
 }
@@ -510,10 +519,10 @@ class _RoomAction extends StatelessWidget{
       constraints:const BoxConstraints(minHeight:58),
       padding:const EdgeInsets.symmetric(vertical:6,horizontal:2),
       decoration:BoxDecoration(
-        color:const Color(0xAA10091B),
+        color:const Color(0xE6170A2E),
         borderRadius:BorderRadius.circular(16),
-        border:Border.all(color:accent.withOpacity(.48)),
-        boxShadow:[BoxShadow(color:accent.withOpacity(.10),blurRadius:9)],
+        border:Border.all(color:accent==AlfredoTokens.coral?accent.withOpacity(.65):const Color(0x99C084FC),width:1.1),
+        boxShadow:[BoxShadow(color:(accent==AlfredoTokens.coral?accent:const Color(0xFF9333EA)).withOpacity(.22),blurRadius:13),BoxShadow(color:Colors.black.withOpacity(.22),blurRadius:8,offset:const Offset(0,4))],
       ),
       child:Column(mainAxisSize:MainAxisSize.min,children:[
         Icon(icon,color:accent,size:23),
@@ -535,7 +544,7 @@ class _GiftButtonState extends State<_GiftButton> with SingleTickerProviderState
   @override Widget build(BuildContext context)=>SizedBox(width:54,child:InkWell(onTap:widget.onTap,borderRadius:BorderRadius.circular(18),child:Column(mainAxisSize:MainAxisSize.min,children:[
     AnimatedBuilder(animation:_rotation,builder:(c,child)=>Transform.rotate(angle:MediaQuery.of(c).disableAnimations?0:_rotation.value*6.28318,child:child),
       child:Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,
-        gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFFFFE39A),Color(0xFFFFC52E),Color(0xFFB56BFF),Color(0xFF6A3B9C)]),
+        gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFFFEF08A),Color(0xFFF59E0B),Color(0xFFD97706)]),
         boxShadow:[BoxShadow(color:AlfredoTokens.gold.withOpacity(.22),blurRadius:12,spreadRadius:1)]),
         child:const Icon(Icons.card_giftcard_rounded,color:Color(0xFF24160A),size:22))),
     const SizedBox(height:2),Text(widget.label,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AlfredoTokens.gold,fontSize:7,fontWeight:FontWeight.w700)),
