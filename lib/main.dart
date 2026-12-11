@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'services/auth_service.dart';
 import 'screens/home_screen.dart';
+import 'screens/splash_screen.dart';
 import 'services/app_theme.dart';
 
 Future<void> main() async {
@@ -16,13 +17,13 @@ Future<void> main() async {
   runApp(const AlfredoChatApp());
 }
 
-class AlfredoChatApp extends StatelessWidget {
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();\n\nclass AlfredoChatApp extends StatelessWidget {
   const AlfredoChatApp({super.key});
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
     valueListenable: appThemeMode,
     builder: (context, mode, _) => MaterialApp(
-    debugShowCheckedModeBanner: false,
+    debugShowCheckedModeBanner: false,\n    navigatorKey: navigatorKey,
     title: 'ALFREDO CHAT',
     localizationsDelegates: const [
       AppLocalizations.delegate,
@@ -34,7 +35,7 @@ class AlfredoChatApp extends StatelessWidget {
     themeMode: mode,
     theme: AppTheme.light,
     darkTheme: AppTheme.dark,
-    home: const WelcomeScreen(),
+    home: AlfredoSplashScreen(onFinished: () {\n      // Preserve the existing authentication flow after the branded launch.\n      navigatorKey.currentState?.pushReplacement(\n        MaterialPageRoute(builder: (_) => const WelcomeScreen()),\n      );\n    }),
   ));
 }
 
