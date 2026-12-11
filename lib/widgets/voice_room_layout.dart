@@ -47,7 +47,7 @@ class VoiceRoomLayout extends StatefulWidget {
   @override State<VoiceRoomLayout> createState()=>_VoiceRoomLayoutState();
 }
 
-class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with SingleTickerProviderStateMixin {
+class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with TickerProviderStateMixin {
   final _scroll=ScrollController();
   late final AnimationController _backgroundMotion;
   late final AnimationController _entranceController;
@@ -68,13 +68,17 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with SingleTickerProv
     _entranceController=AnimationController(vsync:this,duration:const Duration(milliseconds:2600));
     _entranceOpacity=TweenSequence<double>([
       TweenSequenceItem(tween:Tween(begin:0,end:1).chain(CurveTween(curve:Curves.easeOut)),weight:20),
-      TweenSequenceItem(tween:ConstantTween(1),weight:60),
+      TweenSequenceItem(tween:ConstantTween<double>(1.0),weight:60),
       TweenSequenceItem(tween:Tween(begin:1,end:0).chain(CurveTween(curve:Curves.easeIn)),weight:20),
     ]).animate(_entranceController);
     _entranceSlide=Tween<Offset>(begin:const Offset(0,.22),end:Offset.zero).animate(CurvedAnimation(parent:_entranceController,curve:Curves.easeOutCubic));
   }
   @override void didUpdateWidget(covariant VoiceRoomLayout oldWidget){
     super.didUpdateWidget(oldWidget);
+    final wasAnimated=(oldWidget.room['background_key']??'').toString().startsWith('room_animated_');
+    final isAnimated=(widget.room['background_key']??'').toString().startsWith('room_animated_');
+    if(isAnimated&&!wasAnimated&&!_backgroundMotion.isAnimating)_backgroundMotion.repeat(reverse:true);
+    if(!isAnimated&&wasAnimated){_backgroundMotion.stop();_backgroundMotion.value=0;}
     final next=widget.members.map((m)=>m['user_id']?.toString()??'').where((id)=>id.isNotEmpty).toSet();
     final joined=next.difference(_knownMemberIds);
     _knownMemberIds=next;
