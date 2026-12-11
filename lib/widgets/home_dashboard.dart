@@ -456,6 +456,22 @@ class _HomeDashboardState extends State<HomeDashboard> {
               stops: const [0,.45,1],
             ))),
             Positioned(top: 13, right: 13, child: _liveBadge()),
+            if (room['is_locked'] == true)
+              Positioned(top: 13, left: 13, child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF160D20).withOpacity(.88),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: HomeVisualTokens.gold.withOpacity(.55)),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.lock_rounded, color: HomeVisualTokens.gold, size: 11),
+                  const SizedBox(width: 4),
+                  Text(tr('خاص','PRIVATE'), style: const TextStyle(
+                    color: HomeVisualTokens.gold, fontSize: 9, fontWeight: FontWeight.w900,
+                  )),
+                ]),
+              )),
             Positioned(left: 14, bottom: 15, right: 14, child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
