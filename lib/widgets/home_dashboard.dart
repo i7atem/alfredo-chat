@@ -206,11 +206,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
             style: TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w800)),
         ],
       )),
-      _coinPill(coins.toString()),
-      const SizedBox(width: 7),
-      _roundAction(Icons.search_rounded, HomeVisualTokens.turquoise, widget.onSearch),
-      const SizedBox(width: 5),
       _roundAction(Icons.notifications_none_rounded, HomeVisualTokens.pink, widget.onNotifications),
+      const SizedBox(width: 5),
+      _roundAction(Icons.search_rounded, HomeVisualTokens.turquoise, widget.onSearch),
+      const SizedBox(width: 7),
+      _coinPill(coins.toString()),
     ]);
   }
 
