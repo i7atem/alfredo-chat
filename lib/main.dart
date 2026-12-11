@@ -219,7 +219,24 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 const SizedBox(height: 8),
                 Text(tr('مساحتك، أصدقاؤك، وحكاياتك اليومية','Your space, your friends, your daily stories'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFAAB4C9), fontSize: 14)),
                 const SizedBox(height: 34),
-                Text(_isRegistering ? tr('أنشئ حسابك الجديد','Create your account') : tr('مرحباً بعودتك','Welcome back'), textAlign: TextAlign.right, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topRight, end: Alignment.bottomLeft,
+                      colors: [Color(0xE6220F45), Color(0xE6170A2E), Color(0xF0090316)],
+                    ),
+                    borderRadius: BorderRadius.circular(26),
+                    border: Border.all(color: const Color(0x73C084FC), width: 1.4),
+                    boxShadow: [
+                      BoxShadow(color: const Color(0xFF9333EA).withOpacity(.24), blurRadius: 30, offset: const Offset(0, 12)),
+                      BoxShadow(color: const Color(0xFFF59E0B).withOpacity(.06), blurRadius: 20),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                                Text(_isRegistering ? tr('أنشئ حسابك الجديد','Create your account') : tr('مرحباً بعودتك','Welcome back'), textAlign: TextAlign.right, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
                 Text(_isRegistering ? tr('اختر طريقة التسجيل وابدأ رحلتك.','Choose a sign-up method and start your journey.') : tr('سجّل الدخول للعودة إلى أصدقائك وغرفك.','Sign in to return to your friends and rooms.'), textAlign: TextAlign.right, style: const TextStyle(color: Color(0xFF9AA6BE), fontSize: 14)),
                 const SizedBox(height: 22),
@@ -320,6 +337,9 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 )),
                 const SizedBox(height: 8),
                 Text(tr('بمتابعة استخدامك، أنت توافق على شروط الاستخدام وسياسة الخصوصية.','By continuing, you agree to the Terms of Use and Privacy Policy.'), textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF69758D), fontSize: 11, height: 1.6)),
+                    ],
+                  ),
+                ),
               ]),
             ),
           ),
