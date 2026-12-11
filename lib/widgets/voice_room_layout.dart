@@ -524,16 +524,6 @@ class _RoomAction extends StatelessWidget{
   );
 }
 
-class _ControlIcon extends StatelessWidget{
-  const _ControlIcon({required this.icon,required this.label,required this.onTap,this.active=false});
-  final IconData icon;final String label;final VoidCallback? onTap;final bool active;
-  @override Widget build(BuildContext context)=>SizedBox(width:42,child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(13),
-    child:Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Column(mainAxisSize:MainAxisSize.min,children:[
-      Icon(icon,color:onTap==null?Colors.white30:active?AlfredoTokens.primary:Colors.white,size:20),const SizedBox(height:2),
-      Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:AlfredoTokens.textSecondary,fontSize:7)),
-    ]))));
-}
-
 class _GiftButton extends StatefulWidget{
   const _GiftButton({required this.label,required this.onTap});final String label;final VoidCallback onTap;
   @override State<_GiftButton> createState()=>_GiftButtonState();
@@ -552,21 +542,4 @@ class _GiftButtonState extends State<_GiftButton> with SingleTickerProviderState
   ])));
 }
 
-class _UtilityButton extends StatelessWidget{
-  const _UtilityButton({required this.icon,required this.label,required this.onTap});
-  final IconData icon;final String label;final VoidCallback onTap;
-  @override Widget build(BuildContext context)=>TextButton.icon(onPressed:onTap,icon:Icon(icon,size:12),
-    label:Text(label,style:const TextStyle(fontSize:8,color:AlfredoTokens.textSecondary)),
-    style:TextButton.styleFrom(minimumSize:const Size(0,27),padding:const EdgeInsets.symmetric(horizontal:8)));
-}
 
-class _ChatTab extends StatelessWidget{
-  const _ChatTab({required this.label,required this.selected,required this.onTap});
-  final String label;final bool selected;final VoidCallback onTap;
-  @override Widget build(BuildContext context)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(20),child:AnimatedContainer(
-    duration:AlfredoTokens.motionFast,padding:const EdgeInsets.symmetric(horizontal:13,vertical:5),
-    decoration:BoxDecoration(color:selected?AlfredoTokens.primary.withOpacity(.18):Colors.transparent,borderRadius:BorderRadius.circular(20),
-      border:Border.all(color:selected?AlfredoTokens.primary.withOpacity(.45):Colors.white.withOpacity(.10))),
-    child:Text(label,style:TextStyle(color:selected?AlfredoTokens.primary:AlfredoTokens.textSecondary,fontSize:10,fontWeight:FontWeight.w700)),
-  ));
-}
