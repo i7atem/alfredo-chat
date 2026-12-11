@@ -1678,7 +1678,17 @@ class _StoreScreenState extends State<StoreScreen>{
   final inWindow=(start==null||!now.isBefore(start))&&(end==null||now.isBefore(end));
   return inWindow&&g['name'].toString().toLowerCase().contains(query.trim().toLowerCase());
  }).toList();
- List<Map<String,dynamic>> get visibleStoreItems=>storeItems.where((x)=>(category=='all'||x['category']==category)&&(x['name'].toString().toLowerCase().contains(query.trim().toLowerCase())||(x['name_en']??'').toString().toLowerCase().contains(query.trim().toLowerCase()))).toList();
+ List<Map<String,dynamic>> get visibleStoreItems=>storeItems.where((x){
+  final now=DateTime.now().toUtc();
+  final start=DateTime.tryParse(x['starts_at']?.toString()??'');
+  final end=DateTime.tryParse(x['ends_at']?.toString()??'');
+  final inWindow=(start==null||!now.isBefore(start))&&(end==null||now.isBefore(end));
+  final stockLimit=(x['stock_limit'] as num?)?.toInt();
+  final stockSold=(x['stock_sold'] as num?)?.toInt()??0;
+  final hasStock=stockLimit==null||stockSold<stockLimit;
+  return inWindow&&hasStock&&(category=='all'||x['category']==category)&&
+   (x['name'].toString().toLowerCase().contains(query.trim().toLowerCase())||(x['name_en']??'').toString().toLowerCase().contains(query.trim().toLowerCase()));
+ }).toList();
  String? itemSlot(Map<String,dynamic> item)=>switch(item['category']){
   'profile_frame'||'animated_profile_frame'=>'profile_frame',
   'entrance_effect'=>'entrance_effect',
