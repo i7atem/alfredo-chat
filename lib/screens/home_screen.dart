@@ -10,7 +10,7 @@ import 'rooms_screen.dart';
 import 'community_screen.dart';
 import 'profile_screen.dart';
 
-const _bg=Color(0xFF05030B),_panel=Color(0xFF10091B),_purple=Color(0xFF7B2CE8),_gold=Color(0xFFFFD36A),_muted=Color(0xFFC4BBD9);
+const _bg=AlfredoTokens.background,_panel=AlfredoTokens.surface,_purple=AlfredoTokens.primary,_gold=AlfredoTokens.gold,_muted=AlfredoTokens.textSecondary;
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
