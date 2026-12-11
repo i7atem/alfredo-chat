@@ -215,7 +215,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     await showModalBottomSheet(context:context,backgroundColor:_panel,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
       ListTile(leading:Icon(favorite?Icons.favorite:Icons.favorite_border,color:_gold),title:Text(favorite?tr('إزالة من المفضلة','Remove favorite'):tr('إضافة للمفضلة','Add to favorites')),onTap:()async{Navigator.pop(ctx);try{await data.toggleRoomFavorite(widget.room['id'],!favorite);if(mounted)setState(()=>favorite=!favorite);}catch(e){notice(e.toString(),isError:true);}}),
       ListTile(leading:const Icon(Icons.leaderboard,color:_gold),title:Text(tr('أكثر الداعمين','Top supporters')),onTap:(){Navigator.pop(ctx);showTopSupporters();}),
-      if(widget.isOwner)ListTile(leading:const Icon(Icons.history,color:_gold),title:Text(tr('سجل نشاط الروم','Room activity log')),onTap:(){Navigator.pop(ctx);showRoomLog();}),
+      if(widget.isOwner||myStaffRole=='assistant')ListTile(leading:const Icon(Icons.history,color:_gold),title:Text(tr('سجل نشاط الروم','Room activity log')),onTap:(){Navigator.pop(ctx);showRoomLog();}),
       if(widget.isOwner)ListTile(leading:const Icon(Icons.emoji_events,color:_gold),title:Text(tr('إنشاء تحدٍ','Create challenge')),onTap:(){Navigator.pop(ctx);createRoomChallenge();}),
     ])));
   }
@@ -416,6 +416,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   }
   int get micCount=>widget.room['mic_count'] as int;
   Future<void> manageSettings() async{
+    if(!widget.isOwner&&myStaffRole!='assistant')return;
     final name=TextEditingController(text:widget.room['name']?.toString()??'');
     final description=TextEditingController(text:widget.room['description']?.toString()??'');
     final welcome=TextEditingController(text:widget.room['welcome_message']?.toString()??'');
@@ -425,13 +426,13 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       padding:EdgeInsets.fromLTRB(20,20,20,MediaQuery.of(ctx).viewInsets.bottom+20),
       child:SizedBox(height:MediaQuery.of(ctx).size.height*.78,child:SingleChildScrollView(child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
         Text(tr('إعدادات الغرفة','Room settings'),style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
-        TextField(controller:name,maxLength:50,decoration:InputDecoration(labelText:tr('اسم الغرفة','Room name'))),
+        TextField(controller:name,enabled:widget.isOwner,maxLength:50,decoration:InputDecoration(labelText:widget.isOwner?tr('اسم الغرفة','Room name'):tr('اسم الغرفة (لصاحب الروم فقط)','Room name (owner only)'))),
         TextField(controller:description,maxLength:300,decoration:InputDecoration(labelText:tr('الوصف','Description'))),
         TextField(controller:welcome,maxLength:180,decoration:InputDecoration(labelText:tr('رسالة الترحيب','Welcome message'))),
         TextField(controller:announcement,maxLength:180,decoration:InputDecoration(labelText:tr('الإعلان المثبت','Pinned announcement'))),
-        ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.lock,color:_gold),title:Text(tr('رمز قفل الروم','Room access code')),subtitle:Text(widget.room['is_locked']==true?tr('القفل مفعل','Lock enabled'):tr('الروم مفتوح','Room is open')),onTap:()async{final code=TextEditingController();final ok=await showDialog<bool>(context:ctx,builder:(d)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تعيين رمز للروم','Set room code')),content:TextField(controller:code,obscureText:true,maxLength:12,decoration:InputDecoration(labelText:tr('4 إلى 12 خانة','4 to 12 characters'))),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(d,true),child:Text(tr('حفظ الرمز','Save code')))]));if(ok==true){try{await data.setRoomAccessCode(widget.room['id'],code.text);await refreshRoom();notice(tr('تم تفعيل قفل الروم.','Room lock enabled.'));}catch(e){notice(e.toString(),isError:true);}}code.dispose();}),
-        if(widget.room['is_locked']==true)TextButton.icon(onPressed:()async{try{await data.clearRoomAccessCode(widget.room['id']);await refreshRoom();notice(tr('تم إلغاء قفل الروم.','Room unlocked.'));}catch(e){notice(e.toString(),isError:true);}},icon:const Icon(Icons.lock_open),label:Text(tr('إلغاء القفل','Remove lock'))),
-        ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.image,color:_gold),title:Text(tr('صورة الروم المستقلة','Separate room image')),subtitle:Text(tr('اختر صورة من جهازك','Choose from your device')),onTap:()async{final image=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85);if(image!=null){try{await data.updateRoomCover(widget.room['id'],image.path);await refreshRoom();notice(tr('تم تحديث صورة الروم.','Room image updated.'));}catch(e){notice(e.toString(),isError:true);}}}),
+        if(widget.isOwner)ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.lock,color:_gold),title:Text(tr('رمز قفل الروم','Room access code')),subtitle:Text(widget.room['is_locked']==true?tr('القفل مفعل','Lock enabled'):tr('الروم مفتوح','Room is open')),onTap:()async{final code=TextEditingController();final ok=await showDialog<bool>(context:ctx,builder:(d)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تعيين رمز للروم','Set room code')),content:TextField(controller:code,obscureText:true,maxLength:12,decoration:InputDecoration(labelText:tr('4 إلى 12 خانة','4 to 12 characters'))),actions:[TextButton(onPressed:()=>Navigator.pop(d,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(d,true),child:Text(tr('حفظ الرمز','Save code')))]));if(ok==true){try{await data.setRoomAccessCode(widget.room['id'],code.text);await refreshRoom();notice(tr('تم تفعيل قفل الروم.','Room lock enabled.'));}catch(e){notice(e.toString(),isError:true);}}code.dispose();}),
+        if(widget.isOwner&&widget.room['is_locked']==true)TextButton.icon(onPressed:()async{try{await data.clearRoomAccessCode(widget.room['id']);await refreshRoom();notice(tr('تم إلغاء قفل الروم.','Room unlocked.'));}catch(e){notice(e.toString(),isError:true);}},icon:const Icon(Icons.lock_open),label:Text(tr('إلغاء القفل','Remove lock'))),
+        if(widget.isOwner)ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.image,color:_gold),title:Text(tr('صورة الروم المستقلة','Separate room image')),subtitle:Text(tr('اختر صورة من جهازك','Choose from your device')),onTap:()async{final image=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85);if(image!=null){try{await data.updateRoomCover(widget.room['id'],image.path);await refreshRoom();notice(tr('تم تحديث صورة الروم.','Room image updated.'));}catch(e){notice(e.toString(),isError:true);}}}),
         Text(tr('عدد المايكات: ','Microphone seats: ')+count.toString()),
         Slider(value:count.toDouble(),min:1,max:30,divisions:29,activeColor:_gold,onChanged:(v)=>ss(()=>count=v.round())),
 
@@ -464,7 +465,22 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         FilledButton.icon(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:const Color(0xFF9B5CFF),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(vertical:15)),icon:const Icon(Icons.save_rounded),label:Text(tr('حفظ التغييرات','Save changes'),style:const TextStyle(fontWeight:FontWeight.bold)))
       ]))),
     )));
-    if(saved==true){try{await data.updateRoomDetails(widget.room['id'],name:name.text,description:description.text,micCount:count,isPublic:isPublic,status:status,backgroundKey:backgroundKey=='default'?'aurora':backgroundKey);await Supabase.instance.client.from('rooms').update({'welcome_message':welcome.text.trim(),'announcement':announcement.text.trim(),'entrance_effect':effect,'mic_frame':frame}).eq('id',widget.room['id']).eq('owner_id',uid);await refreshRoom();if(mounted)setState((){});}catch(e){notice(e.toString(),isError:true);}}
+    if(saved==true){
+      try{
+        if(widget.isOwner){
+          await data.updateRoomDetails(widget.room['id'],name:name.text,description:description.text,micCount:count,isPublic:isPublic,status:status,backgroundKey:backgroundKey=='default'?'aurora':backgroundKey);
+          await Supabase.instance.client.from('rooms').update({'welcome_message':welcome.text.trim(),'announcement':announcement.text.trim(),'entrance_effect':effect,'mic_frame':frame}).eq('id',widget.room['id']).eq('owner_id',uid);
+        }else{
+          await Supabase.instance.client.rpc('update_room_settings_by_staff',params:{
+            'p_room_id':widget.room['id'],'p_description':description.text.trim(),
+            'p_welcome_message':welcome.text.trim(),'p_announcement':announcement.text.trim(),
+            'p_mic_count':count,'p_is_public':isPublic,'p_background_key':backgroundKey=='default'?'aurora':backgroundKey,
+            'p_entrance_effect':effect,'p_mic_frame':frame,
+          });
+        }
+        await refreshRoom();if(mounted)setState((){});
+      }catch(e){notice(e.toString(),isError:true);}
+    }
     name.dispose();description.dispose();welcome.dispose();announcement.dispose();
   }
   Future<void> toggleRoomMicLock() async{
