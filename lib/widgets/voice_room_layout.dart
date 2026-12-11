@@ -153,7 +153,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with TickerProviderSt
           begin:Alignment.topCenter,end:Alignment.bottomCenter,
           colors:[const Color(0x22090316),const Color(0x992E1065),const Color(0xF0090316)],
           stops:const [0,.42,1],
-        ))),
+         )))),
         if(_entranceName!=null&&(room['entrance_effect']??'none')!='none')
           Positioned(top:MediaQuery.of(context).size.height*.30,left:18,right:18,child:IgnorePointer(child:FadeTransition(
             opacity:_entranceOpacity,
@@ -174,7 +174,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with TickerProviderSt
                 Text(_entranceName!,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:17)),
                 Text(widget.english?'has entered the room':'دخل الغرفة',style:const TextStyle(color:Colors.white70,fontSize:11)),
               ]),
-            )))),
+             ))),
           ))),
         SafeArea(child:Column(children:[
           RoomHeader(
