@@ -958,12 +958,80 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       final gifts=await Supabase.instance.client.from('gifts').select('id,name,coin_price').eq('is_active',true).order('sort_order');
       if(gifts.isEmpty){notice(tr('لا توجد هدايا متاحة حالياً.','No gifts are available.'));return;}
       String recipient=members.first['user_id'].toString();
-      final chosen=await showModalBottomSheet<Map<String,dynamic>>(context:context,backgroundColor:_panel,isScrollControlled:true,builder:(ctx)=>StatefulBuilder(builder:(ctx,ss)=>SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,children:[
-        Text(tr('إرسال هدية','Send a gift'),style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
-        DropdownButtonFormField<String>(value:recipient,decoration:InputDecoration(labelText:tr('المستلم','Recipient')),items:members.map((m){final p=m['profile'] as Map<String,dynamic>?;return DropdownMenuItem(value:m['user_id'].toString(),child:Text((p?['display_name']??'Member').toString()));}).toList(),onChanged:(v)=>ss(()=>recipient=v??recipient)),
-        const SizedBox(height:10),
-        ...List<Map<String,dynamic>>.from(gifts).map((g)=>ListTile(leading:const Icon(Icons.card_giftcard,color:_gold),title:Text(g['name'].toString()),trailing:Text(g['coin_price'].toString()+' coins',style:const TextStyle(color:_gold)),onTap:()=>Navigator.pop(ctx,{'recipient':recipient,'gift':g['id']}))),
-      ])))));
+      final chosen=await showModalBottomSheet<Map<String,dynamic>>(
+        context:context,backgroundColor:Colors.transparent,
+        barrierColor:Colors.black.withOpacity(.72),isScrollControlled:true,
+        builder:(ctx)=>StatefulBuilder(builder:(ctx,ss)=>SafeArea(child:Container(
+          height:MediaQuery.of(ctx).size.height*.64,
+          padding:const EdgeInsets.fromLTRB(18,10,18,18),
+          decoration:BoxDecoration(
+            gradient:const LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF29104F),Color(0xFF10051F),Color(0xFF090316)]),
+            borderRadius:const BorderRadius.vertical(top:Radius.circular(28)),
+            border:Border.all(color:const Color(0xB8C084FC),width:1.25),
+            boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(.30),blurRadius:28,spreadRadius:2)],
+          ),
+          child:Column(children:[
+            Container(width:46,height:4,decoration:BoxDecoration(color:const Color(0xFFB58CFF).withOpacity(.65),borderRadius:BorderRadius.circular(8))),
+            const SizedBox(height:14),
+            Row(children:[
+              Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)]),boxShadow:[BoxShadow(color:_gold.withOpacity(.25),blurRadius:14)]),child:const Icon(Icons.card_giftcard_rounded,color:Color(0xFF24160A))),
+              const SizedBox(width:10),
+              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Text(tr('إرسال هدية','Send a gift'),style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.w900)),
+                Text(tr('اختار هديتك والشخص اللي تريد تهدي له','Choose a gift and its recipient'),style:TextStyle(color:Colors.white.withOpacity(.65),fontSize:10)),
+              ])),
+              IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close_rounded,color:Colors.white70)),
+            ]),
+            const SizedBox(height:14),
+            DropdownButtonFormField<String>(
+              value:recipient,dropdownColor:const Color(0xFF1B0B35),
+              style:const TextStyle(color:Colors.white,fontSize:13),
+              decoration:InputDecoration(
+                labelText:tr('المستلم','Recipient'),labelStyle:const TextStyle(color:Color(0xFFD8B4FE)),
+                prefixIcon:const Icon(Icons.person_rounded,color:Color(0xFFFBBF24)),
+                filled:true,fillColor:const Color(0xCC090316),
+                contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:12),
+                enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:const BorderSide(color:Color(0x887C3AED))),
+                focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:const BorderSide(color:Color(0xFFFFC857),width:1.4)),
+              ),
+              items:members.map((m){final p=m['profile'] as Map<String,dynamic>?;return DropdownMenuItem(value:m['user_id'].toString(),child:Text((p?['display_name']??'Member').toString()));}).toList(),
+              onChanged:(v)=>ss(()=>recipient=v??recipient),
+            ),
+            const SizedBox(height:14),
+            Row(children:[
+              Text(tr('الهدايا المتاحة','Available gifts'),style:const TextStyle(color:Colors.white,fontSize:14,fontWeight:FontWeight.w800)),
+              const Spacer(),
+              Text('${gifts.length} ${tr('هدية','gifts')}',style:const TextStyle(color:Color(0xFFD8B4FE),fontSize:10)),
+            ]),
+            const SizedBox(height:10),
+            Expanded(child:GridView.builder(
+              itemCount:gifts.length,
+              gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:.92),
+              itemBuilder:(context,index){
+                final g=Map<String,dynamic>.from(gifts[index] as Map);
+                return Material(color:Colors.transparent,child:InkWell(
+                  borderRadius:BorderRadius.circular(18),
+                  onTap:()=>Navigator.pop(ctx,{'recipient':recipient,'gift':g['id']}),
+                  child:Ink(decoration:BoxDecoration(
+                    gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xE62B1252),Color(0xF20D061B)]),
+                    borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x887C3AED),width:1.1),
+                    boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(.16),blurRadius:12)],
+                  ),child:Padding(padding:const EdgeInsets.all(8),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+                    Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B),Color(0xFFB7791F)]),boxShadow:[BoxShadow(color:_gold.withOpacity(.24),blurRadius:12)]),child:const Icon(Icons.card_giftcard_rounded,color:Color(0xFF24160A),size:21)),
+                    const SizedBox(height:8),
+                    Text(g['name'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800)),
+                    const SizedBox(height:4),
+                    Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+                      const Icon(Icons.toll_rounded,color:Color(0xFFFFD166),size:13),const SizedBox(width:3),
+                      Flexible(child:Text(g['coin_price'].toString()+' coins',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Color(0xFFFFD166),fontSize:9,fontWeight:FontWeight.w700))),
+                    ]),
+                  ]))),
+                ));
+              },
+            )),
+          ]),
+        )))),
+      );
       if(chosen==null)return;
       await Supabase.instance.client.rpc('send_gift',params:{'p_recipient_id':chosen['recipient'],'p_gift_id':chosen['gift'],'p_quantity':1,'p_room_id':widget.room['id']});
       notice(tr('تم إرسال الهدية.','Gift sent.'));
