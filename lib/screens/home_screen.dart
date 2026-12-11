@@ -1178,6 +1178,7 @@ class _AssetsScreenState extends State<AssetsScreen> {
   String selected = 'frames';
   String profileFrame = 'default', roomBackground = 'aurora', micFrame = 'default';
   String? ownedRoomId, avatarUrl;
+  Set<String> ownedAssetCodes = <String>{};
   List<Map<String,dynamic>> transactions = [], gifts = [];
   String tr(String a, String b) => widget.english ? b : a;
 
@@ -1224,6 +1225,7 @@ class _AssetsScreenState extends State<AssetsScreen> {
     var nextWalletUnavailable = false;
     var nextTransactions = <Map<String,dynamic>>[];
     var nextGifts = <Map<String,dynamic>>[];
+    var nextOwnedAssetCodes = <String>{};
     if (uid != null) {
       try {
         final p = await db.from('profiles').select('profile_frame,vip_level,avatar_url').eq('id', uid).single();
@@ -1247,6 +1249,15 @@ class _AssetsScreenState extends State<AssetsScreen> {
         final rows = await db.from('wallet_transactions').select('amount,transaction_type,description,created_at').eq('user_id', uid).order('created_at', ascending: false).limit(30);
         nextTransactions = List<Map<String,dynamic>>.from(rows);
       } catch (e) { debugPrint('Asset transactions load: $e'); }
+      try {
+        final inventoryRows = await db.from('user_inventory').select('item_id').eq('user_id', uid);
+        final itemIds = List<Map<String,dynamic>>.from(inventoryRows).map((row)=>row['item_id'].toString()).toList();
+        if (itemIds.isNotEmpty) {
+          final items = await db.from('store_items').select('item_code').inFilter('id', itemIds);
+          nextOwnedAssetCodes = List<Map<String,dynamic>>.from(items).map((row)=>row['item_code'].toString()).toSet();
+        }
+      } catch (e) { debugPrint('Asset inventory load: $e'); }
+
     }
     try {
       final rows = await db.from('gifts').select('id,name,coin_price,image_url').eq('is_active', true).order('sort_order');
@@ -1256,7 +1267,7 @@ class _AssetsScreenState extends State<AssetsScreen> {
     setState(() {
       balance = nextBalance; vipLevel = nextVip; profileFrame = nextFrame;
       roomBackground = nextBackground; micFrame = nextMicFrame; ownedRoomId = nextRoomId; avatarUrl = nextAvatarUrl;
-      walletUnavailable = nextWalletUnavailable; transactions = nextTransactions; gifts = nextGifts;
+      walletUnavailable = nextWalletUnavailable; transactions = nextTransactions; gifts = nextGifts; ownedAssetCodes = nextOwnedAssetCodes;
       loading = false;
     });
   }
@@ -1274,6 +1285,7 @@ class _AssetsScreenState extends State<AssetsScreen> {
     return _visualAssets.where((a) => a['category'] == selected).toList();
   }
 
+  bool isOwned(Map<String,dynamic> asset) => ownedAssetCodes.contains(asset['id']?.toString());
   bool isActive(Map<String,dynamic> asset) {
     final type = asset['applyType']?.toString(), value = asset['applyValue']?.toString();
     if (type == 'profile_frame') return profileFrame == value;
@@ -1286,6 +1298,10 @@ class _AssetsScreenState extends State<AssetsScreen> {
     final type = asset['applyType']?.toString();
     final value = asset['applyValue']?.toString();
     if (type == null || value == null) return;
+    if (!isOwned(asset) && !isActive(asset)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هذا العنصر غير مملوك. اشتره من المتجر أولاً.','You do not own this item yet. Purchase it from the store first.'))));
+      return;
+    }
     if (type == 'post_background') {
       Navigator.pop(sheetContext);
       await Navigator.push(context, MaterialPageRoute(builder: (_) => CreatePostScreen(english: widget.english, initialBackground: value)));
@@ -1322,7 +1338,7 @@ class _AssetsScreenState extends State<AssetsScreen> {
   void previewAsset(Map<String,dynamic> asset) {
     final colors = (asset['colors'] as List).cast<Color>();
     final type = asset['applyType']?.toString();
-    final canApply = type != null && (type == 'profile_frame' || type == 'post_background' || ownedRoomId != null);
+    final canApply = type != null && (isOwned(asset) || isActive(asset)) && (type == 'profile_frame' || type == 'post_background' || ownedRoomId != null);
     showModalBottomSheet<void>(
       context: context, backgroundColor: Colors.transparent,
       builder: (ctx) => Directionality(
@@ -1347,6 +1363,7 @@ class _AssetsScreenState extends State<AssetsScreen> {
             Text(widget.english ? asset['enDesc'].toString() : asset['desc'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70)),
             if(asset['price']!=null) Padding(padding:const EdgeInsets.only(top:10),child:Text(asset['price'].toString()+' '+tr('عملة','coins'),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))),
             if(asset['category']=='badges') Padding(padding:const EdgeInsets.only(top:10),child:Text('VIP ' + vipLevel.toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900))),
+            if(type!=null && !isOwned(asset) && !isActive(asset)) Padding(padding:const EdgeInsets.only(top:10),child:Text(tr('هذا العنصر غير مملوك. اشتره من المتجر أولاً.','This item is not owned. Purchase it from the store first.'),style:const TextStyle(color:Colors.orangeAccent,fontSize:11))),
             if(type=='room_background' && ownedRoomId==null) Padding(padding:const EdgeInsets.only(top:10),child:Text(tr('تحتاج إلى امتلاك غرفة لتطبيق الخلفية.','You need to own a room to apply this background.'),style:const TextStyle(color:Colors.white54,fontSize:11))),
             const SizedBox(height:16),
             if (canApply) SizedBox(width:double.infinity,child:FilledButton.icon(
@@ -1387,7 +1404,7 @@ class _AssetsScreenState extends State<AssetsScreen> {
           Text(widget.english?asset['en'].toString():asset['name'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:11)),
           const SizedBox(height:4),
           Row(children:[
-            Expanded(child:Text(active?tr('مُطبق','Applied'):asset['price']==null?tr('معاينة / تطبيق','Preview / Apply'):asset['price'].toString()+' 💎',style:TextStyle(color:active?_gold:Colors.white70,fontSize:10,fontWeight:FontWeight.bold))),
+            Expanded(child:Text(active?tr('مُطبق','Applied'):asset['price']!=null?asset['price'].toString()+' 💎':asset['applyType']!=null?(isOwned(asset)?tr('مملوك','Owned'):tr('مغلق','Locked')):tr('معاينة','Preview'),style:TextStyle(color:active?_gold:isOwned(asset)?Colors.greenAccent:Colors.white70,fontSize:10,fontWeight:FontWeight.bold))),
             const Icon(Icons.visibility_outlined,color:_gold,size:15),
           ]),
         ]),
@@ -1411,7 +1428,7 @@ class _AssetsScreenState extends State<AssetsScreen> {
               const SizedBox(height:4),Text(walletUnavailable?tr('غير متاح حالياً','Unavailable'):balance.toString(),style:const TextStyle(fontSize:28,fontWeight:FontWeight.w900,color:_gold)),
             ])),
             FilledButton.icon(
-              onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('الشحن سيُفعّل في مرحلة نظام الشراء.','Top-ups will be enabled in the purchase-system phase.')))),
+              onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('الرصيد يضيفه الأدمن حالياً. الدفع الحقيقي مؤجل.','The admin currently grants wallet credit. Real payments are deferred.')))),
               icon:const Icon(Icons.add_card_rounded,size:17),label:Text(tr('شحن','Top up')),
               style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24123B)),
             ),
