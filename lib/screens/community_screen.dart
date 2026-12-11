@@ -54,7 +54,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   ));
   Widget _heading(String a,String b)=>Padding(padding:const EdgeInsets.only(top:16,bottom:12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(a,style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),Text(b,style:TextStyle(color:Theme.of(context).colorScheme.onSurface.withOpacity(.6),fontSize:11))]));
   Widget _empty(String s)=>Padding(padding:const EdgeInsets.all(20),child:Text(s,textAlign:TextAlign.center));
-  Widget _banner(Map<String,dynamic> b)=>Container(margin:const EdgeInsets.only(bottom:14),clipBehavior:Clip.antiAlias,decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),color:const AlfredoTokens.surface),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+  Widget _banner(Map<String,dynamic> b)=>Container(margin:const EdgeInsets.only(bottom:14),clipBehavior:Clip.antiAlias,decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),color:AlfredoTokens.surface),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     SizedBox(height:190,child:Stack(fit:StackFit.expand,children:[
       Image.network(b['image_url'].toString(),fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:AlfredoTokens.surfaceElevated,child:Icon(Icons.image_not_supported,color:Colors.white))),
       const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0xE6000000)]))),
