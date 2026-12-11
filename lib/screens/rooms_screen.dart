@@ -765,7 +765,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     return me?['admin_muted']!=true &&
       !(widget.room['mic_locked']==true && myStaffRole=='member' && !widget.isOwner);
   }
-  int get micCount=>widget.room['mic_count'] as int;
+  int get micCount=>((widget.room['mic_count'] as num?)?.toInt()??18).clamp(1,18);
   Future<void> manageSettings() async{
     if(!widget.isOwner&&myStaffRole!='assistant')return;
     final name=TextEditingController(text:widget.room['name']?.toString()??'');
@@ -785,7 +785,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         if(widget.isOwner&&widget.room['is_locked']==true)TextButton.icon(onPressed:()async{try{await data.clearRoomAccessCode(widget.room['id']);await refreshRoom();notice(tr('تم إلغاء قفل الروم.','Room unlocked.'));}catch(e){notice(e.toString(),isError:true);}},icon:const Icon(Icons.lock_open),label:Text(tr('إلغاء القفل','Remove lock'))),
         if(widget.isOwner)ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.image,color:_gold),title:Text(tr('صورة الروم المستقلة','Separate room image')),subtitle:Text(tr('اختر صورة من جهازك','Choose from your device')),onTap:()async{final image=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85);if(image!=null){try{await data.updateRoomCover(widget.room['id'],image.path);await refreshRoom();notice(tr('تم تحديث صورة الروم.','Room image updated.'));}catch(e){notice(e.toString(),isError:true);}}}),
         Text(tr('عدد المايكات: ','Microphone seats: ')+count.toString()),
-        Slider(value:count.toDouble(),min:1,max:30,divisions:29,activeColor:_gold,onChanged:(v)=>ss(()=>count=v.round())),
+        Slider(value:count.toDouble(),min:1,max:18,divisions:17,activeColor:_gold,onChanged:(v)=>ss(()=>count=v.round())),
 
         const SizedBox(height:8),
         ListTile(
