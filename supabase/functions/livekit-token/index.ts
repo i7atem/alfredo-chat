@@ -42,7 +42,7 @@ Deno.serve(async (req: Request) => {
     const hasSeat = membership?.seat_number != null;
     const isAdminMuted = membership?.admin_muted === true;
     const isStaff = ["assistant", "moderator"].includes(String(membership?.staff_role ?? "member"));
-    const micLockedForMember = room.mic_locked === true && !isStaff;
+    const micLockedForMember = room.mic_locked === true && !isOwner && !isStaff;
     const canPublish = !isAdminMuted && !micLockedForMember && (isOwner || hasSeat);
     const accessToken = new AccessToken(apiKey, apiSecret, { identity: authData.user.id, ttl: "1h" });
     accessToken.addGrant({ roomJoin: true, room: "alfredo_" + room.id, canPublish, canSubscribe: true });
