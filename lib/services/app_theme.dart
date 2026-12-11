@@ -161,7 +161,7 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: isDark
-            ? const Color(0xFF100E20)
+            ? AlfredoTokens.surfaceElevated
             : const Color(0xFFF0ECFA),
         hintStyle: TextStyle(color: muted),
         labelStyle: TextStyle(color: muted),
