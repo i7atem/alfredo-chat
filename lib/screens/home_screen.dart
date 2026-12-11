@@ -692,7 +692,7 @@ class _AdminScreenState extends State<AdminScreen>{
    if(name.text.trim().length<2||value.text.trim().length<3||instructions.text.trim().length<5){
     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('أكمل اسم الطريقة وبيانات التحويل والتعليمات.','Complete the method name, transfer details and instructions.'))));
    }else{
-    final payload={'method_name':name.text.trim(),'account_label':label.text.trim(),'account_value':value.text.trim(),'instructions':instructions.text.trim(),'is_active':active,'updated_at':DateTime.now().toUtc().toIso8601String()};
+    final Map<String,dynamic> payload={'method_name':name.text.trim(),'account_label':label.text.trim(),'account_value':value.text.trim(),'instructions':instructions.text.trim(),'is_active':active,'updated_at':DateTime.now().toUtc().toIso8601String()};
     try{if(method==null){payload['sort_order']=paymentMethods.length+1;await Supabase.instance.client.from('coin_payment_methods').insert(payload);}else{await Supabase.instance.client.from('coin_payment_methods').update(payload).eq('id',method['id']);}await load();}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
    }
