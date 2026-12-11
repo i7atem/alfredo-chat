@@ -116,7 +116,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
             isFollowing:widget.following,canManageMembers:canManage,isOwner:widget.isOwner,
             onMinimize:()=>setState(()=>_minimized=!_minimized),onRefresh:widget.onRefresh,
             onFollow:widget.onFollow,onManageMembers:widget.onManageMembers,onSettings:widget.onSettings,
-            onLeave:widget.onLeave,onToggleMicLock:widget.onToggleMicLock,
+            onLeave:widget.onLeave,onToggleMicLock:widget.onToggleMicLock,english:widget.english,
           ),
           if(widget.audioError!=null)Container(
             margin:const EdgeInsets.fromLTRB(12,4,12,6),padding:const EdgeInsets.all(9),
@@ -241,14 +241,14 @@ class RoomHeader extends StatelessWidget{
     super.key,required this.room,required this.owner,required this.roomId,required this.onlineCount,
     required this.listeners,required this.followerCount,required this.roomPoints,required this.isFollowing,
     required this.canManageMembers,required this.isOwner,required this.onMinimize,required this.onRefresh,
-    required this.onFollow,required this.onManageMembers,required this.onSettings,required this.onLeave,required this.onToggleMicLock,
+    required this.onFollow,required this.onManageMembers,required this.onSettings,required this.onLeave,required this.onToggleMicLock,required this.english,
   });
   final Map<String,dynamic> room;
   final Map<String,dynamic>? owner;
   final String roomId;
   final int onlineCount,followerCount,roomPoints;
   final List<Map<String,dynamic>> listeners;
-  final bool isFollowing,canManageMembers,isOwner;
+  final bool isFollowing,canManageMembers,isOwner,english;
   final VoidCallback onMinimize,onRefresh,onFollow,onManageMembers,onSettings,onLeave,onToggleMicLock;
 
   @override Widget build(BuildContext context){
@@ -306,7 +306,7 @@ class RoomHeader extends StatelessWidget{
           ]))),
           if(micLocked)_HeaderBadge(icon:Icons.lock_rounded,label:widget.english?'Mics locked':'المايكات مقفلة',color:AlfredoTokens.gold),
           if(canManageMembers)IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:30,height:30),
-            tooltip:micLocked?(widget.english?'Unlock mics':'فتح المايكات'):(widget.english?'Lock mics':'قفل المايكات'),
+            tooltip:micLocked?(english?'Unlock mics':'فتح المايكات'):(english?'Lock mics':'قفل المايكات'),
             onPressed:onToggleMicLock,icon:Icon(micLocked?Icons.lock_open_rounded:Icons.lock_rounded,color:AlfredoTokens.gold,size:16)),
           if(canManageMembers)IconButton(visualDensity:VisualDensity.compact,constraints:const BoxConstraints.tightFor(width:30,height:30),
             tooltip:'Members',onPressed:onManageMembers,icon:const Icon(Icons.people_alt_rounded,color:Colors.white,size:16)),
