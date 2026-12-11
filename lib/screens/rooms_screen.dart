@@ -73,7 +73,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
   void notice(String s,{bool isError=false}){if(mounted){final errorColor=Theme.of(context).colorScheme.error;ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor:isError?errorColor:null,content:Text(s)));}}
   Future<void> createRoom() async {
     if(mine!=null){notice(tr('لديك غرفة واحدة بالفعل.','You already have one room.'));return;}
-    final n=TextEditingController(), d=TextEditingController(); int m=30; String category='chat';
+    final n=TextEditingController(), d=TextEditingController(); int m=18; String category='chat';
     final ok=await showModalBottomSheet<bool>(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(c)=>StatefulBuilder(builder:(c,ss)=>Padding(
       padding:EdgeInsets.fromLTRB(20,20,20,MediaQuery.of(c).viewInsets.bottom+24),
       child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -94,7 +94,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
         ),
         const SizedBox(height:10),
         Text(tr('عدد المايكات: ','Microphones: ')+m.toString()),
-        Slider(value:m.toDouble(),min:1,max:30,divisions:29,activeColor:_gold,onChanged:(v)=>ss(()=>m=v.round())),
+        Slider(value:m.toDouble(),min:1,max:18,divisions:17,activeColor:_gold,onChanged:(v)=>ss(()=>m=v.round())),
         FilledButton(onPressed:()=>n.text.trim().length>=2?Navigator.pop(c,true):null,child:Text(tr('إنشاء','Create')))
       ]))));
     if(ok==true){try{await data.createRoom(name:n.text,description:d.text,micCount:m,category:category);await load();}catch(e){notice(e.toString(),isError:true);}}
