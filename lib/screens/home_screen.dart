@@ -1701,11 +1701,8 @@ class _StoreScreenState extends State<StoreScreen>{
  }).toList();
  String? itemSlot(Map<String,dynamic> item)=>switch(item['category']){
   'profile_frame'||'animated_profile_frame'=>'profile_frame',
-  'entrance_effect'=>'entrance_effect',
   'animated_name'=>'animated_name',
   'identity_card'=>'identity_card',
-  'room_background'||'animated_room_background'=>'room_background',
-  'mic_frame'||'mic_effect'=>'mic_effect',
   'achievement_badge'=>'achievement_badge',
   _=>null,
  };
@@ -1778,6 +1775,8 @@ class _StoreScreenState extends State<StoreScreen>{
       if(item['is_limited']==true)Chip(label:Text(tr('عنصر محدود','Limited item')),backgroundColor:const Color(0xFF3A2057),labelStyle:const TextStyle(color:_gold)),
       if(item['stock_limit']!=null)Chip(label:Text(tr('المخزون ','Stock ')+(((item['stock_limit'] as num).toInt()-(item['stock_sold'] as num? ?? 0).toInt()).clamp(0,999999)).toString()),backgroundColor:const Color(0xFF3A2057),labelStyle:const TextStyle(color:_gold)),
      ]),
+     if(slot==null&&<String>{'entrance_effect','room_background','animated_room_background','mic_frame','mic_effect'}.contains(category))
+      Padding(padding:const EdgeInsets.only(top:8),child:Text(tr('بعد الشراء، تقدر تختار هذا التأثير من إعدادات الروم.','After purchase, choose this effect from the room settings.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white60,fontSize:11))),
      const SizedBox(height:8),
      Text(item['coin_price'].toString()+' '+tr('عملة','coins'),style:const TextStyle(color:_gold,fontSize:17,fontWeight:FontWeight.w900)),
      const SizedBox(height:16),
