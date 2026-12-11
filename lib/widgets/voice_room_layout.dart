@@ -234,7 +234,7 @@ class _RoomGradient extends StatelessWidget{
   const _RoomGradient();
   @override Widget build(BuildContext context)=>const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(
     begin:Alignment.topRight,end:Alignment.bottomLeft,
-    colors:[Color(0xFF21083A),Color(0xFF10051D),AlfredoTokens.background],
+    colors:[Color(0xFF32124A),Color(0xFF16091F),AlfredoTokens.background],
   )));
 }
 
@@ -278,9 +278,9 @@ class RoomHeader extends StatelessWidget{
           const SizedBox(width:6),
           InkWell(onTap:onFollow,borderRadius:BorderRadius.circular(18),child:Container(
             padding:const EdgeInsets.symmetric(horizontal:10,vertical:7),
-            decoration:BoxDecoration(color:AlfredoTokens.primary.withOpacity(.16),borderRadius:BorderRadius.circular(18),border:Border.all(color:AlfredoTokens.primary.withOpacity(.38))),
+            decoration:BoxDecoration(color:AlfredoTokens.gold.withOpacity(.12),borderRadius:BorderRadius.circular(18),border:Border.all(color:AlfredoTokens.gold.withOpacity(.38))),
             child:Row(mainAxisSize:MainAxisSize.min,children:[
-              Icon(isFollowing?Icons.favorite_rounded:Icons.person_add_alt_1_rounded,color:AlfredoTokens.primary,size:13),
+              Icon(isFollowing?Icons.favorite_rounded:Icons.person_add_alt_1_rounded,color:AlfredoTokens.gold,size:13),
               const SizedBox(width:4),
               Text(followerCount.toString(),style:const TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w800)),
             ]),
@@ -349,9 +349,9 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
   @override Widget build(BuildContext context){
     final m=widget.member;final p=m?['profile'] as Map<String,dynamic>?;final avatar=p?['avatar_url']?.toString();
     final name=p?['display_name']?.toString()??(widget.english?'Empty':'فارغ');final level=p?['support_level']??1;final vip=(p?['vip_level'] as num?)?.toInt()??1;final muted=m?['is_muted']==true||m?['admin_muted']==true;
-    final roomFrame=switch(widget.micFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFFC59BFF),_=>AlfredoTokens.primary};
+    final roomFrame=switch(widget.micFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFFFFD978),_=>AlfredoTokens.primary};
     final personalFrame=p?['profile_frame']?.toString()??'default';
-    final frame=personalFrame=='default'?roomFrame:switch(personalFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFF79D8FF),_=>roomFrame};
+    final frame=personalFrame=='default'?roomFrame:switch(personalFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFFFFD978),_=>roomFrame};
     return InkWell(onTap:widget.onTap,borderRadius:BorderRadius.circular(15),child:Column(children:[
       const SizedBox(height:2),
       AnimatedScale(
@@ -409,7 +409,7 @@ class ChatBubble extends StatelessWidget{
           padding:const EdgeInsets.all(1.2),
           decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(
             color:switch(profile?['profile_frame']?.toString()??'default'){
-              'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFF79D8FF),_=>vip>1?AlfredoTokens.gold:Colors.white38,
+              'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFFFFD978),_=>vip>1?AlfredoTokens.gold:Colors.white38,
             },width:1.2)),
           child:CircleAvatar(
             radius:12,backgroundColor:AlfredoTokens.surfaceElevated,backgroundImage:avatar!=null&&avatar.isNotEmpty?NetworkImage(avatar):null,
