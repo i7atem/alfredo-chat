@@ -501,6 +501,10 @@ class ChatBubble extends StatelessWidget{
       child:Text(text,style:const TextStyle(color:AlfredoTokens.gold,fontSize:9)),
     )));
     final avatar=profile?['avatar_url']?.toString();final name=profile?['display_name']?.toString()??(english?'Member':'عضو');final level=profile?['support_level']??1;final vip=(profile?['vip_level'] as num?)?.toInt()??1;
+    final cosmetics=profile?['cosmetics'] as Map? ?? const {};
+    final nameCosmetic=cosmetics['animated_name'] as Map?;
+    final nameKey=nameCosmetic?['asset_key']?.toString()??'';
+    final badgeCosmetic=cosmetics['achievement_badge'] as Map?;
     const colors=[AlfredoTokens.gold,Color(0xFFC59BFF),Color(0xFFE8C78A),Color(0xFFB987E8),Color(0xFFF2D9A2)];
     final index=(profile?['user_code']?.toString().hashCode??name.hashCode).abs()%colors.length;
     return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Row(
@@ -525,7 +529,15 @@ class ChatBubble extends StatelessWidget{
               border:Border.all(color:isMine?AlfredoTokens.primary.withOpacity(.40):Colors.white.withOpacity(.18))),
             child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Row(mainAxisSize:MainAxisSize.min,children:[
-                Flexible(child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:colors[index],fontSize:9,fontWeight:FontWeight.w800))),
+                if(badgeCosmetic!=null)Padding(padding:const EdgeInsetsDirectional.only(end:3),child:Icon(
+                  badgeCosmetic['asset_key']=='badge_legend'?Icons.workspace_premium_rounded:Icons.military_tech_rounded,
+                  color:badgeCosmetic['asset_key']=='badge_legend'?AlfredoTokens.gold:const Color(0xFFB78AFF),size:10,
+                )),
+                Flexible(child:Text(name,maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(
+                  color:nameKey=='name_royal_gold'?AlfredoTokens.gold:nameKey=='name_nebula'?const Color(0xFFD8B8FF):colors[index],
+                  fontSize:9,fontWeight:FontWeight.w800,
+                  shadows:nameCosmetic==null?null:[Shadow(color:nameKey=='name_royal_gold'?AlfredoTokens.gold:const Color(0xFFB78AFF),blurRadius:5)],
+                ))),
                 if(vip>1)...[const SizedBox(width:4),const Icon(Icons.workspace_premium_rounded,color:AlfredoTokens.gold,size:10),Text('VIP $vip',style:const TextStyle(color:AlfredoTokens.gold,fontSize:8,fontWeight:FontWeight.w800))],
                 const SizedBox(width:5),const Icon(Icons.diamond_rounded,color:AlfredoTokens.primary,size:10),
                 Text(level.toString(),style:const TextStyle(color:AlfredoTokens.gold,fontSize:8)),
