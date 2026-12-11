@@ -325,8 +325,9 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
     final gs=db.from('room_games').stream(primaryKey:['id']).eq('id',widget.gameId);
     final ps=db.from('room_game_players').stream(primaryKey:['id']).eq('game_id',widget.gameId).order('seat_no');
     return WillPopScope(onWillPop:_leaveGame,child:Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
-      backgroundColor:const Color(0xFF090316),appBar:AppBar(backgroundColor:const Color(0xFF170A2E),title:Text(tr('طاولة اللعبة','Game table'))),
+      backgroundColor:const Color(0xFF090316),appBar:AppBar(backgroundColor:const Color(0xFF170A2E),title:Text(tr('طاولة اللعبة','Game table')),actions:[IconButton(tooltip:tr('تحديث الاتصال','Reconnect'),onPressed:()=>setState((){}),icon:const Icon(Icons.refresh_rounded,color:_gold))]),
       body:StreamBuilder<List<Map<String,dynamic>>>(stream:gs,builder:(context,g){
+        if(g.hasError)return Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(tr('انقطع الاتصال بالطاولة.','Connection to the table was interrupted.'),style:const TextStyle(color:Colors.white70)),const SizedBox(height:10),FilledButton.icon(onPressed:()=>setState((){}),icon:const Icon(Icons.refresh_rounded),label:Text(tr('إعادة الاتصال','Reconnect')))]));
         if(!g.hasData||g.data!.isEmpty)return const Center(child:CircularProgressIndicator(color:_gold));
         final game=g.data!.first;final type=game['game_type'].toString();final state=Map<String,dynamic>.from(game['state'] as Map? ?? const {});
         final status=game['status'].toString();final turn=(game['current_turn'] as num?)?.toInt()??0;
