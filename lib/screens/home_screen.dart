@@ -247,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
               padding:const EdgeInsets.all(11),
               decoration:BoxDecoration(color:Colors.black.withOpacity(.26),borderRadius:BorderRadius.circular(18),border:Border.all(color:_purple.withOpacity(.5))),
               child:Column(children:[
-                Row(children:[Text('Lv. ${progress['support_level']??1}',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),const SizedBox(width:9),Expanded(child(LinearProgressIndicator(value:(((progress['support_points']??0) as num).toDouble()%2500)/2500).clamp(0.0,1.0),minHeight:9,backgroundColor:Colors.white12,color:_purple,borderRadius:BorderRadius.circular(20))),const SizedBox(width:9),Text('${progress['support_points']??0} / 2500 XP',style:const TextStyle(color:Color(0xFFE5D7F3),fontSize:10))]),
+                Row(children:[Text('Lv. ${progress['support_level']??1}',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),const SizedBox(width:9),Expanded(child:LinearProgressIndicator(value:((((progress['support_points']??0) as num).toDouble()%2500)/2500).clamp(0.0,1.0),minHeight:9,backgroundColor:Colors.white12,color:_purple,borderRadius:BorderRadius.circular(20))),const SizedBox(width:9),Text('${progress['support_points']??0} / 2500 XP',style:const TextStyle(color:Color(0xFFE5D7F3),fontSize:10))]),
               ]),
             ),
           ]),
