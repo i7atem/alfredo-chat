@@ -5,8 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/app_data_service.dart';
 
 class CreatePostScreen extends StatefulWidget {
-  const CreatePostScreen({super.key, required this.english});
+  const CreatePostScreen({super.key, required this.english, this.initialBackground = 'none'});
   final bool english;
+  final String initialBackground;
   @override
   State<CreatePostScreen> createState() => _CreatePostScreenState();
 }
@@ -16,7 +17,20 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   final _picker = ImagePicker();
   XFile? _image;
   bool _saving = false;
+  String _backgroundKey = 'none';
   String tr(String ar, String en) => widget.english ? en : ar;
+
+  @override
+  void initState() {
+    super.initState();
+    _backgroundKey = const {'none', 'gold_post', 'purple_post'}.contains(widget.initialBackground) ? widget.initialBackground : 'none';
+  }
+
+  Color get _backgroundColor => switch (_backgroundKey) {
+    'gold_post' => const Color(0xFF3A2B20),
+    'purple_post' => const Color(0xFF30203F),
+    _ => Theme.of(context).colorScheme.surfaceContainerHighest,
+  };
 
   Future<void> chooseImage() async {
     try {
@@ -59,7 +73,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         );
         mediaUrl = Supabase.instance.client.storage.from('post-media').getPublicUrl(path);
       }
-      await AppDataService.instance.createPost(_text.text, mediaUrl: mediaUrl);
+      await AppDataService.instance.createPost(_text.text, mediaUrl: mediaUrl, backgroundKey: _backgroundKey);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) _notice(e.toString());
@@ -92,6 +106,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
+          Text(tr('خلفية المنشور', 'Post background'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            ChoiceChip(label: Text(tr('عادية', 'Classic')), selected: _backgroundKey == 'none', onSelected: (_) => setState(() => _backgroundKey = 'none')),
+            ChoiceChip(label: Text(tr('لمسة ذهبية', 'Golden Touch')), selected: _backgroundKey == 'gold_post', selectedColor: const Color(0xFF8B672A), onSelected: (_) => setState(() => _backgroundKey = 'gold_post')),
+            ChoiceChip(label: Text(tr('ليلكي', 'Lilac')), selected: _backgroundKey == 'purple_post', selectedColor: const Color(0xFF704A91), onSelected: (_) => setState(() => _backgroundKey = 'purple_post')),
+          ]),
+          const SizedBox(height: 12),
           TextField(
             controller: _text,
             minLines: 4,
@@ -101,7 +123,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             decoration: InputDecoration(
               hintText: tr('ماذا تريد أن تشارك مع المجتمع؟', 'What would you like to share with the community?'),
               filled: true,
-              fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+              fillColor: _backgroundColor,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
             ),
           ),
