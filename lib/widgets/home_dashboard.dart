@@ -18,6 +18,7 @@ class HomeDashboard extends StatefulWidget {
     required this.people,
     required this.loading,
     required this.onOpenRooms,
+    required this.onOpenRoom,
     required this.onSearch,
     required this.onMessages,
     required this.onMember,
@@ -33,7 +34,9 @@ class HomeDashboard extends StatefulWidget {
   final Map<String, dynamic> profile, progress;
   final List<Map<String, dynamic>> rooms, people;
   final bool loading;
-  final VoidCallback onOpenRooms, onSearch, onMessages, onNotifications, onLanguage, onVip, onCommunity;
+  final VoidCallback onOpenRooms;
+  final Future<void> Function(Map<String, dynamic>) onOpenRoom;
+  final VoidCallback onSearch, onMessages, onNotifications, onLanguage, onVip, onCommunity;
   final Future<void> Function(Map<String, dynamic>) onMember;
   final Future<void> Function() onRefresh;
 
@@ -438,7 +441,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
       curve: Curves.easeOutCubic,
       builder: (context, value, child) => Transform.scale(scale: value, child: child),
       child: GestureDetector(
-        onTap: widget.onOpenRooms,
+        onTap: () => widget.onOpenRoom(room),
         child: Container(
           width: 318,
           decoration: BoxDecoration(
