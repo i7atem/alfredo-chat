@@ -1683,10 +1683,7 @@ class _StoreScreenState extends State<StoreScreen>{
   final start=DateTime.tryParse(x['starts_at']?.toString()??'');
   final end=DateTime.tryParse(x['ends_at']?.toString()??'');
   final inWindow=(start==null||!now.isBefore(start))&&(end==null||now.isBefore(end));
-  final stockLimit=(x['stock_limit'] as num?)?.toInt();
-  final stockSold=(x['stock_sold'] as num?)?.toInt()??0;
-  final hasStock=stockLimit==null||stockSold<stockLimit;
-  return inWindow&&hasStock&&(category=='all'||x['category']==category)&&
+  return inWindow&&(category=='all'||x['category']==category)&&
    (x['name'].toString().toLowerCase().contains(query.trim().toLowerCase())||(x['name_en']??'').toString().toLowerCase().contains(query.trim().toLowerCase()));
  }).toList();
  String? itemSlot(Map<String,dynamic> item)=>switch(item['category']){
@@ -1839,6 +1836,9 @@ class _StoreScreenState extends State<StoreScreen>{
        Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(15),border:Border.all(color:const Color(0x557C3AED))),child:Text(tr('العناصر تظهر هنا بعد أن تحدد الإدارة أسعارها وتفعّلها.','Items appear here after the admin sets prices and activates them.'),style:const TextStyle(color:Colors.white60,fontSize:11,height:1.5)))
       else
        ...visibleStoreItems.map((item){
+        final stockLimit=(item['stock_limit'] as num?)?.toInt();
+        final stockSold=(item['stock_sold'] as num?)?.toInt()??0;
+        final soldOut=stockLimit!=null&&stockSold>=stockLimit;
         final icon=switch(item['category']){
          'profile_frame'=>Icons.account_circle_rounded,
          'room_background'=>Icons.wallpaper_rounded,
@@ -1872,9 +1872,9 @@ class _StoreScreenState extends State<StoreScreen>{
              ?Text(tr('مملوك','Owned'),style:const TextStyle(color:Colors.greenAccent,fontWeight:FontWeight.w900,fontSize:11))
              :TextButton(onPressed:equippedSlots[itemSlot(item)]==item['id'].toString()?null:()=>equipItem(item),child:Text(equippedSlots[itemSlot(item)]==item['id'].toString()?tr('مفعّل','Equipped'):tr('تفعيل','Equip'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900,fontSize:11))))
            :FilledButton(
-            onPressed:buying||walletUnavailable||walletBalance<(item['coin_price'] as num).toInt()?null:()=>purchaseItem(item),
+            onPressed:buying||walletUnavailable||soldOut||walletBalance<(item['coin_price'] as num).toInt()?null:()=>purchaseItem(item),
             style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A),disabledBackgroundColor:Colors.white12,disabledForegroundColor:Colors.white54,padding:const EdgeInsets.symmetric(horizontal:14,vertical:8)),
-            child:Text(walletUnavailable?tr('غير متاح','Unavailable'):walletBalance<(item['coin_price'] as num).toInt()?tr('رصيد غير كافٍ','Low balance'):tr('شراء','Buy'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:11)),
+            child:Text(soldOut?tr('نفد المخزون','Sold out'):walletUnavailable?tr('غير متاح','Unavailable'):walletBalance<(item['coin_price'] as num).toInt()?tr('رصيد غير كافٍ','Low balance'):tr('شراء','Buy'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:11)),
            ),
          ),
         );
