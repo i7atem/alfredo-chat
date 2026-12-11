@@ -1149,7 +1149,7 @@ class _StoreScreenState extends State<StoreScreen>{
  String query='';
  String category='all';
  String tr(String a,String b)=>widget.english?b:a;
- static _gold=_gold,_purple=_purple;
+
  @override void initState(){super.initState();load();}
  Future<void> load()async{
   if(mounted)setState(()=>loading=true);
