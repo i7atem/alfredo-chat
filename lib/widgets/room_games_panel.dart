@@ -199,7 +199,7 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
   }
   Future<void> drawUno(Map<String,dynamic> state,int turn,Map<String,dynamic> game)async{
     final deck=List<String>.from(state['deck'] as List);final discard=List<String>.from(state['discard'] as List);
-    if(deck.isEmpty){if(discard.length<2)return;final top=discard.removeLast();deck.addAll(discard)..shuffle(random);discard..clear()..add(top);}
+    if(deck.isEmpty){if(discard.length<2)return;final top=discard.removeLast();deck.addAll(discard);deck.shuffle(random);discard..clear()..add(top);}
     final ids=List<String>.from(state['players'] as List);final hands=Map<String,dynamic>.from(state['hands'] as Map);
     final hand=List<String>.from(hands[ids[turn]] as List)..add(deck.removeLast());hands[ids[turn]]=hand;
     await submit({...state,'hands':hands,'deck':deck,'discard':discard},next(game,turn));
