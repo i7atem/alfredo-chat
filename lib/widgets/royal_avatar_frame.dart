@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Reusable royal-metal avatar frame for profiles and live-room seats.
-class RoyalAvatarFrame extends StatelessWidget {
+class RoyalAvatarFrame extends StatefulWidget {
   const RoyalAvatarFrame({
     super.key,
     required this.size,
@@ -9,6 +9,7 @@ class RoyalAvatarFrame extends StatelessWidget {
     this.accent = const Color(0xFFFFC52E),
     this.active = false,
     this.showCrown = true,
+    this.animated = false,
   });
 
   final double size;
@@ -16,63 +17,107 @@ class RoyalAvatarFrame extends StatelessWidget {
   final Color accent;
   final bool active;
   final bool showCrown;
+  final bool animated;
+
+  @override
+  State<RoyalAvatarFrame> createState() => _RoyalAvatarFrameState();
+}
+
+class _RoyalAvatarFrameState extends State<RoyalAvatarFrame>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 4200),
+    );
+    if (widget.animated) _controller.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant RoyalAvatarFrame oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.animated && !_controller.isAnimating) {
+      _controller.repeat();
+    } else if (!widget.animated && _controller.isAnimating) {
+      _controller.stop();
+      _controller.value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final total = size + 10;
+    final total = widget.size + 10;
     return SizedBox(
       width: total,
       height: total,
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: [
-          CustomPaint(
-            size: Size.square(total),
-            painter: _RoyalFramePainter(accent: accent, active: active),
-          ),
-          Positioned.fill(
-            child: Padding(
-              padding: const EdgeInsets.all(5),
-              child: ClipOval(child: child),
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, _) => Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            CustomPaint(
+              size: Size.square(total),
+              painter: _RoyalFramePainter(
+                accent: widget.accent,
+                active: widget.active || widget.animated,
+                phase: widget.animated ? _controller.value : 0,
+              ),
             ),
-          ),
-          if (showCrown)
-            Positioned(
-              top: -1,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: Container(
-                  width: 17,
-                  height: 13,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF170D22),
-                    borderRadius: BorderRadius.circular(5),
-                    border: Border.all(color: accent, width: 1),
-                    boxShadow: [
-                      BoxShadow(color: accent.withOpacity(.35), blurRadius: 6),
-                    ],
-                  ),
-                  child: Icon(
-                    Icons.workspace_premium_rounded,
-                    size: 10,
-                    color: accent,
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.all(5),
+                child: ClipOval(child: widget.child),
+              ),
+            ),
+            if (widget.showCrown)
+              Positioned(
+                top: -1,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Container(
+                    width: 17,
+                    height: 13,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF170D22),
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(color: widget.accent, width: 1),
+                      boxShadow: [
+                        BoxShadow(color: widget.accent.withOpacity(.35), blurRadius: 6),
+                      ],
+                    ),
+                    child: Icon(
+                      Icons.workspace_premium_rounded,
+                      size: 10,
+                      color: widget.accent,
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
 class _RoyalFramePainter extends CustomPainter {
-  const _RoyalFramePainter({required this.accent, required this.active});
+  const _RoyalFramePainter({required this.accent, required this.active, this.phase = 0});
 
   final Color accent;
   final bool active;
+  final double phase;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -90,8 +135,9 @@ class _RoyalFramePainter extends CustomPainter {
     final outer = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = active ? 2.5 : 1.8
-      ..shader = const SweepGradient(
-        colors: [
+      ..shader = SweepGradient(
+        transform: GradientRotation(phase * 6.283185307179586),
+        colors: const [
           Color(0xFFFFF0B5),
           Color(0xFFFFD978),
           Color(0xFF8A5415),
@@ -156,5 +202,5 @@ class _RoyalFramePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RoyalFramePainter oldDelegate) =>
-      oldDelegate.accent != accent || oldDelegate.active != active;
+      oldDelegate.accent != accent || oldDelegate.active != active || oldDelegate.phase != phase;
 }
