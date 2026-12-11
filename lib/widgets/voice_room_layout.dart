@@ -234,7 +234,8 @@ class _RoomGradient extends StatelessWidget{
   const _RoomGradient();
   @override Widget build(BuildContext context)=>const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(
     begin:Alignment.topRight,end:Alignment.bottomLeft,
-    colors:[Color(0xFF32124A),Color(0xFF16091F),AlfredoTokens.background],
+    colors:[Color(0xFF40204F),Color(0xFF21102F),Color(0xFF10091B),AlfredoTokens.background],
+    stops:[0,.34,.72,1],
   )));
 }
 
@@ -264,10 +265,12 @@ class RoomHeader extends StatelessWidget{
       padding:const EdgeInsets.fromLTRB(10,6,10,3),
       child:Column(children:[
         Directionality(textDirection:TextDirection.ltr,child:Row(children:[
-          ClipRRect(borderRadius:BorderRadius.circular(12),child:SizedBox(
-            width:40,height:40,
-            child:avatar!=null&&avatar.isNotEmpty?Image.network(avatar,fit:BoxFit.cover,errorBuilder:(_,__,___)=>_fallback()):_fallback(),
-          )),
+          RoyalAvatarFrame(
+            size:38,showCrown:false,accent:AlfredoTokens.gold,
+            child:avatar!=null&&avatar.isNotEmpty
+              ?Image.network(avatar,fit:BoxFit.cover,errorBuilder:(_,__,___)=>_fallback())
+              :_fallback(),
+          ),
           const SizedBox(width:8),
           Expanded(child:Directionality(textDirection:Directionality.of(context),child:Column(
             crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -380,7 +383,7 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
       Text(m!=null?name:(widget.locked?'🔒':widget.seatNumber.toString()),maxLines:1,overflow:TextOverflow.ellipsis,
         style:TextStyle(color:m!=null?Colors.white:AlfredoTokens.textSecondary,fontSize:9,fontWeight:FontWeight.w600)),
       if(m!=null)Row(mainAxisSize:MainAxisSize.min,children:[
-        const Icon(Icons.diamond_rounded,color:AlfredoTokens.primary,size:9),const SizedBox(width:2),
+        const Icon(Icons.diamond_rounded,color:AlfredoTokens.gold,size:9),const SizedBox(width:2),
         Text(level.toString(),style:const TextStyle(color:AlfredoTokens.gold,fontSize:8)),
         if(vip>1)...[const SizedBox(width:3),const Icon(Icons.workspace_premium_rounded,color:AlfredoTokens.gold,size:9),Text('V$vip',style:const TextStyle(color:AlfredoTokens.gold,fontSize:7,fontWeight:FontWeight.w800))],
         if(muted)...[const SizedBox(width:3),const Icon(Icons.mic_off_rounded,color:AlfredoTokens.coral,size:10)],
@@ -475,7 +478,7 @@ class RoomBottomBar extends StatelessWidget{
           behavior:HitTestBehavior.opaque,onPointerDown:(_)=>onHoldStart(),onPointerUp:(_)=>onHoldEnd(),onPointerCancel:(_)=>onHoldEnd(),
           child:Container(padding:const EdgeInsets.symmetric(horizontal:16,vertical:4),decoration:BoxDecoration(
             color:AlfredoTokens.primary.withOpacity(.12),borderRadius:BorderRadius.circular(20),border:Border.all(color:AlfredoTokens.primary.withOpacity(.42))),
-            child:Text(english?'Hold to talk':'اضغط باستمرار للتحدث',style:const TextStyle(color:AlfredoTokens.primary,fontSize:9,fontWeight:FontWeight.w700)),
+            child:Text(english?'Hold to talk':'اضغط باستمرار للتحدث',style:const TextStyle(color:AlfredoTokens.gold,fontSize:9,fontWeight:FontWeight.w700)),
           ),
         )),
         Row(mainAxisAlignment:MainAxisAlignment.center,children:[
