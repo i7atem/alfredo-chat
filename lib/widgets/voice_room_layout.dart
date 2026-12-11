@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../l10n/app_localizations.dart';
 import '../services/app_theme.dart';
 import 'royal_avatar_frame.dart';
-import 'room_games_panel.dart';
 
 const _backgrounds = <String, String>{
   'aurora':'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=1200&q=85',
