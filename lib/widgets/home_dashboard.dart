@@ -27,6 +27,7 @@ class HomeDashboard extends StatefulWidget {
     required this.onVip,
     required this.onRefresh,
     required this.onCommunity,
+    required this.onProfile,
   });
 
   final bool english;
@@ -34,7 +35,7 @@ class HomeDashboard extends StatefulWidget {
   final Map<String, dynamic> profile, progress;
   final List<Map<String, dynamic>> rooms, people;
   final bool loading;
-  final VoidCallback onOpenRooms;
+  final VoidCallback onOpenRooms, onProfile;
   final Future<void> Function(Map<String, dynamic>) onOpenRoom;
   final VoidCallback onSearch, onMessages, onNotifications, onLanguage, onVip, onCommunity;
   final Future<void> Function(Map<String, dynamic>) onMember;
@@ -234,6 +235,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
       _coinPill(coins.toString()),
       const SizedBox(width: 8),
       GestureDetector(
+        onTap: widget.onProfile,
         onLongPress: kDebugMode ? () => setState(() => demoMode = !demoMode) : null,
         child: _avatar(avatar, widget.account, 44, online: true, seed: widget.profile['user_code']?.toString() ?? widget.account),
       ),
