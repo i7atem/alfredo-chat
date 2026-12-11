@@ -6,6 +6,7 @@ import 'dart:io';
 import '../services/app_theme.dart';
 import '../services/app_data_service.dart';
 import '../widgets/home_dashboard.dart' show HomeDashboard;
+import '../widgets/royal_avatar_frame.dart';
 import 'rooms_screen.dart';
 import 'community_screen.dart';
 import 'follow_lists_screen.dart';
@@ -146,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
   Widget _navItem(IconData icon,String label,int index){
     final selected=tab==index;
-    final color=selected?const Color(0xFFFF6A91):(Theme.of(context).brightness==Brightness.dark?const Color(0xFFBDB9DD):const Color(0xFF77718F));
+    final color=selected?_gold:(Theme.of(context).brightness==Brightness.dark?const Color(0xFFBDB9DD):const Color(0xFF77718F));
     return Expanded(child:InkWell(
       onTap:()=>changeTab(index),
       child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
@@ -268,12 +269,12 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final frame=(profile?['profile_frame']??'default').toString();
     final vip=(progress['vip_level'] as num?)?.toInt()??1;
     final color=switch(frame){'gold'=>_gold,'purple'=>_purple,'diamond'=>const Color(0xFF7BD9FF),_=>vip>1?_gold:_purple};
-    return Container(
-      padding:const EdgeInsets.all(3),
-      decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:color,width:2.2),boxShadow:[BoxShadow(color:color.withOpacity(.32),blurRadius:16)]),
-      child:ClipOval(child:url!=null&&url.isNotEmpty
-        ?Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(width:size,height:size,color:_purple.withOpacity(.2),child:const Icon(Icons.person,color:_gold)))
-        :Container(width:size,height:size,color:_purple.withOpacity(.2),child:const Icon(Icons.person,color:_gold))),
+    return RoyalAvatarFrame(
+      size:size,
+      accent:color,
+      child:url!=null&&url.isNotEmpty
+        ?Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:_purple.withOpacity(.2),child:const Icon(Icons.person,color:_gold)))
+        :Container(color:_purple.withOpacity(.2),child:const Icon(Icons.person,color:_gold)),
     );
   }
   Widget avatar(String? url,{double size=52})=>ClipRRect(borderRadius:BorderRadius.circular(50),child:url!=null&&url.isNotEmpty?Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>CircleAvatar(radius:size/2,child:const Icon(Icons.person))):CircleAvatar(radius:size/2,backgroundColor:_purple.withOpacity(.2),child:const Icon(Icons.person,color:_gold)));
