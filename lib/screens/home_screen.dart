@@ -45,7 +45,7 @@ class _HomeScreenState extends State<HomeScreen>{
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   void openRooms()=>setState(()=>tab=2);
   void openCommunity()=>setState(()=>tab=1);
-  void openFriendsChats()=>setState(()=>{tab=5,friendsSection=1});
+  void openFriendsChats()=>setState((){tab=5;friendsSection=1;});
   void openNotifications()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en)));
   void openSearch()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>Scaffold(
     appBar:AppBar(title:Text(tr('البحث عن عضو','Search member'))),
@@ -321,7 +321,7 @@ class GamesHubScreen extends StatelessWidget {
         Text(title,style:const TextStyle(fontWeight:FontWeight.bold)),
         Text(subtitle,style:TextStyle(color:Theme.of(context).colorScheme.onSurface.withOpacity(.55),fontSize:10)),
       ])),
-      const Text('قريباً',style:TextStyle(color:Color(0xFFFFB85C),fontSize:10,fontWeight:FontWeight.bold)),
+      Text(english?'Coming soon':'قريباً',style:const TextStyle(color:Color(0xFFFFB85C),fontSize:10,fontWeight:FontWeight.bold)),
     ]),
   );
 }
