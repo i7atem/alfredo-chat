@@ -43,6 +43,8 @@ class _RoomsScreenState extends State<RoomsScreen> {
   bool sortByActivity = true;
   int _loadGeneration = 0;
   final Set<String> _enteringRoomIds = <String>{};
+  Set<String> ownedRoomBackgroundKeys = <String>{};
+  Set<String> ownedMicFrameKeys = <String>{};
   final TextEditingController _roomSearchController = TextEditingController();
   String? error;
   String tr(String a,String b)=>widget.english?b:a;
@@ -50,12 +52,27 @@ class _RoomsScreenState extends State<RoomsScreen> {
   Map<String,dynamic>? get mine { for(final r in rooms){if(r['owner_id']==uid)return r;} return null; }
   @override void initState(){super.initState();load();}
   @override void dispose(){_roomSearchController.dispose();super.dispose();}
+  Future<void> _loadOwnedRoomCosmetics() async {
+    try {
+      final db=Supabase.instance.client;
+      final inventory=await db.from('user_inventory').select('item_id').eq('user_id',uid);
+      final ids=List<Map<String,dynamic>>.from(inventory).map((row)=>row['item_id'].toString()).toList();
+      if(ids.isEmpty){if(mounted)setState(()=>ownedRoomBackgroundKeys=<String>{});return;}
+      final items=await db.from('store_items').select('category,asset_key').inFilter('id',ids);
+      final rows=List<Map<String,dynamic>>.from(items);
+      if(mounted)setState((){
+        ownedRoomBackgroundKeys=rows.where((row)=>row['category']=='room_background').map((row)=>row['asset_key'].toString()).toSet();
+        ownedMicFrameKeys=rows.where((row)=>row['category']=='mic_frame').map((row)=>row['asset_key'].toString()).toSet();
+      });
+    } catch(e){debugPrint('Room cosmetic inventory load: $e');}
+  }
   Future<void> load() async {
     if (!mounted) return;
     final generation = ++_loadGeneration;
     setState(() { loading = true; error = null; });
     try {
       final result = await data.fetchRooms();
+      await _loadOwnedRoomCosmetics();
       List<Map<String,dynamic>> banners = [];
       try { banners = await data.fetchCommunityBanners(); } catch (_) {}
       if (!mounted || generation != _loadGeneration) return;
@@ -789,29 +806,41 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         Slider(value:count.toDouble(),min:1,max:18,divisions:17,activeColor:_gold,onChanged:(v)=>ss(()=>count=v.round())),
 
         const SizedBox(height:8),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.network(_roomBackgrounds[backgroundKey]??_roomBackgrounds['aurora']!,width:64,height:48,fit:BoxFit.cover)),
-          title:Text(tr('خلفية الغرفة','Room background')),
-          subtitle:Text(tr('10 خلفيات مجانية','10 free backgrounds')),
-          trailing:const Icon(Icons.chevron_right),
-          onTap:() async {
-            final picked=await showModalBottomSheet<String>(context:ctx,isScrollControlled:true,backgroundColor:_panel,builder:(sheet)=>SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,children:[
-              Text(tr('اختر خلفية الغرفة','Choose room background'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-              const SizedBox(height:12),
-              SizedBox(height:320,child:GridView.count(shrinkWrap:true,crossAxisCount:2,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.35,children:_roomBackgrounds.entries.map((entry)=>InkWell(onTap:()=>Navigator.pop(sheet,entry.key),child:ClipRRect(borderRadius:BorderRadius.circular(14),child:Stack(fit:StackFit.expand,children:[
-                Image.network(entry.value,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:_panel,child:const Icon(Icons.image_not_supported))),
-                if(backgroundKey==entry.key)const Align(alignment:Alignment.topRight,child:Padding(padding:EdgeInsets.all(8),child:Icon(Icons.check_circle,color:_gold))),
-                Align(alignment:Alignment.bottomCenter,child:Container(width:double.infinity,color:Colors.black54,padding:const EdgeInsets.all(6),child:Text(entry.key.replaceAll('_',' ').toUpperCase(),textAlign:TextAlign.center,style:const TextStyle(fontSize:10,fontWeight:FontWeight.bold))))
-              ])))).toList())),
-              const SizedBox(height:8),
-              TextButton(onPressed:()=>Navigator.pop(sheet,'default'),child:Text(tr('الخلفية الافتراضية','Default background')))
-            ]))));
-            if(picked!=null)ss(()=>backgroundKey=picked);
-          },
-        ),
+        if(widget.isOwner)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: ClipRRect(borderRadius:BorderRadius.circular(10),child:Image.network(_roomBackgrounds[backgroundKey]??_roomBackgrounds['aurora']!,width:64,height:48,fit:BoxFit.cover)),
+            title:Text(tr('خلفية الغرفة','Room background')),
+            subtitle:Text(tr('الخلفيات المملوكة من المتجر','Owned backgrounds from the store')),
+            trailing:const Icon(Icons.chevron_right),
+            onTap:() async {
+              final availableBackgrounds=_roomBackgrounds.entries.where((entry)=>entry.key=='aurora'||ownedRoomBackgroundKeys.contains(entry.key)||entry.key==backgroundKey).toList();
+              final picked=await showModalBottomSheet<String>(context:ctx,isScrollControlled:true,backgroundColor:_panel,builder:(sheet)=>SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,children:[
+                Text(tr('اختر خلفية مملوكة','Choose an owned background'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                const SizedBox(height:12),
+                SizedBox(height:320,child:GridView.count(shrinkWrap:true,crossAxisCount:2,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.35,children:availableBackgrounds.map((entry)=>InkWell(onTap:()=>Navigator.pop(sheet,entry.key),child:ClipRRect(borderRadius:BorderRadius.circular(14),child:Stack(fit:StackFit.expand,children:[
+                  Image.network(entry.value,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Container(color:_panel,child:const Icon(Icons.image_not_supported))),
+                  if(backgroundKey==entry.key)const Align(alignment:Alignment.topRight,child:Padding(padding:EdgeInsets.all(8),child:Icon(Icons.check_circle,color:_gold))),
+                  Align(alignment:Alignment.bottomCenter,child:Container(width:double.infinity,color:Colors.black54,padding:const EdgeInsets.all(6),child:Text(entry.key.replaceAll('_',' ').toUpperCase(),textAlign:TextAlign.center,style:const TextStyle(fontSize:10,fontWeight:FontWeight.bold))))
+                ])))).toList())),
+                const SizedBox(height:8),
+                TextButton(onPressed:()=>Navigator.pop(sheet,'default'),child:Text(tr('الخلفية الافتراضية','Default background')))
+              ]))));
+              if(picked!=null)ss(()=>backgroundKey=picked);
+            },
+          )
+        else
+          ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.wallpaper_rounded,color:_gold),title:Text(tr('خلفية الغرفة','Room background')),subtitle:Text(backgroundKey),enabled:false),
         DropdownButtonFormField<String>(value:effect,decoration:InputDecoration(labelText:tr('مؤثر الدخول','Entrance effect')),items:['none','sparkle','gold','purple'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>ss(()=>effect=v??'none')),
-        DropdownButtonFormField<String>(value:frame,decoration:InputDecoration(labelText:tr('إطار المايك','Microphone frame')),items:['default','gold','purple','diamond'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>ss(()=>frame=v??'default')),
+        if(widget.isOwner)
+          DropdownButtonFormField<String>(
+            value:frame,
+            decoration:InputDecoration(labelText:tr('إطار المايك','Microphone frame')),
+            items:(<String>{'default',...ownedMicFrameKeys,if(frame!='default')frame}).map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),
+            onChanged:(v)=>ss(()=>frame=v??'default'),
+          )
+        else
+          ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.mic_rounded,color:_gold),title:Text(tr('إطار المايك','Microphone frame')),subtitle:Text(frame),enabled:false),
         SwitchListTile(value:isPublic,onChanged:(v)=>ss(()=>isPublic=v),title:Text(tr('غرفة عامة','Public room'))),
 
         FilledButton.icon(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:const Color(0xFF9B5CFF),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(vertical:15)),icon:const Icon(Icons.save_rounded),label:Text(tr('حفظ التغييرات','Save changes'),style:const TextStyle(fontWeight:FontWeight.bold)))
