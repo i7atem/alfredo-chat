@@ -7,10 +7,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:livekit_client/livekit_client.dart';
 import '../widgets/voice_room_layout.dart';
 import '../services/app_data_service.dart';
+import '../services/app_theme.dart';
 import '../services/voice_audio_service.dart';
 import '../widgets/royal_avatar_frame.dart';
 
-const _panel = Color(0xFF170A2E), _purple = Color(0xFF9333EA), _gold = Color(0xFFFFD978), _muted = Color(0xFFD8C9E8);
+const _panel = AlfredoTokens.surfaceElevated, _purple = AlfredoTokens.primary, _gold = AlfredoTokens.gold, _muted = AlfredoTokens.textSecondary;
 
 
 const Map<String,String> _roomBackgrounds = {
