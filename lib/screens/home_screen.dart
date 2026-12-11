@@ -158,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     ));
   }
   Widget accountBlocked()=>Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
-    const Icon(Icons.gpp_bad_outlined,size:58,color:Colors.orangeAccent),
+    const Icon(Icons.gpp_bad_outlined,size:58,color:AlfredoTokens.errorDark),
     const SizedBox(height:14),Text(tr('تم تقييد هذا الحساب','This account is restricted'),style:const TextStyle(fontSize:21,fontWeight:FontWeight.bold)),
     const SizedBox(height:8),Text((accountRestriction?['reason']??'').toString(),textAlign:TextAlign.center,style:const TextStyle(color:_muted)),
     const SizedBox(height:16),FilledButton(onPressed:loadAll,child:Text(tr('تحديث الحالة','Refresh status')))
@@ -247,7 +247,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       Row(children:[const Icon(Icons.workspace_premium,color:_gold),const SizedBox(width:8),Text('VIP ${progress['vip_level']??1}',style:const TextStyle(fontWeight:FontWeight.bold)),const Spacer(),Text('${progress['vip_points']??0} pts',style:const TextStyle(color:_gold,fontSize:11))]),
       const SizedBox(height:8),LinearProgressIndicator(value:((progress['vip_points']??0) as num).toDouble()%10000/10000,color:_gold,backgroundColor:_muted.withOpacity(.2)),
       const SizedBox(height:12),
-      Row(children:[const Icon(Icons.favorite,color:Colors.pinkAccent),const SizedBox(width:8),Text(tr('مستوى الدعم','Support level')+' ${progress['support_level']??1}',style:const TextStyle(fontWeight:FontWeight.bold)),const Spacer(),Text('${progress['support_points']??0} 💎',style:const TextStyle(color:_gold,fontSize:11))])
+      Row(children:[const Icon(Icons.favorite,color:_gold),const SizedBox(width:8),Text(tr('مستوى الدعم','Support level')+' ${progress['support_level']??1}',style:const TextStyle(fontWeight:FontWeight.bold)),const Spacer(),Text('${progress['support_points']??0} 💎',style:const TextStyle(color:_gold,fontSize:11))])
     ])),
     actionTile(Icons.workspace_premium,'VIP',tr('اشتراك شهري 4.99 دولار ومستويات VIP','Monthly \$4.99 subscription and VIP levels'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en)))),
     actionTile(Icons.favorite,tr('مستوى الدعم','Support level'),tr('مستويات من 1 إلى 100 حسب الهدايا المرسلة','Levels 1–100 based on gifts sent'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en,showSupport:true)))),
@@ -906,7 +906,7 @@ class _AssetsScreenState extends State<AssetsScreen>{
   ...gifts.map((g)=>ListTile(leading:const Icon(Icons.card_giftcard,color:_gold),title:Text(g['name'].toString()),trailing:Text(g['coin_price'].toString()+' coins',style:const TextStyle(color:_gold)))),
   const SizedBox(height:20),Text(tr('سجل العمليات','Transaction history'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
   if(transactions.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Text(tr('لا توجد عمليات حتى الآن.','No transactions yet.'),style:const TextStyle(color:_muted))),
-  ...transactions.map((t)=>ListTile(leading:Icon((t['amount'] as num)>0?Icons.south_west:Icons.north_east,color:(t['amount'] as num)>0?Colors.greenAccent:Colors.orangeAccent),title:Text((t['description']??t['transaction_type']).toString()),trailing:Row(mainAxisSize:MainAxisSize.min,children:[Text((t['amount'] as num)>0?'+':''),Text((t['amount']??0).toString(),style:const TextStyle(color:_gold))])))
+  ...transactions.map((t)=>ListTile(leading:Icon((t['amount'] as num)>0?Icons.south_west:Icons.north_east,color:(t['amount'] as num)>0?Colors.greenAccent:AlfredoTokens.errorDark),title:Text((t['description']??t['transaction_type']).toString()),trailing:Row(mainAxisSize:MainAxisSize.min,children:[Text((t['amount'] as num)>0?'+':''),Text((t['amount']??0).toString(),style:const TextStyle(color:_gold))])))
  ])));
 }
 
