@@ -74,9 +74,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Widget _post(Map<String,dynamic> p){
     final author=p['author'] as Map<String,dynamic>?;final liked=p['liked_by_me']==true;
     final backgroundKey=(p['background_key']??'none').toString();
+    final isDark=Theme.of(context).brightness==Brightness.dark;
     final cardColor=switch(backgroundKey){
-      'gold_post'=>const Color(0xFF342719),
-      'purple_post'=>const Color(0xFF2B1B3B),
+      'gold_post'=>isDark?const Color(0xFF342719):const Color(0xFFFFF2D6),
+      'purple_post'=>isDark?const Color(0xFF2B1B3B):const Color(0xFFF0E6FA),
       _=>Theme.of(context).colorScheme.surface,
     };
     return Card(color:cardColor,margin:const EdgeInsets.only(bottom:12),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18)),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
