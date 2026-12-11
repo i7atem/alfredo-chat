@@ -32,8 +32,8 @@ class ProfileScreen extends StatelessWidget {
   static const gold = AlfredoTokens.gold;
   static const purple = AlfredoTokens.primary;
   static const muted = AlfredoTokens.textSecondary;
-  static const deep = Color(0xFF090510);
-  static const panel = Color(0xFF170D27);
+  static const deep = AlfredoTokens.background;
+  static const panel = AlfredoTokens.surface;
 
   String tr(String arabic, String englishText) => english ? englishText : arabic;
 
