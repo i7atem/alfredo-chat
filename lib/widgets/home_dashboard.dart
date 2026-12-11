@@ -363,9 +363,9 @@ class _HomeDashboardState extends State<HomeDashboard> {
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
-              gradient: selected ? const LinearGradient(colors: [HomeVisualTokens.pink, HomeVisualTokens.orange]) : null,
+              gradient: selected ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF7B2CE8), Color(0xFFD7A64A)]) : null,
               color: selected ? null : (light ? Colors.white.withOpacity(.82) : HomeVisualTokens.darkGlass),
-              boxShadow: selected ? [BoxShadow(color: HomeVisualTokens.pink.withOpacity(.20), blurRadius: 13, offset: const Offset(0, 5))] : null,
+              boxShadow: selected ? [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.20), blurRadius: 13, offset: const Offset(0, 5))] : null,
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(icons[i], size: 14, color: selected ? Colors.white : muted),
@@ -452,12 +452,13 @@ class _HomeDashboardState extends State<HomeDashboard> {
     builder: (_, v, child) => Transform.scale(scale: v, child: child),
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-      decoration: BoxDecoration(color: HomeVisualTokens.turquoise, borderRadius: BorderRadius.circular(30),
-        boxShadow: [BoxShadow(color: HomeVisualTokens.turquoise.withOpacity(.38), blurRadius: 15)]),
+      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFD978), Color(0xFFE5AC48)]), borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: const Color(0xFFFFE7A8), width: .8),
+        boxShadow: [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.30), blurRadius: 15)]),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF063F3B), shape: BoxShape.circle)),
+        Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF4B2C0B), shape: BoxShape.circle)),
         const SizedBox(width: 5),
-        Text(tr('مباشر','LIVE'), style: const TextStyle(color: Color(0xFF063F3B), fontSize: 10, fontWeight: FontWeight.w900)),
+        Text(tr('مباشر','LIVE'), style: const TextStyle(color: Color(0xFF4B2C0B), fontSize: 10, fontWeight: FontWeight.w900)),
       ]),
     ),
   );
