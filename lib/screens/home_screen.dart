@@ -173,6 +173,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     people:people,
     loading:loading,
     onOpenRooms:openRooms,
+    onOpenRoom:openRoomFromSearch,
     onSearch:openSearch,
     onMessages:openFriendsChats,
     onMember:startChat,
