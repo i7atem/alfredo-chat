@@ -19,7 +19,7 @@ class HomeScreen extends StatefulWidget {
 }
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin{
   final data=AppDataService.instance;
-  int tab=4, friendsSection=0; bool en=false,loading=false;
+  int tab=4, friendsSection=0, _loadGeneration=0; bool en=false,loading=false;
   late final AnimationController _tabController;
   late final Animation<double> _tabFade;
   late final Animation<Offset> _tabSlide;
@@ -44,11 +44,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
   Future<void> loadAll() async{
     if(!mounted)return;
+    final generation=++_loadGeneration;
     setState(()=>loading=true);
     try{
       final status=await Supabase.instance.client.rpc('get_my_account_status');
-      if(status is Map && status['banned']==true){if(mounted)setState(()=>accountRestriction=Map<String,dynamic>.from(status));return;}
-      if(mounted)setState(()=>accountRestriction=null);
+      if(status is Map && status['banned']==true){
+        if(mounted&&generation==_loadGeneration)setState(()=>accountRestriction=Map<String,dynamic>.from(status));
+        return;
+      }
+      if(mounted&&generation==_loadGeneration)setState(()=>accountRestriction=null);
       final directory=await data.fetchDirectory();
       final recentChats=await data.fetchConversations();
       List<Map<String,dynamic>> roomRows=[];
@@ -58,9 +62,24 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       final ownProgress=await data.fetchMyProgress();
       final followerRows=await Supabase.instance.client.from('user_follows').select('follower_id').eq('followed_id',data.userId);
       final followingRows=await Supabase.instance.client.from('user_follows').select('followed_id').eq('follower_id',data.userId);
-      if(mounted)setState(() { people=directory; conversations=recentChats; rooms=roomRows; profile=Map<String,dynamic>.from(ownProfile); progress=ownProgress; followers=(followerRows as List).length; followingCount=(followingRows as List).length; role=currentRole.toString(); en=ownProfile['app_language']=='en'; appThemeMode.value=ownProfile['theme_mode']=='light'?ThemeMode.light:ownProfile['theme_mode']=='system'?ThemeMode.system:ThemeMode.dark; });
-    }catch(e){debugPrint('Home data load: $e');if(mounted)notice(tr('تعذر تحديث بعض بيانات الواجهة. تحقق من الاتصال وحاول مجدداً.','Some home data could not be refreshed. Check your connection and try again.'));}
-    finally{if(mounted)setState(()=>loading=false);}
+      if(mounted&&generation==_loadGeneration)setState(() {
+        people=directory;
+        conversations=recentChats;
+        rooms=roomRows;
+        profile=Map<String,dynamic>.from(ownProfile);
+        progress=ownProgress;
+        followers=(followerRows as List).length;
+        followingCount=(followingRows as List).length;
+        role=currentRole.toString();
+        en=ownProfile['app_language']=='en';
+        appThemeMode.value=ownProfile['theme_mode']=='light'?ThemeMode.light:ownProfile['theme_mode']=='system'?ThemeMode.system:ThemeMode.dark;
+      });
+    }catch(e){
+      debugPrint('Home data load: $e');
+      if(mounted&&generation==_loadGeneration)notice(tr('تعذر تحديث بعض بيانات الواجهة. تحقق من الاتصال وحاول مجدداً.','Some home data could not be refreshed. Check your connection and try again.'));
+    }finally{
+      if(mounted&&generation==_loadGeneration)setState(()=>loading=false);
+    }
   }
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   Future<void> toggleLanguage() async{
