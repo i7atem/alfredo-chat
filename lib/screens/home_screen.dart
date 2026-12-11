@@ -192,6 +192,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     onVip:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en))),
     onRefresh:loadAll,
     onCommunity:openCommunity,
+    onProfile:()=>changeTab(0),
   );
   Widget searchMembers()=>MemberSearchPanel(english:en,onOpenChat:startChat);
   Widget me(String account)=>ListView(
