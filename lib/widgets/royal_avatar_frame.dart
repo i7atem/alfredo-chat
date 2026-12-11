@@ -78,16 +78,25 @@ class _RoyalFramePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2 - 2;
+    if (active) {
+      final glow = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 5
+        ..color = accent.withOpacity(.20)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+      canvas.drawCircle(center, radius, glow);
+    }
+
     final outer = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = active ? 2.5 : 1.8
-      ..shader = SweepGradient(
+      ..shader = const SweepGradient(
         colors: [
-          const Color(0xFFFFF0B5),
-          accent,
-          const Color(0xFF8A5415),
-          accent,
-          const Color(0xFFFFF0B5),
+          Color(0xFFFFF0B5),
+          Color(0xFFFFD978),
+          Color(0xFF8A5415),
+          Color(0xFFFFD978),
+          Color(0xFFFFF0B5),
         ],
       ).createShader(Offset.zero & size);
     canvas.drawCircle(center, radius, outer);
@@ -108,6 +117,22 @@ class _RoyalFramePainter extends CustomPainter {
         center.dy + (radius - 1) * _sin(angle),
       );
       canvas.drawCircle(point, i.isEven ? 1.5 : 1, ornament);
+    }
+
+    // Four small diamond studs give the frame a finished royal-medallion edge.
+    for (var i = 0; i < 4; i++) {
+      final angle = i * 3.141592653589793 / 2;
+      final point = Offset(
+        center.dx + (radius - 4.8) * _cos(angle),
+        center.dy + (radius - 4.8) * _sin(angle),
+      );
+      final gem = Path()
+        ..moveTo(point.dx, point.dy - 2.4)
+        ..lineTo(point.dx + 1.8, point.dy)
+        ..lineTo(point.dx, point.dy + 2.4)
+        ..lineTo(point.dx - 1.8, point.dy)
+        ..close();
+      canvas.drawPath(gem, ornament);
     }
 
     final bottomGem = Path()
