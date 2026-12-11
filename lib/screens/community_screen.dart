@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/app_data_service.dart';
+import '../services/app_theme.dart';
 import 'create_post_screen.dart';
 
 class CommunityScreen extends StatefulWidget {
@@ -29,18 +30,18 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Future<void> _comments(String id)async{
     final rows=await data.fetchPostComments(id);final c=TextEditingController();
     if(!mounted)return;
-    await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:const Color(0xFF171329),builder:(ctx)=>Padding(
+    await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:AlfredoTokens.surface,builder:(ctx)=>Padding(
       padding:EdgeInsets.fromLTRB(16,16,16,MediaQuery.of(ctx).viewInsets.bottom+16),
       child:Column(mainAxisSize:MainAxisSize.min,children:[
         Text(tr('التعليقات','Comments'),style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.bold)),
-        ...rows.map((r)=>ListTile(title:Text((r['author']?['display_name']??'Member').toString(),style:const TextStyle(color:Color(0xFFFFD36E))),subtitle:Text(r['body'].toString(),style:const TextStyle(color:Colors.white)))),
-        Row(children:[Expanded(child:TextField(controller:c,style:const TextStyle(color:Colors.white),decoration:InputDecoration(hintText:tr('اكتب تعليقك','Write a comment')))),IconButton(onPressed:()async{await data.addPostComment(id,c.text);if(ctx.mounted)Navigator.pop(ctx);load();},icon:const Icon(Icons.send,color:Color(0xFF35D7C0)))])
+        ...rows.map((r)=>ListTile(title:Text((r['author']?['display_name']??'Member').toString(),style:const TextStyle(color:AlfredoTokens.gold)),subtitle:Text(r['body'].toString(),style:const TextStyle(color:Colors.white)))),
+        Row(children:[Expanded(child:TextField(controller:c,style:const TextStyle(color:Colors.white),decoration:InputDecoration(hintText:tr('اكتب تعليقك','Write a comment')))),IconButton(onPressed:()async{await data.addPostComment(id,c.text);if(ctx.mounted)Navigator.pop(ctx);load();},icon:const Icon(Icons.send,color:AlfredoTokens.gold))])
       ])
     ));c.dispose();
   }
   @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
     appBar:AppBar(title:Text(tr('ساحة المجتمع','Community')),actions:[IconButton(onPressed:_newPost,icon:const Icon(Icons.edit_square)),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
-    floatingActionButton:FloatingActionButton.extended(onPressed:_event,icon:const Icon(Icons.campaign),label:Text(tr('إعلان حفلة','Event banner')),backgroundColor:const Color(0xFFFF5C9D),foregroundColor:Colors.white),
+    floatingActionButton:FloatingActionButton.extended(onPressed:_event,icon:const Icon(Icons.campaign),label:Text(tr('إعلان حفلة','Event banner')),backgroundColor:AlfredoTokens.primary,foregroundColor:Colors.white),
     body:RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.fromLTRB(16,8,16,100),children:[
       _heading(tr('إعلانات المجتمع','Community announcements'),tr('حفلات وافتتاحات وأخبار الأعضاء','Parties, openings and member news')),
       if(banners.isEmpty&&!loading)_empty(tr('ماكو إعلانات حالياً','No announcements yet')),
@@ -55,7 +56,7 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Widget _empty(String s)=>Padding(padding:const EdgeInsets.all(20),child:Text(s,textAlign:TextAlign.center));
   Widget _banner(Map<String,dynamic> b)=>Container(margin:const EdgeInsets.only(bottom:14),clipBehavior:Clip.antiAlias,decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),color:const Color(0xFF211638)),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
     SizedBox(height:190,child:Stack(fit:StackFit.expand,children:[
-      Image.network(b['image_url'].toString(),fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF39245C),child:Icon(Icons.image_not_supported,color:Colors.white))),
+      Image.network(b['image_url'].toString(),fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:AlfredoTokens.surfaceElevated,child:Icon(Icons.image_not_supported,color:Colors.white))),
       const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0xE6000000)]))),
       Positioned(left:14,right:14,bottom:14,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(b['title'].toString(),style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900)),Text((b['caption']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white))]))
     ])),
@@ -64,10 +65,10 @@ class _CommunityScreenState extends State<CommunityScreen> {
   Widget _post(Map<String,dynamic> p){
     final author=p['author'] as Map<String,dynamic>?;final liked=p['liked_by_me']==true;
     return Card(margin:const EdgeInsets.only(bottom:12),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18)),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Row(children:[CircleAvatar(backgroundImage:author?['avatar_url']!=null?NetworkImage(author!['avatar_url']):null,child:author?['avatar_url']==null?const Icon(Icons.person):null),const SizedBox(width:9),Expanded(child:Text((author?['display_name']??'Member').toString(),style:const TextStyle(fontWeight:FontWeight.bold))),if(p['is_pinned']==true)const Icon(Icons.push_pin,color:Color(0xFFFFC857)),if(p['author_id']==data.userId)PopupMenuButton<String>(onSelected:(v)async{await data.setPostPinned(p['id'].toString(),v=='pin');load();},itemBuilder:(_)=>[PopupMenuItem(value:p['is_pinned']==true?'unpin':'pin',child:Text(p['is_pinned']==true?tr('إلغاء التثبيت','Unpin'):tr('تثبيت في الملف','Pin to profile')))],icon:const Icon(Icons.more_vert))]),
+      Row(children:[CircleAvatar(backgroundImage:author?['avatar_url']!=null?NetworkImage(author!['avatar_url']):null,child:author?['avatar_url']==null?const Icon(Icons.person):null),const SizedBox(width:9),Expanded(child:Text((author?['display_name']??'Member').toString(),style:const TextStyle(fontWeight:FontWeight.bold))),if(p['is_pinned']==true)const Icon(Icons.push_pin,color:AlfredoTokens.gold),if(p['author_id']==data.userId)PopupMenuButton<String>(onSelected:(v)async{await data.setPostPinned(p['id'].toString(),v=='pin');load();},itemBuilder:(_)=>[PopupMenuItem(value:p['is_pinned']==true?'unpin':'pin',child:Text(p['is_pinned']==true?tr('إلغاء التثبيت','Unpin'):tr('تثبيت في الملف','Pin to profile')))],icon:const Icon(Icons.more_vert))]),
       if((p['body']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(p['body'].toString())),
       if((p['media_url']??'').toString().isNotEmpty)ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(p['media_url'].toString(),fit:BoxFit.cover,width:double.infinity)),
-      Row(children:[TextButton.icon(onPressed:()async{await data.togglePostLike(p['id'].toString(),liked);load();},icon:Icon(liked?Icons.favorite:Icons.favorite_border,color:liked?Colors.pink:null),label:Text((p['likes_count']??0).toString())),TextButton.icon(onPressed:()=>_comments(p['id'].toString()),icon:const Icon(Icons.comment_outlined),label:Text(tr('تعليق','Comment'))),IconButton(onPressed:()=>Clipboard.setData(ClipboardData(text:p['body'].toString())),icon:const Icon(Icons.share_outlined))])
+      Row(children:[TextButton.icon(onPressed:()async{await data.togglePostLike(p['id'].toString(),liked);load();},icon:Icon(liked?Icons.favorite:Icons.favorite_border,color:liked?AlfredoTokens.gold:null),label:Text((p['likes_count']??0).toString())),TextButton.icon(onPressed:()=>_comments(p['id'].toString()),icon:const Icon(Icons.comment_outlined),label:Text(tr('تعليق','Comment'))),IconButton(onPressed:()=>Clipboard.setData(ClipboardData(text:p['body'].toString())),icon:const Icon(Icons.share_outlined))])
     ])));
   }
 }
