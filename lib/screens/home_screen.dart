@@ -10,6 +10,7 @@ import 'rooms_screen.dart';
 import 'community_screen.dart';
 import 'profile_screen.dart';
 import 'create_post_screen.dart';
+import '../widgets/royal_avatar_frame.dart';
 
 const _bg=AlfredoTokens.background,_panel=AlfredoTokens.surface,_purple=AlfredoTokens.primary,_gold=AlfredoTokens.gold,_muted=AlfredoTokens.textSecondary;
 
@@ -1118,7 +1119,7 @@ class _AssetsScreenState extends State<AssetsScreen> {
   int balance = 0, vipLevel = 1;
   String selected = 'frames';
   String profileFrame = 'default', roomBackground = 'aurora', micFrame = 'default';
-  String? ownedRoomId;
+  String? ownedRoomId, avatarUrl;
   List<Map<String,dynamic>> transactions = [], gifts = [];
   String tr(String a, String b) => widget.english ? b : a;
 
@@ -1161,15 +1162,16 @@ class _AssetsScreenState extends State<AssetsScreen> {
     final uid = db.auth.currentUser?.id;
     var nextBalance = 0, nextVip = 1;
     var nextFrame = 'default', nextBackground = 'aurora', nextMicFrame = 'default';
-    String? nextRoomId;
+    String? nextRoomId, nextAvatarUrl;
     var nextWalletUnavailable = false;
     var nextTransactions = <Map<String,dynamic>>[];
     var nextGifts = <Map<String,dynamic>>[];
     if (uid != null) {
       try {
-        final p = await db.from('profiles').select('profile_frame,vip_level').eq('id', uid).single();
+        final p = await db.from('profiles').select('profile_frame,vip_level,avatar_url').eq('id', uid).single();
         nextFrame = (p['profile_frame'] ?? 'default').toString();
         nextVip = (p['vip_level'] as num?)?.toInt() ?? 1;
+        nextAvatarUrl = p['avatar_url']?.toString();
       } catch (e) { debugPrint('Asset profile load: $e'); }
       try {
         final room = await db.from('rooms').select('id,background_key,mic_frame').eq('owner_id', uid).maybeSingle();
@@ -1189,13 +1191,13 @@ class _AssetsScreenState extends State<AssetsScreen> {
       } catch (e) { debugPrint('Asset transactions load: $e'); }
     }
     try {
-      final rows = await db.from('gifts').select('id,name,coin_price').eq('is_active', true).order('sort_order');
+      final rows = await db.from('gifts').select('id,name,coin_price,image_url').eq('is_active', true).order('sort_order');
       nextGifts = List<Map<String,dynamic>>.from(rows);
     } catch (e) { debugPrint('Asset gifts load: $e'); }
     if (!mounted) return;
     setState(() {
       balance = nextBalance; vipLevel = nextVip; profileFrame = nextFrame;
-      roomBackground = nextBackground; micFrame = nextMicFrame; ownedRoomId = nextRoomId;
+      roomBackground = nextBackground; micFrame = nextMicFrame; ownedRoomId = nextRoomId; avatarUrl = nextAvatarUrl;
       walletUnavailable = nextWalletUnavailable; transactions = nextTransactions; gifts = nextGifts;
       loading = false;
     });
@@ -1206,7 +1208,7 @@ class _AssetsScreenState extends State<AssetsScreen> {
       return gifts.map((g) => <String,dynamic>{
         'id':g['id'], 'category':'gifts', 'name':g['name'], 'en':g['name'],
         'desc':tr('هدية من كتالوج Alfredo','Gift from the Alfredo catalog'),
-        'enDesc':'Gift from the Alfredo catalog', 'icon':Icons.card_giftcard_rounded,
+        'enDesc':'Gift from the Alfredo catalog', 'icon':Icons.card_giftcard_rounded, 'imageUrl':g['image_url'],
         'colors':[const Color(0xFFFFD978),const Color(0xFF7A3F8C),const Color(0xFF32105F)],
         'price':g['coin_price'],
       }).toList();
@@ -1276,7 +1278,11 @@ class _AssetsScreenState extends State<AssetsScreen> {
             Container(width:116,height:116,decoration:BoxDecoration(
               shape:BoxShape.circle,gradient:LinearGradient(colors:colors,begin:Alignment.topLeft,end:Alignment.bottomRight),
               border:Border.all(color:_gold,width:2),boxShadow:[BoxShadow(color:colors.first.withOpacity(.35),blurRadius:24)],
-            ),child:Icon(asset['icon'] as IconData,color:Colors.white,size:52)),
+            ),child:asset['imageUrl']!=null&&asset['imageUrl'].toString().isNotEmpty
+              ?ClipOval(child:Image.network(asset['imageUrl'].toString(),fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(asset['icon'] as IconData,color:Colors.white,size:52)))
+              :asset['category']=='frames'
+                ?RoyalAvatarFrame(size:92,showCrown:false,accent:colors.first,child:CircleAvatar(backgroundColor:const Color(0xFF34204A),backgroundImage:avatarUrl!=null&&avatarUrl!.isNotEmpty?NetworkImage(avatarUrl!):null,child:avatarUrl==null||avatarUrl!.isEmpty?const Icon(Icons.person,color:Colors.white,size:38):null))
+                :Icon(asset['icon'] as IconData,color:Colors.white,size:52)),
             const SizedBox(height:15),
             Text(widget.english ? asset['en'].toString() : asset['name'].toString(),style:const TextStyle(color:_gold,fontSize:19,fontWeight:FontWeight.w900)),
             const SizedBox(height:7),
@@ -1313,7 +1319,11 @@ class _AssetsScreenState extends State<AssetsScreen> {
             borderRadius:BorderRadius.circular(13),gradient:LinearGradient(colors:colors,begin:Alignment.topLeft,end:Alignment.bottomRight),
           ),child:Stack(children:[
             PositionedDirectional(top:8,end:8,child:Icon(active?Icons.check_circle:Icons.auto_awesome_rounded,color:Colors.white.withOpacity(.8),size:17)),
-            Center(child:Icon(asset['icon'] as IconData,color:Colors.white,size:37)),
+            Center(child:asset['imageUrl']!=null&&asset['imageUrl'].toString().isNotEmpty
+              ?ClipRRect(borderRadius:BorderRadius.circular(13),child:Image.network(asset['imageUrl'].toString(),width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(asset['icon'] as IconData,color:Colors.white,size:37)))
+              :asset['category']=='frames'
+                ?RoyalAvatarFrame(size:58,showCrown:false,accent:colors.first,child:CircleAvatar(backgroundColor:const Color(0xFF34204A),backgroundImage:avatarUrl!=null&&avatarUrl!.isNotEmpty?NetworkImage(avatarUrl!):null,child:avatarUrl==null||avatarUrl!.isEmpty?const Icon(Icons.person,color:Colors.white,size:25):null))
+                :Icon(asset['icon'] as IconData,color:Colors.white,size:37)),
           ]))),
           const SizedBox(height:9),
           Text(widget.english?asset['en'].toString():asset['name'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:11)),
