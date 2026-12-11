@@ -737,23 +737,43 @@ class _AdminScreenState extends State<AdminScreen>{
   catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
  }
  Future<void> addGift()async{
-  final n=TextEditingController(),p=TextEditingController();
-  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('إضافة هدية','Add gift')),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:n,decoration:InputDecoration(labelText:tr('اسم الهدية','Gift name'))),TextField(controller:p,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('السعر بالعملات','Price in coins')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إضافة','Add')))]));
+  final n=TextEditingController(),p=TextEditingController(),starts=TextEditingController(),ends=TextEditingController(),animation=TextEditingController();
+  var seasonal=false;
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+   backgroundColor:_panel,title:Text(tr('إضافة هدية','Add gift')),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    TextField(controller:n,decoration:InputDecoration(labelText:tr('اسم الهدية','Gift name'))),
+    TextField(controller:p,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('السعر بالعملات','Price in coins'))),
+    SwitchListTile(value:seasonal,onChanged:(v)=>setDialogState(()=>seasonal=v),title:Text(tr('هدية موسمية','Seasonal gift'))),
+    TextField(controller:animation,decoration:InputDecoration(labelText:tr('مفتاح الحركة (اختياري)','Animation key (optional)'))),
+    TextField(controller:starts,decoration:InputDecoration(labelText:tr('بداية العرض ISO (اختياري)','Campaign start ISO (optional)'))),
+    TextField(controller:ends,decoration:InputDecoration(labelText:tr('نهاية العرض ISO (اختياري)','Campaign end ISO (optional)'))),
+   ])),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إضافة','Add')))],
+  )));
   if(ok==true){
-   final name=n.text.trim();final price=int.tryParse(p.text.trim());
-   if(name.length<2||price==null||price<=0){
-    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('أدخل اسماً من حرفين وسعراً أكبر من صفر.','Enter a name of at least two characters and a price greater than zero.'))));
+   final name=n.text.trim(),price=int.tryParse(p.text.trim());
+   final startRaw=starts.text.trim(),endRaw=ends.text.trim();
+   final startAt=startRaw.isEmpty?null:DateTime.tryParse(startRaw),endAt=endRaw.isEmpty?null:DateTime.tryParse(endRaw);
+   final invalid=startRaw.isNotEmpty&&startAt==null||endRaw.isNotEmpty&&endAt==null||startAt!=null&&endAt!=null&&!endAt.isAfter(startAt);
+   if(name.length<2||price==null||price<=0||invalid){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تحقق من الاسم والسعر وتواريخ العرض.','Check the name, price and campaign dates.'))));
    }else{
-    try{await Supabase.instance.client.from('gifts').insert({'name':name,'coin_price':price,'sort_order':gifts.length+1,'is_active':true});await load();}
+    try{await Supabase.instance.client.from('gifts').insert({
+     'name':name,'coin_price':price,'sort_order':gifts.length+1,'is_active':true,
+     'is_seasonal':seasonal,'animation_key':animation.text.trim(),
+     'starts_at':startAt?.toUtc().toIso8601String(),'ends_at':endAt?.toUtc().toIso8601String(),
+    });await load();}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
    }
   }
-  n.dispose();p.dispose();
+  n.dispose();p.dispose();starts.dispose();ends.dispose();animation.dispose();
  }
  Future<void> editGift(Map<String,dynamic> gift)async{
   final price=TextEditingController(text:gift['coin_price']?.toString()??'');
   final starts=TextEditingController(text:gift['starts_at']?.toString()??'');
   final ends=TextEditingController(text:gift['ends_at']?.toString()??'');
+  final animation=TextEditingController(text:gift['animation_key']?.toString()??'');
   var active=gift['is_active']==true,seasonal=gift['is_seasonal']==true;
   var rarity=(gift['rarity']??'common').toString();
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
@@ -767,6 +787,7 @@ class _AdminScreenState extends State<AdminScreen>{
      DropdownMenuItem(value:'mythic',child:Text('Mythic')),
     ],onChanged:(v)=>setDialogState(()=>rarity=v??'common')),
     SwitchListTile(value:seasonal,onChanged:(v)=>setDialogState(()=>seasonal=v),title:Text(tr('هدية موسمية','Seasonal gift'))),
+    TextField(controller:animation,decoration:InputDecoration(labelText:tr('مفتاح الحركة','Animation key'))),
     TextField(controller:starts,decoration:InputDecoration(labelText:tr('بداية العرض ISO (اختياري)','Campaign start ISO (optional)'))),
     TextField(controller:ends,decoration:InputDecoration(labelText:tr('نهاية العرض ISO (اختياري)','Campaign end ISO (optional)'))),
     SwitchListTile(value:active,onChanged:(v)=>setDialogState(()=>active=v),title:Text(tr('إتاحة الهدية','Enable gift'))),
@@ -783,12 +804,13 @@ class _AdminScreenState extends State<AdminScreen>{
    }else{
     try{await Supabase.instance.client.from('gifts').update({
      'coin_price':amount,'is_active':active,'is_seasonal':seasonal,'rarity':rarity,
-     'starts_at':startAt?.toUtc().toIso8601String(),'ends_at':endAt?.toUtc().toIso8601String()
+     'starts_at':startAt?.toUtc().toIso8601String(),'ends_at':endAt?.toUtc().toIso8601String(),
+     'animation_key':animation.text.trim()
     }).eq('id',gift['id']);await load();}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
    }
   }
-  price.dispose();starts.dispose();ends.dispose();
+  price.dispose();starts.dispose();ends.dispose();animation.dispose();
  }
  Future<void> toggleGift(Map<String,dynamic> g)async{
   try{await Supabase.instance.client.from('gifts').update({'is_active':!(g['is_active']==true)}).eq('id',g['id']);await load();}
