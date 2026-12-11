@@ -113,7 +113,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         GamesHubScreen(english:en),
         trending(account.toString()),
         FriendsHubScreen(key:ValueKey(friendsSection),english:en,initialTab:friendsSection,conversations:conversations,onOpenConversation:openConversation,onChanged:loadAll),
-      ]))),
+      ])))),
       bottomNavigationBar:SafeArea(
         top:false,
         child:Padding(
