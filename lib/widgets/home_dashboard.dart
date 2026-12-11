@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:country_picker/country_picker.dart';
 import '../theme/home_visual_tokens.dart';
 
 // Main social dashboard, kept independent from account and voice services.
@@ -42,6 +43,9 @@ class HomeDashboard extends StatefulWidget {
 class _HomeDashboardState extends State<HomeDashboard> {
   bool demoMode = false;
   int selectedCategory = 0;
+  String selectedCountryCode = 'ALL';
+  String selectedCountryName = 'كل الدول';
+  String selectedCountryFlag = '🌍';
   String tr(String ar, String en) => widget.english ? en : ar;
 
   static const _covers = [
@@ -82,7 +86,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    final rooms = shownRooms;
+    final allRooms = shownRooms;
+    final rooms = selectedCountryCode == 'ALL' ? allRooms : allRooms.where((r) => (r['country_code'] ?? r['country'] ?? '').toString().toUpperCase() == selectedCountryCode).toList();
     final people = shownPeople;
     return Stack(
       children: [
@@ -110,6 +115,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
               const SizedBox(height: 22),
               _vipBanner(),
               const SizedBox(height: 18),
+              _countryStrip(),
+              const SizedBox(height: 14),
               _categoryChips(),
               const SizedBox(height: 20),
               _sectionTitle(tr('الرومات المباشرة','Live rooms'), tr('اكتشف الأجواء الآن','Find your vibe')),
@@ -273,6 +280,68 @@ class _HomeDashboardState extends State<HomeDashboard> {
             ),
             child: const Icon(Icons.workspace_premium_rounded, color: HomeVisualTokens.gold, size: 47)),
         ]),
+      ]),
+    ),
+  );
+
+
+  Widget _countryStrip() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionTitle(tr('استكشف حسب الدولة','Explore by country'), tr('اختر مجتمعك','Choose your community')),
+      const SizedBox(height: 10),
+      SizedBox(height: 68, child: ListView(scrollDirection: Axis.horizontal, children: [
+        _countryChip('🌍', tr('الكل','All'), selectedCountryCode=='ALL', () => setState(() { selectedCountryCode='ALL'; selectedCountryName=tr('كل الدول','All countries'); selectedCountryFlag='🌍'; })),
+        const SizedBox(width: 9),
+        _countryChip('🇮🇶', tr('العراق','Iraq'), selectedCountryCode=='IQ', () => setState(() { selectedCountryCode='IQ'; selectedCountryName=tr('العراق','Iraq'); selectedCountryFlag='🇮🇶'; })),
+        const SizedBox(width: 9),
+        _countryChip('🇸🇦', tr('السعودية','Saudi Arabia'), selectedCountryCode=='SA', () => setState(() { selectedCountryCode='SA'; selectedCountryName=tr('السعودية','Saudi Arabia'); selectedCountryFlag='🇸🇦'; })),
+        const SizedBox(width: 9),
+        _countryChip('🇰🇼', tr('الكويت','Kuwait'), selectedCountryCode=='KW', () => setState(() { selectedCountryCode='KW'; selectedCountryName=tr('الكويت','Kuwait'); selectedCountryFlag='🇰🇼'; })),
+        const SizedBox(width: 9),
+        _countryChip('🇦🇪', tr('الإمارات','UAE'), selectedCountryCode=='AE', () => setState(() { selectedCountryCode='AE'; selectedCountryName=tr('الإمارات','UAE'); selectedCountryFlag='🇦🇪'; })),
+        const SizedBox(width: 9),
+        _countryChip('🇪🇬', tr('مصر','Egypt'), selectedCountryCode=='EG', () => setState(() { selectedCountryCode='EG'; selectedCountryName=tr('مصر','Egypt'); selectedCountryFlag='🇪🇬'; })),
+        const SizedBox(width: 9),
+        _countryChip('🌐', tr('دول أكثر','More'), false, () => showCountryPicker(
+          context: context, showPhoneCode: false,
+          countryListTheme: CountryListThemeData(
+            backgroundColor: const Color(0xFF10091B),
+            textStyle: const TextStyle(color: Colors.white),
+            searchTextStyle: const TextStyle(color: Colors.white),
+            inputDecoration: InputDecoration(
+              hintText: tr('ابحث عن دولة','Search country'),
+              hintStyle: const TextStyle(color: Colors.white54),
+              filled: true, fillColor: const Color(0xFF1B0D2C),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            ),
+          ),
+          onSelect: (country) => setState(() {
+            selectedCountryCode=country.countryCode;
+            selectedCountryName=country.name;
+            selectedCountryFlag=country.flagEmoji;
+          }),
+        )),
+      ])),
+      if (selectedCountryCode != 'ALL')
+        Padding(padding: const EdgeInsets.only(top: 2), child: Text('$selectedCountryFlag  $selectedCountryName', style: TextStyle(color: HomeVisualTokens.gold, fontSize: 11, fontWeight: FontWeight.w800))),
+    ]);
+  }
+
+  Widget _countryChip(String flag, String label, bool selected, VoidCallback onTap) => InkWell(
+    onTap: onTap, borderRadius: BorderRadius.circular(16),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 180), width: 72,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+      decoration: BoxDecoration(
+        color: selected ? const Color(0xFF40116A).withOpacity(.72) : const Color(0xFF160D20).withOpacity(.72),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: selected ? HomeVisualTokens.gold : const Color(0xFF63318A).withOpacity(.65), width: selected ? 1.5 : 1),
+        boxShadow: selected ? [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.13), blurRadius: 12)] : null,
+      ),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Text(flag, style: const TextStyle(fontSize: 23)),
+        const SizedBox(height: 2),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? HomeVisualTokens.gold : ink, fontSize: 9, fontWeight: FontWeight.w800)),
       ]),
     ),
   );
