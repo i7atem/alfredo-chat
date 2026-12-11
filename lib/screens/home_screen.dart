@@ -405,8 +405,12 @@ class _FriendsHubScreenState extends State<FriendsHubScreen>{
   );
   Widget _friendsTab(String label,bool selected,VoidCallback onTap)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(14),child:AnimatedContainer(
     duration:const Duration(milliseconds:180),padding:const EdgeInsets.symmetric(vertical:11,horizontal:8),
-    decoration:BoxDecoration(color:selected?Theme.of(context).colorScheme.primary.withOpacity(.18):Colors.transparent,borderRadius:BorderRadius.circular(14)),
-    child:Text(label,textAlign:TextAlign.center,style:TextStyle(color:selected?Theme.of(context).colorScheme.primary:Theme.of(context).colorScheme.onSurface,fontWeight:FontWeight.w800,fontSize:12)),
+    decoration:BoxDecoration(
+      gradient:selected?const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFFFFE79A),Color(0xFFF59E0B),Color(0xFFD97706)]):null,
+      color:selected?null:Colors.transparent,borderRadius:BorderRadius.circular(14),
+      boxShadow:selected?[BoxShadow(color:const Color(0xFFF59E0B).withOpacity(.22),blurRadius:12)]:const [],
+    ),
+    child:Text(label,textAlign:TextAlign.center,style:TextStyle(color:selected?const Color(0xFF24160A):Colors.white70,fontWeight:FontWeight.w900,fontSize:12)),
   ));
 }
 
