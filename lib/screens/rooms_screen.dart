@@ -358,7 +358,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
         avatar:Icon(icon,size:15,color:selected?_gold:Theme.of(context).colorScheme.onSurface.withOpacity(.7)),
         label:Text(label),
         selectedColor:_gold.withOpacity(.20),
-        backgroundColor:const WidgetStatePropertyAll(Color(0xD9220F45)),
+        backgroundColor:const Color(0xD9220F45),
         side:BorderSide(color:selected?_gold.withOpacity(.85):const Color(0x73C084FC),width:selected?1.4:1),
         labelStyle:TextStyle(fontSize:11,fontWeight:FontWeight.w800,color:selected?_gold:Colors.white70),
       ),
