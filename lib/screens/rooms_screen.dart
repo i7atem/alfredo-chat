@@ -316,7 +316,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                           Text(tr('ما لقينا غرف تطابق بحثك','No rooms match your filters'),style:const TextStyle(fontWeight:FontWeight.w800)),
                           const SizedBox(height:5),
                           Text(tr('غيّر التصنيف أو الدولة أو كلمات البحث.','Try another category, country or search term.'),textAlign:TextAlign.center,style:TextStyle(color:theme.colorScheme.onSurface.withOpacity(.55),fontSize:11)),
-                          TextButton(onPressed:()=>setState(()=>selectedCategory='all',selectedCountry='ALL',roomQuery=''),child:Text(tr('مسح الفلاتر','Clear filters'))),
+                          TextButton(onPressed:()=>setState(() { selectedCategory='all'; selectedCountry='ALL'; roomQuery=''; }),child:Text(tr('مسح الفلاتر','Clear filters'))),
                         ]),
                       )
                     else
