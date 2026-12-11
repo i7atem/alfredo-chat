@@ -130,7 +130,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
               const SizedBox(height: 20),
               _sectionTitle(tr('الرومات المباشرة','Live rooms'), tr('اكتشف الأجواء الآن','Find your vibe')),
               const SizedBox(height: 12),
-              if (rooms.isEmpty && !widget.loading) _emptyRooms(),
+              if (rooms.isEmpty && !widget.loading) _emptyRooms(hasFilters: activeCategory != 'all' || selectedCountryCode != 'ALL'),
               if (rooms.isNotEmpty) SizedBox(
                 height: 226,
                 child: ListView.separated(
@@ -660,16 +660,24 @@ class _HomeDashboardState extends State<HomeDashboard> {
     boxShadow: [BoxShadow(color: Colors.black.withOpacity(light ? .04 : .13), blurRadius: 20, offset: const Offset(0, 9))],
   );
 
-  Widget _emptyRooms() => _glassCard(child: Column(children: [
-    const Icon(Icons.graphic_eq_rounded, size: 42, color: HomeVisualTokens.gold),
+  Widget _emptyRooms({bool hasFilters = false}) => _glassCard(child: Column(children: [
+    Icon(hasFilters ? Icons.filter_alt_off_rounded : Icons.graphic_eq_rounded, size: 42, color: HomeVisualTokens.gold),
     const SizedBox(height: 9),
-    Text(tr('المكان ينتظر أول حكاية','This space is waiting for its first story'),
-      style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
+    Text(
+      hasFilters ? tr('ماكو غرف ضمن هذي الاختيارات','No rooms match these filters') : tr('المكان ينتظر أول حكاية','This space is waiting for its first story'),
+      style: TextStyle(color: ink, fontWeight: FontWeight.w800),
+    ),
     const SizedBox(height: 5),
-    Text(tr('أنشئ غرفة وابدأ جمعتك الأولى.','Create a room and host your first gathering.'),
-      textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11)),
+    Text(
+      hasFilters ? tr('جرّب دولة أو تصنيف ثاني، أو اعرض كل الغرف.','Try another country or category, or show all rooms.') : tr('أنشئ غرفة وابدأ جمعتك الأولى.','Create a room and host your first gathering.'),
+      textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11),
+    ),
     const SizedBox(height: 13),
-    _gradientButton(tr('أنشئ أول غرفة','Create your first room'), widget.onOpenRooms, compact: true),
+    _gradientButton(
+      hasFilters ? tr('إلغاء التصفية','Clear filters') : tr('أنشئ أول غرفة','Create your first room'),
+      hasFilters ? () => setState(() { selectedCategory = 0; selectedCountryCode = 'ALL'; selectedCountryName = tr('كل الدول','All countries'); selectedCountryFlag = '🌍'; }) : widget.onOpenRooms,
+      compact: true,
+    ),
   ]));
 
   Widget _emptyPeople() => Padding(
