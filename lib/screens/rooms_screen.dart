@@ -36,23 +36,35 @@ class _RoomsScreenState extends State<RoomsScreen> {
   List<Map<String,dynamic>> rooms = [], officialBanners = [];
   bool loading = true;
   String selectedCountry = 'ALL';
+  String selectedCategory = 'all';
+  String roomQuery = '';
+  bool sortByActivity = true;
+  int _loadGeneration = 0;
+  final Set<String> _enteringRoomIds = <String>{};
   String? error;
   String tr(String a,String b)=>widget.english?b:a;
   String get uid=>Supabase.instance.client.auth.currentUser!.id;
   Map<String,dynamic>? get mine { for(final r in rooms){if(r['owner_id']==uid)return r;} return null; }
   @override void initState(){super.initState();load();}
   Future<void> load() async {
-    setState(()=>loading=true);
+    if (!mounted) return;
+    final generation = ++_loadGeneration;
+    setState(() { loading = true; error = null; });
     try {
-      final result=await data.fetchRooms();
-      List<Map<String,dynamic>> banners=[];
-      try{banners=await data.fetchCommunityBanners();}catch(_){}
-      if(mounted)setState((){
-        rooms=result;
-        officialBanners=banners.where((b)=>b['banner_type']=='official'&&b['status']=='published').toList();
+      final result = await data.fetchRooms();
+      List<Map<String,dynamic>> banners = [];
+      try { banners = await data.fetchCommunityBanners(); } catch (_) {}
+      if (!mounted || generation != _loadGeneration) return;
+      setState(() {
+        rooms = result;
+        officialBanners = banners.where((b) => b['banner_type'] == 'official' && b['status'] == 'published').toList();
       });
-    } catch(e){if(mounted)setState(()=>error=e.toString());}
-    finally{if(mounted)setState(()=>loading=false);}
+    } catch (e) {
+      if (mounted && generation == _loadGeneration) setState(() => error = tr('تعذر تحميل الغرف. تحقق من الاتصال وحاول مجدداً.','Could not load rooms. Check your connection and try again.'));
+      debugPrint('Rooms load failed: $e');
+    } finally {
+      if (mounted && generation == _loadGeneration) setState(() => loading = false);
+    }
   }
   void notice(String s,{bool isError=false}){if(mounted){final errorColor=Theme.of(context).colorScheme.error;ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor:isError?errorColor:null,content:Text(s)));}}
   Future<void> createRoom() async {
@@ -89,63 +101,249 @@ class _RoomsScreenState extends State<RoomsScreen> {
     if(ok==true){try{await data.deleteRoom(r['id']);await load();}catch(e){notice(e.toString(),isError:true);}}
   }
   Future<void> enter(Map<String,dynamic> r) async {
+    final roomId = r['id']?.toString();
+    if (roomId == null || roomId.isEmpty || !_enteringRoomIds.add(roomId)) return;
     String? code;
-    if(r['is_locked']==true && r['owner_id']!=uid){
-      final controller=TextEditingController();
-      final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
-        backgroundColor:_panel,
-        title:Text(tr('الروم مقفل 🔒','Locked room 🔒')),
-        content:TextField(controller:controller,obscureText:true,keyboardType:TextInputType.visiblePassword,decoration:InputDecoration(labelText:tr('أدخل رمز الروم','Enter room code'))),
-        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('دخول','Enter')))]
-      ));
-      if(accepted!=true){controller.dispose();return;}
-      code=controller.text;controller.dispose();
+    try {
+      if (r['is_locked'] == true && r['owner_id'] != uid) {
+        final controller = TextEditingController();
+        final accepted = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+          backgroundColor: _panel,
+          title: Text(tr('الغرفة مقفلة 🔒','Locked room 🔒')),
+          content: TextField(controller: controller, obscureText: true, keyboardType: TextInputType.visiblePassword,
+            decoration: InputDecoration(labelText: tr('أدخل رمز الغرفة','Enter room code'))),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx,false), child: Text(tr('إلغاء','Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx,true), child: Text(tr('دخول','Join'))),
+          ],
+        ));
+        if (accepted != true) { controller.dispose(); return; }
+        code = controller.text.trim();
+        controller.dispose();
+        if (code.isEmpty) { notice(tr('أدخل رمز الغرفة أولاً.','Enter the room code first.'),isError:true); return; }
+      }
+      await data.joinRoom(roomId, accessCode: code);
+      final fresh = await data.fetchRooms();
+      Map<String,dynamic>? updated;
+      for (final item in fresh) { if (item['id']?.toString() == roomId) { updated = item; break; } }
+      if (updated == null) {
+        notice(tr('تم تحديث حالة الغرفة. حدّث القائمة وحاول مجدداً.','The room changed. Refresh and try again.'),isError:true);
+        await load();
+        return;
+      }
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => VoiceRoomScreen(
+        room: updated!, english: widget.english, isOwner: r['owner_id'] == uid,
+      )));
+      if (mounted) await load();
+    } catch (e) {
+      final message = e.toString();
+      if (message.contains('ROOM_CODE_REQUIRED') || message.contains('ROOM_CODE_INVALID')) {
+        notice(tr('رمز الغرفة غير صحيح.','The room code is incorrect.'),isError:true);
+      } else if (message.contains('ROOM_FULL') || message.contains('ROOM_CAPACITY')) {
+        notice(tr('الغرفة ممتلئة حالياً.','This room is currently full.'),isError:true);
+      } else if (message.contains('ROOM_NOT_OPEN') || message.contains('ROOM_NOT_FOUND')) {
+        notice(tr('هذه الغرفة لم تعد متاحة. حدّث القائمة.','This room is no longer available. Refresh the list.'),isError:true);
+        if (mounted) await load();
+      } else {
+        notice(tr('تعذر الدخول إلى الغرفة. تحقق من الاتصال وحاول مجدداً.','Could not join the room. Check your connection and try again.'),isError:true);
+        debugPrint('Enter room failed: $e');
+      }
+    } finally {
+      _enteringRoomIds.remove(roomId);
     }
-    try{await data.joinRoom(r['id'],accessCode:code);final fresh=await data.fetchRooms();final updated=fresh.firstWhere((x)=>x['id']==r['id']);if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>VoiceRoomScreen(room:updated,english:widget.english,isOwner:r['owner_id']==uid)));await load();}
-    catch(e){notice(e.toString().contains('ROOM_CODE_REQUIRED')?tr('رمز الروم غير صحيح.','Incorrect room code.'):e.toString(),isError:true);}
   }
-  @override Widget build(BuildContext context){
-    final my=mine;
-    final countryCodes=rooms.map((r)=>(r['owner'] as Map<String,dynamic>?)?['country_iso']?.toString().toUpperCase()??'').where((v)=>v.length==2).toSet().toList()..sort();
-    final visibleRooms=selectedCountry=='ALL'?rooms:rooms.where((r)=>((r['owner'] as Map<String,dynamic>?)?['country_iso']??'').toString().toUpperCase()==selectedCountry).toList();
-    return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
-      backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text(tr('الرومات الصوتية','Voice rooms')),actions:[IconButton(tooltip:tr('الإشعارات','Notifications'),onPressed:widget.onNotifications,icon:const Icon(Icons.notifications_none_rounded)),IconButton(tooltip:tr('البحث','Search'),onPressed:widget.onSearch??_searchRooms,icon:const Icon(Icons.search_rounded)),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded))]),
-      floatingActionButton:FloatingActionButton.extended(onPressed:loading?null:createRoom,backgroundColor:_purple,icon:const Icon(Icons.add),label:Text(tr('إنشاء غرفة','Create room'))),
-      body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Text(error!,textAlign:TextAlign.center,style:TextStyle(color:Theme.of(context).colorScheme.error)),TextButton(onPressed:load,child:Text(tr('إعادة المحاولة','Retry')))])):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(18),children:[
-        if(officialBanners.isNotEmpty)...[
-          SizedBox(height:154,child:PageView.builder(
-            itemCount:officialBanners.length,
-            itemBuilder:(context,index){
-              final banner=officialBanners[index];
-              return Padding(padding:const EdgeInsets.only(right:4,left:4,bottom:4),child:ClipRRect(
-                borderRadius:BorderRadius.circular(22),
-                child:Stack(fit:StackFit.expand,children:[
-                  Image.network(banner['image_url'].toString(),fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF30234F))),
-                  const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0xDD0D0A1A)]))),
-                  Positioned(right:14,left:14,bottom:12,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-                    Text(banner['title'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w900)),
-                    if((banner['caption']??'').toString().isNotEmpty)Text(banner['caption'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:10)),
-                  ])),
-                  Positioned(top:10,right:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:const Color(0xCC211638),borderRadius:BorderRadius.circular(20)),child:Text(tr('إعلان رسمي','Official ad'),style:const TextStyle(color:Color(0xFFFFD36E),fontSize:9,fontWeight:FontWeight.bold)))),
-                ]),
-              ));
-            },
-          )),
-          const SizedBox(height:14),
-        ],
-        Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF40347E),Color(0xFF192B49)])),child:Text(tr('مساحتك الصوتية 🎙️ اختر من 1 إلى 30 مقعداً للمايك.','Your voice space 🎙️ Choose 1 to 30 microphone seats.'),style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold))),
-        if(my!=null)...[const SizedBox(height:20),Text(tr('غرفتي','My room'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),roomTile(my,true,()=>enter(my),()=>deleteRoom(my))],
-        const SizedBox(height:20),Text(tr('اختر الدولة','Choose a country'),style:const TextStyle(fontSize:16,fontWeight:FontWeight.bold)),
-        const SizedBox(height:9),SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,children:[
-          Padding(padding:const EdgeInsets.only(left:6,right:6),child:ChoiceChip(label:Text(tr('الكل','All')),selected:selectedCountry=='ALL',onSelected:(_)=>setState(()=>selectedCountry='ALL'))),
-          ...countryCodes.map((iso){final country=CountryParser.parseCountryCode(iso);return Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:ChoiceChip(label:Text('${country.flagEmoji} ${country.name}'),selected:selectedCountry==iso,onSelected:(_)=>setState(()=>selectedCountry=iso)));})
-        ])),
-        const SizedBox(height:18),Text(tr('الغرف المتاحة','Available rooms'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-        ...visibleRooms.where((r)=>r['owner_id']!=uid).map((r)=>roomTile(r,false,()=>enter(r),null)),
-        if(visibleRooms.where((r)=>r['owner_id']!=uid).isEmpty)Padding(padding:const EdgeInsets.all(24),child:Text(tr('لا توجد غرف في هذه الدولة حالياً.','No rooms in this country yet.'),textAlign:TextAlign.center,style:const TextStyle(color:_muted)))
-      ]))
-    ));
+  @override Widget build(BuildContext context) {
+    final my = mine;
+    final countryCodes = rooms.map((r) => (r['owner'] as Map<String,dynamic>?)?['country_iso']?.toString().toUpperCase() ?? '')
+      .where((v) => v.length == 2).toSet().toList()..sort();
+    final q = roomQuery.trim().toLowerCase();
+    final visibleRooms = rooms.where((r) {
+      if (r['owner_id'] == uid) return false;
+      final owner = r['owner'] as Map<String,dynamic>?;
+      final country = (owner?['country_iso'] ?? '').toString().toUpperCase();
+      final category = (r['category'] ?? 'chat').toString();
+      final name = (r['name'] ?? '').toString().toLowerCase();
+      final description = (r['description'] ?? '').toString().toLowerCase();
+      final id = (r['id'] ?? '').toString().toLowerCase();
+      return (selectedCountry == 'ALL' || country == selectedCountry) &&
+        (selectedCategory == 'all' || category == selectedCategory) &&
+        (q.isEmpty || name.contains(q) || description.contains(q) || id.contains(q) ||
+          (owner?['display_name'] ?? '').toString().toLowerCase().contains(q));
+    }).toList();
+    if (sortByActivity) {
+      visibleRooms.sort((a,b) => ((b['member_count'] as num?)?.toInt() ?? (b['members'] as List? ?? const []).length)
+        .compareTo((a['member_count'] as num?)?.toInt() ?? (a['members'] as List? ?? const []).length));
+    }
+    final theme = Theme.of(context);
+    return Directionality(
+      textDirection: widget.english ? TextDirection.ltr : TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
+        appBar: AppBar(
+          backgroundColor: theme.scaffoldBackgroundColor,
+          title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(tr('الغرف الصوتية','Voice rooms'),style: const TextStyle(fontWeight: FontWeight.w900)),
+            Text(tr('${rooms.length} غرفة متاحة','${rooms.length} rooms available'),style: TextStyle(fontSize: 10,color: theme.colorScheme.onSurface.withOpacity(.55))),
+          ]),
+          actions: [
+            IconButton(tooltip: tr('الإشعارات','Notifications'),onPressed: widget.onNotifications,icon: const Icon(Icons.notifications_none_rounded)),
+            IconButton(tooltip: tr('البحث العام','Global search'),onPressed: widget.onSearch ?? _searchRooms,icon: const Icon(Icons.search_rounded)),
+            IconButton(tooltip: tr('تحديث','Refresh'),onPressed: loading ? null : load,icon: const Icon(Icons.refresh_rounded)),
+            const SizedBox(width: 4),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: loading ? null : createRoom, backgroundColor: _purple,
+          icon: const Icon(Icons.add_rounded), label: Text(tr('إنشاء غرفة','Create room')),
+        ),
+        body: loading && rooms.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : error != null && rooms.isEmpty
+            ? Center(child: Padding(padding: const EdgeInsets.all(28),child: Column(mainAxisSize: MainAxisSize.min,children: [
+                Icon(Icons.cloud_off_rounded,size:48,color:theme.colorScheme.error),
+                const SizedBox(height:12),Text(error!,textAlign:TextAlign.center),
+                const SizedBox(height:12),FilledButton.icon(onPressed:load,icon:const Icon(Icons.refresh),label:Text(tr('إعادة المحاولة','Try again'))),
+              ])))
+            : RefreshIndicator(
+                onRefresh: load,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16,8,16,100),
+                  children: [
+                    if (officialBanners.isNotEmpty) ...[
+                      SizedBox(height: 154,child: PageView.builder(
+                        itemCount: officialBanners.length,
+                        itemBuilder: (context,index) {
+                          final banner = officialBanners[index];
+                          return Padding(padding: const EdgeInsets.symmetric(horizontal:3,vertical:2),child: ClipRRect(
+                            borderRadius: BorderRadius.circular(22),
+                            child: Stack(fit:StackFit.expand,children:[
+                              Image.network(banner['image_url'].toString(),fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF30234F))),
+                              const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Colors.transparent,Color(0xDD0D0A1A)]))),
+                              Positioned(right:14,left:14,bottom:12,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                                Text(banner['title'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w900)),
+                                if ((banner['caption'] ?? '').toString().isNotEmpty) Text(banner['caption'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:10)),
+                              ])),
+                              Positioned(top:10,right:10,child:Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:5),decoration:BoxDecoration(color:const Color(0xCC211638),borderRadius:BorderRadius.circular(20)),child:Text(tr('إعلان رسمي','Official ad'),style:const TextStyle(color:Color(0xFFFFD36E),fontSize:9,fontWeight:FontWeight.bold)))),
+                            ]),
+                          ));
+                        },
+                      )),
+                      const SizedBox(height:14),
+                    ],
+                    Container(
+                      padding: const EdgeInsets.all(17),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(22),
+                        gradient: const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF4A2A7C),Color(0xFF182B4A),Color(0xFF120D20)]),
+                        border: Border.all(color:_gold.withOpacity(.25)),
+                        boxShadow:[BoxShadow(color:_purple.withOpacity(.16),blurRadius:24,offset:const Offset(0,8))],
+                      ),
+                      child: Row(children:[
+                        Container(width:46,height:46,decoration:BoxDecoration(color:_gold.withOpacity(.14),borderRadius:BorderRadius.circular(15)),child:const Icon(Icons.graphic_eq_rounded,color:_gold,size:27)),
+                        const SizedBox(width:12),
+                        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                          Text(tr('مساحتك الصوتية تبدأ هنا','Your voice space starts here'),style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w900)),
+                          const SizedBox(height:4),
+                          Text(tr('غرف دردشة وموسيقى وألعاب، من 1 إلى 30 مقعد مايك.','Chat, music and game rooms with 1 to 30 mic seats.'),style:const TextStyle(color:Colors.white70,fontSize:10,height:1.4)),
+                        ])),
+                      ]),
+                    ),
+                    if (my != null) ...[
+                      const SizedBox(height:20),
+                      Row(children:[Expanded(child:Text(tr('غرفتي','My room'),style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900))),const Icon(Icons.stars_rounded,color:_gold,size:18)]),
+                      const SizedBox(height:9),
+                      roomTile(my,true,()=>enter(my),()=>deleteRoom(my)),
+                    ],
+                    const SizedBox(height:17),
+                    Text(tr('اكتشف الغرف','Discover rooms'),style:const TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
+                    const SizedBox(height:10),
+                    TextField(
+                      onChanged:(value)=>setState(()=>roomQuery=value),
+                      decoration:InputDecoration(
+                        hintText:tr('ابحث باسم الغرفة أو الوصف أو المعرّف','Search by room name, description or ID'),
+                        prefixIcon:const Icon(Icons.search_rounded),
+                        suffixIcon:roomQuery.isEmpty?null:IconButton(onPressed:()=>setState(()=>roomQuery=''),icon:const Icon(Icons.close_rounded)),
+                        filled:true,fillColor:theme.colorScheme.surface,
+                        contentPadding:const EdgeInsets.symmetric(horizontal:14,vertical:13),
+                        border:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide(color:theme.dividerColor.withOpacity(.3))),
+                        enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(16),borderSide:BorderSide(color:theme.dividerColor.withOpacity(.3))),
+                      ),
+                    ),
+                    const SizedBox(height:14),
+                    Text(tr('التصنيفات','Categories'),style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800)),
+                    const SizedBox(height:8),
+                    SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,children:[
+                      _roomFilterChip(tr('الكل','All'),selectedCategory=='all',()=>setState(()=>selectedCategory='all'),Icons.apps_rounded),
+                      _roomFilterChip(tr('دردشة','Chat'),selectedCategory=='chat',()=>setState(()=>selectedCategory='chat'),Icons.forum_rounded),
+                      _roomFilterChip(tr('موسيقى','Music'),selectedCategory=='music',()=>setState(()=>selectedCategory='music'),Icons.music_note_rounded),
+                      _roomFilterChip(tr('ألعاب','Games'),selectedCategory=='games',()=>setState(()=>selectedCategory='games'),Icons.sports_esports_rounded),
+                      _roomFilterChip(tr('تعارف','Social'),selectedCategory=='social',()=>setState(()=>selectedCategory='social'),Icons.diversity_3_rounded),
+                    ])),
+                    const SizedBox(height:14),
+                    Row(children:[
+                      Expanded(child:Text(tr('الدولة','Country'),style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800))),
+                      TextButton.icon(
+                        onPressed:()=>setState(()=>sortByActivity=!sortByActivity),
+                        icon:Icon(sortByActivity?Icons.trending_up_rounded:Icons.schedule_rounded,size:16),
+                        label:Text(sortByActivity?tr('الأكثر نشاطاً','Most active'):tr('الأحدث','Newest')),
+                      ),
+                    ]),
+                    SizedBox(height:40,child:ListView(scrollDirection:Axis.horizontal,children:[
+                      Padding(padding:const EdgeInsetsDirectional.only(end:6),child:ChoiceChip(label:Text(tr('كل الدول','All countries')),selected:selectedCountry=='ALL',onSelected:(_)=>setState(()=>selectedCountry='ALL'))),
+                      ...countryCodes.map((iso){
+                        final country=CountryParser.parseCountryCode(iso);
+                        return Padding(padding:const EdgeInsetsDirectional.only(end:6),child:ChoiceChip(
+                          label:Text('${country.flagEmoji} ${country.name}'),selected:selectedCountry==iso,
+                          onSelected:(_)=>setState(()=>selectedCountry=iso),
+                        ));
+                      }),
+                    ])),
+                    const SizedBox(height:14),
+                    Row(children:[
+                      Expanded(child:Text(tr('الغرف المتاحة','Available rooms'),style:const TextStyle(fontSize:17,fontWeight:FontWeight.w900))),
+                      Text('${visibleRooms.length}',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),
+                    ]),
+                    const SizedBox(height:10),
+                    if (visibleRooms.isEmpty)
+                      Container(
+                        padding:const EdgeInsets.symmetric(vertical:30,horizontal:20),
+                        decoration:BoxDecoration(color:theme.colorScheme.surface,borderRadius:BorderRadius.circular(20),border:Border.all(color:theme.dividerColor.withOpacity(.35))),
+                        child:Column(children:[
+                          const Icon(Icons.meeting_room_outlined,size:42,color:_gold),
+                          const SizedBox(height:10),
+                          Text(tr('ما لقينا غرف تطابق بحثك','No rooms match your filters'),style:const TextStyle(fontWeight:FontWeight.w800)),
+                          const SizedBox(height:5),
+                          Text(tr('غيّر التصنيف أو الدولة أو كلمات البحث.','Try another category, country or search term.'),textAlign:TextAlign.center,style:TextStyle(color:theme.colorScheme.onSurface.withOpacity(.55),fontSize:11)),
+                          TextButton(onPressed:()=>setState(()=>selectedCategory='all',selectedCountry='ALL',roomQuery=''),child:Text(tr('مسح الفلاتر','Clear filters'))),
+                        ]),
+                      )
+                    else
+                      ...visibleRooms.map((r)=>roomTile(r,false,()=>enter(r),null)),
+                    if (error != null) Padding(padding:const EdgeInsets.only(top:10),child:Text(error!,style:TextStyle(color:theme.colorScheme.error,fontSize:11))),
+                  ],
+                ),
+              ),
+      ),
+    );
   }
+
+  Widget _roomFilterChip(String label,bool selected,VoidCallback onTap,IconData icon) {
+    return Padding(
+      padding:const EdgeInsetsDirectional.only(end:7),
+      child:ChoiceChip(
+        selected:selected,
+        onSelected:(_)=>onTap(),
+        avatar:Icon(icon,size:15,color:selected?_gold:Theme.of(context).colorScheme.onSurface.withOpacity(.7)),
+        label:Text(label),
+        selectedColor:_purple.withOpacity(.22),
+        side:BorderSide(color:selected?_gold.withOpacity(.6):Theme.of(context).dividerColor.withOpacity(.35)),
+        labelStyle:TextStyle(fontSize:11,fontWeight:FontWeight.w700,color:selected?_gold:Theme.of(context).colorScheme.onSurface),
+      ),
+    );
+  }
+
   Future<void> _searchRooms() async{
     final controller=TextEditingController();
     String query='';
@@ -164,48 +362,134 @@ class _RoomsScreenState extends State<RoomsScreen> {
     )));
     controller.dispose();
   }
-  Widget roomTile(Map<String,dynamic> r,bool own,VoidCallback tap,VoidCallback? del){
-    final owner=r['owner'] as Map<String,dynamic>?;
-    final cover=r['cover_url']?.toString();
-    final fallback=_roomBackgrounds[r['background_key']?.toString()??'aurora']??_roomBackgrounds['aurora']!;
-    final count=(r['members'] as List? ?? const []).length;
-    final micCount=(r['mic_count'] as num?)?.toInt()??8;
-    final locked=r['is_locked']==true;
+  Widget roomTile(Map<String,dynamic> r,bool own,VoidCallback tap,VoidCallback? del) {
+    final owner = r['owner'] as Map<String,dynamic>?;
+    final cover = r['cover_url']?.toString();
+    final fallback = _roomBackgrounds[r['background_key']?.toString() ?? 'aurora'] ?? _roomBackgrounds['aurora']!;
+    final members = r['members'] as List? ?? const [];
+    final count = (r['member_count'] as num?)?.toInt() ?? members.length;
+    final micCount = (r['mic_count'] as num?)?.toInt() ?? 8;
+    final locked = r['is_locked'] == true;
+    final isPrivate = r['is_public'] == false;
+    final category = (r['category'] ?? 'chat').toString();
+    final entering = _enteringRoomIds.contains(r['id']?.toString());
+    final categoryLabel = switch(category) {
+      'music' => tr('موسيقى','Music'),
+      'games' => tr('ألعاب','Games'),
+      'social' => tr('تعارف','Social'),
+      _ => tr('دردشة','Chat'),
+    };
     return Padding(
-      padding:const EdgeInsets.only(bottom:12),
-      child:InkWell(onTap:tap,borderRadius:BorderRadius.circular(20),child:ClipRRect(
-        borderRadius:BorderRadius.circular(20),
-        child:SizedBox(height:154,child:Stack(fit:StackFit.expand,children:[
-          Image.network(cover!=null&&cover.isNotEmpty?cover:fallback,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const ColoredBox(color:Color(0xFF292344))),
-          const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0x22000000),Color(0xEE0A0918)]))),
-          Positioned(top:10,right:10,child:Row(children:[
-            if(locked)Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:5),decoration:BoxDecoration(color:Colors.black45,borderRadius:BorderRadius.circular(16)),child:const Icon(Icons.lock_rounded,color:_gold,size:14)),
-            if(own)PopupMenuButton<String>(onSelected:(v){if(v=='delete')del?.call();},itemBuilder:(_)=>[PopupMenuItem(value:'delete',child:Text(tr('حذف الغرفة','Delete room'),style:TextStyle(color:Theme.of(context).colorScheme.error)))],icon:const Icon(Icons.more_vert,color:Colors.white)),
-          ])),
-          Positioned(left:12,bottom:12,right:12,child:Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
-            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-              Text(r['name']?.toString()??'',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
-              if((r['description']??'').toString().trim().isNotEmpty)Text(r['description'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:10)),
-              const SizedBox(height:6),
-              Row(children:[
-                if(owner?['avatar_url']!=null)CircleAvatar(radius:9,backgroundImage:NetworkImage(owner!['avatar_url'].toString())),
-                const SizedBox(width:5),
-                Flexible(child:Text((owner?['display_name']??'Member').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:9))),
-                const SizedBox(width:10),
-                const Icon(Icons.people_alt_rounded,color:Color(0xFF8DE2D6),size:12),
-                const SizedBox(width:3),Text(count.toString(),style:const TextStyle(color:Colors.white,fontSize:9)),
-                const SizedBox(width:9),
-                const Icon(Icons.mic_rounded,color:_gold,size:12),
-                const SizedBox(width:3),Text(micCount.toString(),style:const TextStyle(color:Colors.white,fontSize:9)),
+      padding:const EdgeInsets.only(bottom:13),
+      child:Material(
+        color:Colors.transparent,
+        borderRadius:BorderRadius.circular(22),
+        child:InkWell(
+          onTap:entering?null:tap,
+          borderRadius:BorderRadius.circular(22),
+          child:ClipRRect(
+            borderRadius:BorderRadius.circular(22),
+            child:SizedBox(
+              height:178,
+              child:Stack(fit:StackFit.expand,children:[
+                Image.network(
+                  cover!=null&&cover.isNotEmpty?cover:fallback,
+                  fit:BoxFit.cover,
+                  errorBuilder:(_,__,___)=>const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(colors:[Color(0xFF38224F),Color(0xFF171329)]))),
+                ),
+                const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(
+                  begin:Alignment.topCenter,end:Alignment.bottomCenter,
+                  colors:[Color(0x22000000),Color(0x330B0714),Color(0xF20A0712)],
+                  stops:[0,.38,1],
+                ))),
+                Positioned(top:11,left:11,right:11,child:Row(children:[
+                  _roomStatusPill(
+                    locked?Icons.lock_rounded:Icons.graphic_eq_rounded,
+                    locked?tr('خاصة برمز','Code protected'):isPrivate?tr('خاصة','Private'):tr('مفتوحة','Open'),
+                    locked?_gold:const Color(0xFF8DE2D6),
+                  ),
+                  const SizedBox(width:6),
+                  _roomStatusPill(Icons.category_rounded,categoryLabel,Colors.white),
+                  const Spacer(),
+                  if(own)PopupMenuButton<String>(
+                    onSelected:(v){if(v=='delete')del?.call();},
+                    itemBuilder:(_)=>[
+                      PopupMenuItem(value:'delete',child:Text(tr('حذف الغرفة','Delete room'),style:TextStyle(color:Theme.of(context).colorScheme.error))),
+                    ],
+                    icon:const Icon(Icons.more_vert_rounded,color:Colors.white),
+                  ),
+                ])),
+                Positioned(left:14,right:14,bottom:13,child:Row(
+                  crossAxisAlignment:CrossAxisAlignment.end,
+                  children:[
+                    Expanded(child:Column(
+                      crossAxisAlignment:CrossAxisAlignment.start,
+                      mainAxisSize:MainAxisSize.min,
+                      children:[
+                        Text(r['name']?.toString()??tr('غرفة صوتية','Voice room'),maxLines:1,overflow:TextOverflow.ellipsis,
+                          style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900,shadows:[Shadow(color:Colors.black54,blurRadius:8)])),
+                        if((r['description']??'').toString().trim().isNotEmpty)
+                          Padding(padding:const EdgeInsets.only(top:3),child:Text(r['description'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:10))),
+                        const SizedBox(height:8),
+                        Row(children:[
+                          CircleAvatar(
+                            radius:10,
+                            backgroundColor:_purple.withOpacity(.7),
+                            backgroundImage:(owner?['avatar_url']?.toString().isNotEmpty==true)?NetworkImage(owner!['avatar_url'].toString()):null,
+                            child:(owner?['avatar_url']?.toString().isNotEmpty!=true)?const Icon(Icons.person_rounded,size:12,color:Colors.white):null,
+                          ),
+                          const SizedBox(width:5),
+                          Flexible(child:Text((owner?['display_name']??tr('عضو','Member')).toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.w600))),
+                          const SizedBox(width:11),
+                          const Icon(Icons.people_alt_rounded,color:Color(0xFF8DE2D6),size:13),
+                          const SizedBox(width:3),
+                          Text(count.toString(),style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),
+                          const SizedBox(width:10),
+                          const Icon(Icons.mic_rounded,color:_gold,size:13),
+                          const SizedBox(width:3),
+                          Text('$micCount',style:const TextStyle(color:Colors.white,fontSize:10,fontWeight:FontWeight.w700)),
+                        ]),
+                      ],
+                    )),
+                    const SizedBox(width:10),
+                    if(!own)Container(
+                      decoration:BoxDecoration(
+                        borderRadius:BorderRadius.circular(15),
+                        gradient:const LinearGradient(colors:[Color(0xFF8D43E8),Color(0xFF5724A8)]),
+                        boxShadow:[BoxShadow(color:_purple.withOpacity(.35),blurRadius:14,offset:const Offset(0,4))],
+                      ),
+                      child:FilledButton.icon(
+                        onPressed:entering?null:tap,
+                        style:FilledButton.styleFrom(
+                          backgroundColor:Colors.transparent,shadowColor:Colors.transparent,
+                          foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:13,vertical:10),
+                          minimumSize:const Size(0,38),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15)),
+                        ),
+                        icon:entering?const SizedBox(width:13,height:13,child:CircularProgressIndicator(strokeWidth:2,color:Colors.white)):const Icon(Icons.login_rounded,size:15),
+                        label:Text(entering?tr('جارٍ الدخول','Joining'):tr('دخول','Join'),style:const TextStyle(fontSize:11,fontWeight:FontWeight.w800)),
+                      ),
+                    ),
+                  ],
+                )),
               ]),
-            ])),
-            const SizedBox(width:8),
-            if(!own)FilledButton(onPressed:tap,style:FilledButton.styleFrom(backgroundColor:_purple,foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(horizontal:15,vertical:9),minimumSize:const Size(0,34)),child:Text(tr('دخول','Join'),style:const TextStyle(fontSize:11,fontWeight:FontWeight.bold))),
-          ])),
-        ])),
-      )),
+            ),
+          ),
+        ),
+      ),
     );
   }
+
+  Widget _roomStatusPill(IconData icon,String label,Color accent) {
+    return Container(
+      padding:const EdgeInsets.symmetric(horizontal:9,vertical:6),
+      decoration:BoxDecoration(color:const Color(0xC90D0918),borderRadius:BorderRadius.circular(30),border:Border.all(color:accent.withOpacity(.45))),
+      child:Row(mainAxisSize:MainAxisSize.min,children:[
+        Icon(icon,color:accent,size:12),const SizedBox(width:5),
+        Text(label,style:TextStyle(color:Colors.white,fontSize:9,fontWeight:FontWeight.w800)),
+      ]),
+    );
+  }
+
 }
 
 class VoiceRoomScreen extends StatefulWidget {
