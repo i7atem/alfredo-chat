@@ -3,17 +3,17 @@ import 'package:flutter/material.dart';
 /// Alfredo's shared design tokens. Keep visual decisions here rather than
 /// scattering colors, radii and motion values across screens.
 abstract final class AlfredoTokens {
-  static const Color background = Color(0xFF090316);
-  static const Color surface = Color(0xFF170A2E);
-  static const Color surfaceElevated = Color(0xFF220F45);
-  static const Color primary = Color(0xFF9333EA);
-  static const Color gold = Color(0xFFF59E0B);
+  static const Color background = Color(0xFF05030B);
+  static const Color surface = Color(0xFF10091B);
+  static const Color surfaceElevated = Color(0xFF1B0D2C);
+  static const Color primary = Color(0xFF7B2CE8);
+  static const Color gold = Color(0xFFFFD36A);
   static const Color coral = Color(0xFFFF3C82);
   static const Color errorDark = Color(0xFFFF5577);
   static const Color errorLight = Color(0xFFB4233A);
   static const Color textPrimary = Color(0xFFF5F8F7);
   static const Color textSecondary = Color(0xFFC4BBD9);
-  static const Color outline = Color(0x73C084FC);
+  static const Color outline = Color(0xFF7545A0);
   static const Color lightBackground = Color(0xFFF6F3FF);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightText = Color(0xFF172224);
@@ -161,7 +161,7 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: isDark
-            ? const Color(0xE6170A2E)
+            ? const Color(0xFF100E20)
             : const Color(0xFFF0ECFA),
         hintStyle: TextStyle(color: muted),
         labelStyle: TextStyle(color: muted),
@@ -175,11 +175,11 @@ abstract final class AppTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AlfredoTokens.radiusCard),
-          borderSide: BorderSide(color: scheme.outline.withOpacity(.95), width: 1.2),
+          borderSide: BorderSide(color: scheme.outline.withOpacity(.7)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AlfredoTokens.radiusCard),
-          borderSide: BorderSide(color: const Color(0xFFC084FC), width: 1.8),
+          borderSide: BorderSide(color: scheme.primary, width: 1.6),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AlfredoTokens.radiusCard),
