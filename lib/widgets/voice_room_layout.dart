@@ -188,7 +188,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
       filter:ui.ImageFilter.blur(sigmaX:16,sigmaY:16),
       child:Container(
       margin:const EdgeInsets.fromLTRB(10,2,10,4),padding:const EdgeInsets.fromLTRB(9,6,9,6),
-      decoration:BoxDecoration(color:Colors.white.withOpacity(.10),borderRadius:BorderRadius.circular(AlfredoTokens.radiusCard),border:Border.all(color:Colors.white.withOpacity(.20))),
+      decoration:BoxDecoration(color:const Color(0xFF160B24).withOpacity(.34),borderRadius:BorderRadius.circular(AlfredoTokens.radiusCard),border:Border.all(color:const Color(0xFFD9A6FF).withOpacity(.24))),
       child:Column(children:[
         Row(children:[
           _ChatTab(label:t.roomAll,selected:_all,onTap:()=>setState(()=>_all=true)),
@@ -233,7 +233,7 @@ class _RoomGradient extends StatelessWidget{
   const _RoomGradient();
   @override Widget build(BuildContext context)=>const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(
     begin:Alignment.topRight,end:Alignment.bottomLeft,
-    colors:[Color(0xFF172A2B),Color(0xFF10191D),AlfredoTokens.background],
+    colors:[Color(0xFF21083A),Color(0xFF10051D),AlfredoTokens.background],
   )));
 }
 
@@ -451,11 +451,11 @@ class RoomBottomBar extends StatelessWidget{
     return ClipRRect(borderRadius:const BorderRadius.vertical(top:Radius.circular(22)),child:BackdropFilter(
       filter:ui.ImageFilter.blur(sigmaX:18,sigmaY:18),
       child:Container(padding:const EdgeInsets.fromLTRB(6,4,6,6),decoration:BoxDecoration(
-      color:const Color(0xFF111322).withOpacity(.52),border:Border(top:BorderSide(color:Colors.white.withOpacity(.18)))),
+      color:const Color(0xFF09040F).withOpacity(.30),border:Border(top:BorderSide(color:const Color(0xFFD9A6FF).withOpacity(.25)))),
       child:SafeArea(top:false,child:Column(mainAxisSize:MainAxisSize.min,children:[
         if(chatExpanded)Padding(padding:const EdgeInsets.fromLTRB(2,2,2,7),child:Row(children:[
           Expanded(child:TextField(controller:controller,enabled:chatEnabled,minLines:1,maxLines:2,textInputAction:TextInputAction.send,onSubmitted:(_)=>onSend(),
-            decoration:InputDecoration(hintText:chatEnabled?t.roomMessageHint:t.roomFollowToChat,isDense:true,filled:true,fillColor:Colors.white.withOpacity(.07),contentPadding:const EdgeInsets.symmetric(horizontal:13,vertical:10),border:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:BorderSide(color:Colors.white.withOpacity(.18))),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:BorderSide(color:Colors.white.withOpacity(.18))),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:const BorderSide(color:AlfredoTokens.primary))))),
+            decoration:InputDecoration(hintText:chatEnabled?t.roomMessageHint:t.roomFollowToChat,isDense:true,filled:true,fillColor:const Color(0xFF1D0D2B).withOpacity(.26),contentPadding:const EdgeInsets.symmetric(horizontal:13,vertical:10),border:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:BorderSide(color:Colors.white.withOpacity(.18))),enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:BorderSide(color:Colors.white.withOpacity(.18))),focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:const BorderSide(color:AlfredoTokens.primary))))),
           const SizedBox(width:6),
           IconButton.filled(onPressed:chatEnabled?onSend:null,icon:const Icon(Icons.send_rounded,size:18),
             style:IconButton.styleFrom(backgroundColor:AlfredoTokens.primary,foregroundColor:AlfredoTokens.background)),
