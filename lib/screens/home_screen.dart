@@ -1083,9 +1083,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       final user = Supabase.instance.client.auth.currentUser;
       if (user == null) throw StateError('No active session');
       final path = user.id + '/cover-' + DateTime.now().millisecondsSinceEpoch.toString() + '.jpg';
-      await Supabase.instance.client.storage.from('profile-covers')
+      await Supabase.instance.client.storage.from('covers')
         .upload(path, File(image.path), fileOptions: const FileOptions(upsert: true));
-      final url = Supabase.instance.client.storage.from('profile-covers').getPublicUrl(path);
+      final url = Supabase.instance.client.storage.from('covers').getPublicUrl(path);
       await Supabase.instance.client.from('profiles').update({'cover_url': url}).eq('id', user.id);
       if (mounted) {
         setState(() => coverUrl = url);
