@@ -1789,8 +1789,11 @@ class _StoreScreenState extends State<StoreScreen>{
  }).toList();
  String? itemSlot(Map<String,dynamic> item)=>switch(item['category']){
   'profile_frame'||'animated_profile_frame'=>'profile_frame',
+  'entrance_effect'=>'entrance_effect',
   'animated_name'=>'animated_name',
   'identity_card'=>'identity_card',
+  'room_background'||'animated_room_background'=>'room_background',
+  'mic_frame'||'mic_effect'=>'mic_effect',
   'achievement_badge'=>'achievement_badge',
   _=>null,
  };
