@@ -2013,7 +2013,7 @@ class _StoreScreenState extends State<StoreScreen>{
          child:Column(mainAxisSize:MainAxisSize.min,children:[
           if(p['package_code']=='legend_1300k')Text(tr('أفضل قيمة','BEST VALUE'),style:const TextStyle(color:Colors.greenAccent,fontSize:8,fontWeight:FontWeight.w900)),
           Text('${p['coin_amount']} 💎',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900,fontSize:12)),
-          Text('\,
+          Text('USD '+(p['price_usd'] as num).toStringAsFixed(2),style:const TextStyle(fontSize:10)),
          ]),
         ))).toList()),
         if(submittingPayment)const Padding(padding:EdgeInsets.only(top:8),child:LinearProgressIndicator(color:_gold,backgroundColor:Colors.white12)),
