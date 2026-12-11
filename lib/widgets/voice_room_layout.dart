@@ -348,7 +348,9 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
   @override Widget build(BuildContext context){
     final m=widget.member;final p=m?['profile'] as Map<String,dynamic>?;final avatar=p?['avatar_url']?.toString();
     final name=p?['display_name']?.toString()??(widget.english?'Empty':'فارغ');final level=p?['support_level']??1;final vip=(p?['vip_level'] as num?)?.toInt()??1;final muted=m?['is_muted']==true||m?['admin_muted']==true;
-    final frame=switch(widget.micFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFF79D8FF),_=>AlfredoTokens.primary};
+    final roomFrame=switch(widget.micFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFF79D8FF),_=>AlfredoTokens.primary};
+    final personalFrame=p?['profile_frame']?.toString()??'default';
+    final frame=personalFrame=='default'?roomFrame:switch(personalFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFF79D8FF),_=>roomFrame};
     return InkWell(onTap:widget.onTap,borderRadius:BorderRadius.circular(15),child:Column(children:[
       const SizedBox(height:2),
       AnimatedScale(
@@ -402,9 +404,16 @@ class ChatBubble extends StatelessWidget{
     return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Row(
       crossAxisAlignment:CrossAxisAlignment.end,mainAxisAlignment:isMine?MainAxisAlignment.end:MainAxisAlignment.start,
       children:[
-        if(!isMine)Padding(padding:const EdgeInsetsDirectional.only(end:6),child:CircleAvatar(
-          radius:13,backgroundColor:AlfredoTokens.surfaceElevated,backgroundImage:avatar!=null&&avatar.isNotEmpty?NetworkImage(avatar):null,
-          child:avatar==null||avatar.isEmpty?const Icon(Icons.person,size:14,color:Colors.white):null,
+        if(!isMine)Padding(padding:const EdgeInsetsDirectional.only(end:6),child:Container(
+          padding:const EdgeInsets.all(1.2),
+          decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(
+            color:switch(profile?['profile_frame']?.toString()??'default'){
+              'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFF79D8FF),_=>vip>1?AlfredoTokens.gold:Colors.white38,
+            },width:1.2)),
+          child:CircleAvatar(
+            radius:12,backgroundColor:AlfredoTokens.surfaceElevated,backgroundImage:avatar!=null&&avatar.isNotEmpty?NetworkImage(avatar):null,
+            child:avatar==null||avatar.isEmpty?const Icon(Icons.person,size:13,color:Colors.white):null,
+          ),
         )),
         Flexible(child:ClipRRect(borderRadius:BorderRadius.only(topLeft:const Radius.circular(15),topRight:const Radius.circular(15),bottomLeft:Radius.circular(isMine?15:4),bottomRight:Radius.circular(isMine?4:15)),child:BackdropFilter(
           filter:ui.ImageFilter.blur(sigmaX:12,sigmaY:12),
