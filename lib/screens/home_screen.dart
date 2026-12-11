@@ -1695,7 +1695,8 @@ class _StoreScreenState extends State<StoreScreen>{
   final start=DateTime.tryParse(x['starts_at']?.toString()??'');
   final end=DateTime.tryParse(x['ends_at']?.toString()??'');
   final inWindow=(start==null||!now.isBefore(start))&&(end==null||now.isBefore(end));
-  return inWindow&&(category=='all'||x['category']==category)&&
+  final owned=ownedItemIds.contains(x['id'].toString());
+  return (owned||inWindow)&&(category=='all'||x['category']==category)&&
    (x['name'].toString().toLowerCase().contains(query.trim().toLowerCase())||(x['name_en']??'').toString().toLowerCase().contains(query.trim().toLowerCase()));
  }).toList();
  String? itemSlot(Map<String,dynamic> item)=>switch(item['category']){
