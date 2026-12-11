@@ -356,7 +356,13 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
 
   Widget _ludo(Map<String,dynamic> s,int turn,bool mine,Map<String,dynamic> game){
     final ps=List<Map<String,dynamic>>.from((s['players'] as List).map((x)=>Map<String,dynamic>.from(x)));final me=ps.indexWhere((x)=>x['user_id']==widget.userId);final dice=(s['dice'] as num?)?.toInt();
-    return panel([Text(tr('الزهر','Dice'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),Center(child:Text(dice?.toString()??'🎲',style:const TextStyle(color:Colors.white,fontSize:44,fontWeight:FontWeight.w900))),
+    const playerColors=[Color(0xFFE34D63),Color(0xFF38C98A),Color(0xFF4C8DFF),Color(0xFFFFD34D)];
+    return panel([Text(tr('لوحة لودو','Ludo board'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),
+      for(var p=0;p<ps.length;p++)Container(margin:const EdgeInsets.only(top:7),padding:const EdgeInsets.all(9),decoration:BoxDecoration(color:Colors.black26,borderRadius:BorderRadius.circular(12)),child:Row(children:[
+        Container(width:9,height:34,decoration:BoxDecoration(color:playerColors[p%4],borderRadius:BorderRadius.circular(6))),const SizedBox(width:8),
+        Expanded(child:Wrap(spacing:7,runSpacing:5,children:List.generate(4,(i){final pos=(ps[p]['tokens'] as List)[i] as int;return Container(width:37,height:34,alignment:Alignment.center,decoration:BoxDecoration(color:playerColors[p%4].withOpacity(.18),borderRadius:BorderRadius.circular(8),border:Border.all(color:playerColors[p%4].withOpacity(.7))),child:Text(pos<0?'🏠':pos==57?'🏁':pos.toString(),style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w900)));}))),
+      ])),
+      const SizedBox(height:10),Text(tr('الزهر','Dice'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),Center(child:Text(dice?.toString()??'🎲',style:const TextStyle(color:Colors.white,fontSize:44,fontWeight:FontWeight.w900))),
       if(mine&&dice==null)FilledButton(onPressed:run(()=>roll(s,turn)),child:Text(tr('ارمِ الزهر','Roll dice'))),
       if(mine&&dice!=null)Wrap(spacing:6,children:List.generate(4,(i)=>ActionChip(label:Text((i+1).toString()+': '+ps[me]['tokens'][i].toString()),onPressed:run(()=>moveLudo(s,turn,i,game)),backgroundColor:_gold.withOpacity(.2),labelStyle:const TextStyle(color:Colors.white)))),
     ]);
@@ -364,7 +370,9 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
   Widget _jack(Map<String,dynamic> s,int turn,bool mine,Map<String,dynamic> game){
     final ps=List<Map<String,dynamic>>.from((s['players'] as List).map((x)=>Map<String,dynamic>.from(x)));final me=ps.indexWhere((x)=>x['user_id']==widget.userId);if(me<0)return const SizedBox.shrink();final card=(s['card'] as num?)?.toInt();
     final hand=List<int>.from(ps[me]['hand'] as List);final drawn=s['drawn']==true;
-    return panel([Text(tr('جاكارو: أوراقك وأحجارك','Jackaroo: cards and marbles'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),Text(tr('أحجارك: ','Your marbles: ')+(ps[me]['marbles'] as List).join(' • '),style:const TextStyle(color:Colors.white)),
+    return panel([Text(tr('لوحة جاكارو','Jackaroo board'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),
+      for(var p=0;p<ps.length;p++)Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Text(tr('لاعب ${p+1}: ','Player ${p+1}: ')+(ps[p]['marbles'] as List).join(' • ')+tr(' | أوراق: ',' | Cards: ')+(ps[p]['hand'] as List).length.toString(),style:TextStyle(color:p==me?_gold:Colors.white70,fontSize:11))),
+      Text(tr('أحجارك: ','Your marbles: ')+(ps[me]['marbles'] as List).join(' • '),style:const TextStyle(color:Colors.white)),
       if(mine&&card==null)...[
         Text(tr('أوراقك:','Your cards:'),style:const TextStyle(color:Colors.white70)),
         Wrap(spacing:6,children:hand.map((v)=>ActionChip(label:Text(v.toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),onPressed:drawn?run(()=>selectJackCard(s,turn,v)):null,backgroundColor:_gold.withOpacity(.2))).toList()),
