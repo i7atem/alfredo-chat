@@ -105,7 +105,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
             begin: Alignment.topLeft, end: Alignment.bottomRight,
             colors: light
               ? [HomeVisualTokens.lightBackground, const Color(0xFFF1EEFF)]
-              : [const Color(0xFF12051F), const Color(0xFF05030B)],
+              : [const Color(0xFF2E1065), const Color(0xFF130629), const Color(0xFF090316)],
           ),
         ))),
         if (!light) ...[
@@ -251,12 +251,12 @@ class _HomeDashboardState extends State<HomeDashboard> {
         borderRadius: BorderRadius.circular(25),
         gradient: const LinearGradient(
           begin: Alignment.topRight, end: Alignment.bottomLeft,
-          colors: [Color(0xFF321052), Color(0xFF170B2B), Color(0xFF090611)],
+          colors: [Color(0xFF2E1065), Color(0xFF170A2E), Color(0xFF090316)],
           stops: [0, .56, 1],
         ),
-        border: Border.all(color: HomeVisualTokens.gold.withOpacity(.48), width: 1),
+        border: Border.all(color: const Color(0x73C084FC), width: 1.5),
         boxShadow: [
-          BoxShadow(color: HomeVisualTokens.violet.withOpacity(.25), blurRadius: 25, offset: const Offset(0, 10)),
+          BoxShadow(color: const Color(0xFF9333EA).withOpacity(.30), blurRadius: 28, offset: const Offset(0, 10)),
           BoxShadow(color: HomeVisualTokens.gold.withOpacity(.08), blurRadius: 20),
         ],
       ),
