@@ -8,7 +8,7 @@ import '../widgets/voice_room_layout.dart';
 import '../services/app_data_service.dart';
 import '../services/voice_audio_service.dart';
 
-const _panel = Color(0xFF151229), _purple = Color(0xFF9B5CFF), _gold = Color(0xFFFFD36E), _muted = Color(0xFFC4BBD9);
+const _panel = Color(0xFF10091B), _purple = Color(0xFF7B2CE8), _gold = Color(0xFFFFD36A), _muted = Color(0xFFC4BBD9);
 
 
 const Map<String,String> _roomBackgrounds = {
