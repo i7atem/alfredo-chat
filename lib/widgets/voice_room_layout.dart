@@ -137,7 +137,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
                   color: const Color(0xD9170A2E),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: const Color(0x73C084FC), width: 1.2),
-                  boxShadow: [BoxShadow(color: const Color(0xFF9333EA).withOpacity(.20), blurRadius: 18)],
+                  boxShadow: [BoxShadow(color: const AlfredoTokens.primary.withOpacity(.20), blurRadius: 18)],
                 ),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   if ((room['description'] ?? '').toString().trim().isNotEmpty)
@@ -193,7 +193,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> {
           color:const Color(0xD9170A2E),
           borderRadius:BorderRadius.circular(18),
           border:Border.all(color:const Color(0x66C084FC),width:1.1),
-          boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(.16),blurRadius:16)],
+          boxShadow:[BoxShadow(color:const AlfredoTokens.primary.withOpacity(.16),blurRadius:16)],
         ),
         child:StreamBuilder<List<Map<String,dynamic>>>(
         stream:widget.messagesStream,
@@ -351,9 +351,9 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
   @override Widget build(BuildContext context){
     final m=widget.member;final p=m?['profile'] as Map<String,dynamic>?;final avatar=p?['avatar_url']?.toString();
     final name=p?['display_name']?.toString()??(widget.english?'Empty':'فارغ');final level=p?['support_level']??1;final vip=(p?['vip_level'] as num?)?.toInt()??1;final muted=m?['is_muted']==true||m?['admin_muted']==true;
-    final roomFrame=switch(widget.micFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFFFFD978),_=>AlfredoTokens.primary};
+    final roomFrame=switch(widget.micFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const AlfredoTokens.gold,_=>AlfredoTokens.primary};
     final personalFrame=p?['profile_frame']?.toString()??'default';
-    final frame=personalFrame=='default'?roomFrame:switch(personalFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFFFFD978),_=>roomFrame};
+    final frame=personalFrame=='default'?roomFrame:switch(personalFrame){'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const AlfredoTokens.gold,_=>roomFrame};
     return InkWell(onTap:widget.onTap,borderRadius:BorderRadius.circular(15),child:Column(children:[
       const SizedBox(height:2),
       AnimatedScale(
@@ -402,7 +402,7 @@ class ChatBubble extends StatelessWidget{
       child:Text(text,style:const TextStyle(color:AlfredoTokens.gold,fontSize:9)),
     )));
     final avatar=profile?['avatar_url']?.toString();final name=profile?['display_name']?.toString()??(english?'Member':'عضو');final level=profile?['support_level']??1;final vip=(profile?['vip_level'] as num?)?.toInt()??1;
-    const colors=[Color(0xFFFFD36A),Color(0xFFC59BFF),Color(0xFFE8C78A),Color(0xFFB987E8),Color(0xFFF2D9A2)];
+    const colors=[AlfredoTokens.gold,Color(0xFFC59BFF),Color(0xFFE8C78A),Color(0xFFB987E8),Color(0xFFF2D9A2)];
     final index=(profile?['user_code']?.toString().hashCode??name.hashCode).abs()%colors.length;
     return Padding(padding:const EdgeInsets.symmetric(vertical:3),child:Row(
       crossAxisAlignment:CrossAxisAlignment.end,mainAxisAlignment:isMine?MainAxisAlignment.end:MainAxisAlignment.start,
@@ -411,7 +411,7 @@ class ChatBubble extends StatelessWidget{
           padding:const EdgeInsets.all(1.2),
           decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(
             color:switch(profile?['profile_frame']?.toString()??'default'){
-              'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const Color(0xFFFFD978),_=>vip>1?AlfredoTokens.gold:Colors.white38,
+              'gold'=>AlfredoTokens.gold,'purple'=>const Color(0xFFB58CFF),'diamond'=>const AlfredoTokens.gold,_=>vip>1?AlfredoTokens.gold:Colors.white38,
             },width:1.2)),
           child:CircleAvatar(
             radius:12,backgroundColor:AlfredoTokens.surfaceElevated,backgroundImage:avatar!=null&&avatar.isNotEmpty?NetworkImage(avatar):null,
@@ -522,7 +522,7 @@ class _RoomAction extends StatelessWidget{
         color:const Color(0xE6170A2E),
         borderRadius:BorderRadius.circular(16),
         border:Border.all(color:accent==AlfredoTokens.coral?accent.withOpacity(.65):const Color(0x99C084FC),width:1.1),
-        boxShadow:[BoxShadow(color:(accent==AlfredoTokens.coral?accent:const Color(0xFF9333EA)).withOpacity(.22),blurRadius:13),BoxShadow(color:Colors.black.withOpacity(.22),blurRadius:8,offset:const Offset(0,4))],
+        boxShadow:[BoxShadow(color:(accent==AlfredoTokens.coral?accent:const AlfredoTokens.primary).withOpacity(.22),blurRadius:13),BoxShadow(color:Colors.black.withOpacity(.22),blurRadius:8,offset:const Offset(0,4))],
       ),
       child:Column(mainAxisSize:MainAxisSize.min,children:[
         Icon(icon,color:accent,size:23),
