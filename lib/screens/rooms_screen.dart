@@ -7,7 +7,7 @@ import '../widgets/voice_room_layout.dart';
 import '../services/app_data_service.dart';
 import '../services/voice_audio_service.dart';
 
-const _panel = Color(0xFF100B18), _purple = Color(0xFFB65CFF), _gold = Color(0xFFFFD36E), _muted = Color(0xFFC6B9D3);
+const _panel = Color(0xFF151229), _purple = Color(0xFF9B5CFF), _gold = Color(0xFFFFD36E), _muted = Color(0xFFC4BBD9);
 
 
 const Map<String,String> _roomBackgrounds = {
@@ -336,7 +336,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         DropdownButtonFormField<String>(value:frame,decoration:InputDecoration(labelText:tr('إطار المايك','Microphone frame')),items:['default','gold','purple','diamond'].map((v)=>DropdownMenuItem(value:v,child:Text(v))).toList(),onChanged:(v)=>ss(()=>frame=v??'default')),
         SwitchListTile(value:isPublic,onChanged:(v)=>ss(()=>isPublic=v),title:Text(tr('غرفة عامة','Public room'))),
 
-        FilledButton.icon(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:const Color(0xFFB65CFF),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(vertical:15)),icon:const Icon(Icons.save_rounded),label:Text(tr('حفظ التغييرات','Save changes'),style:const TextStyle(fontWeight:FontWeight.bold)))
+        FilledButton.icon(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:const Color(0xFF9B5CFF),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(vertical:15)),icon:const Icon(Icons.save_rounded),label:Text(tr('حفظ التغييرات','Save changes'),style:const TextStyle(fontWeight:FontWeight.bold)))
       ]))),
     )));
     if(saved==true){try{await data.updateRoomDetails(widget.room['id'],name:name.text,description:description.text,micCount:count,isPublic:isPublic,status:status,backgroundKey:backgroundKey=='default'?'aurora':backgroundKey);await Supabase.instance.client.from('rooms').update({'welcome_message':welcome.text.trim(),'announcement':announcement.text.trim(),'entrance_effect':effect,'mic_frame':frame}).eq('id',widget.room['id']).eq('owner_id',uid);await refreshRoom();if(mounted)setState((){});}catch(e){notice(e.toString(),isError:true);}}
