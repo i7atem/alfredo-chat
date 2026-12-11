@@ -124,7 +124,7 @@ abstract final class AppTheme {
         displayColor: text,
       ).copyWith(
         bodyLarge: baseText.bodyLarge?.copyWith(height: 1.55, color: text),
-        bodyMedium: baseText.bodyMedium?.copyWith(height: 1.4, color: text),
+        bodyMedium: baseText.bodyMedium?.copyWith(height: 1.55, color: text),
         bodySmall: baseText.bodySmall?.copyWith(height: 1.5, color: muted),
         titleLarge: baseText.titleLarge?.copyWith(
           height: 1.4,
