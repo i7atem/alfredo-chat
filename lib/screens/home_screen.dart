@@ -22,6 +22,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   int tab=4, friendsSection=0, _loadGeneration=0; bool en=false,loading=false;
   final Set<String> _openingRoomIds = <String>{};
   bool _savingLanguage = false;
+  final Set<String> _openingChatIds = <String>{};
   late final AnimationController _tabController;
   late final Animation<double> _tabFade;
   late final Animation<Offset> _tabSlide;
@@ -158,8 +159,19 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     await Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(conversationId:conversation['id'] as String,person:person,english:en)));await loadAll();
   }
   Future<void> startChat(Map<String,dynamic> person) async{
-    try{final id=await data.getOrCreateDirectConversation(person['user_id'] as String);if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(conversationId:id,person:person,english:en)));await loadAll();}
-    catch(e){notice(e.toString());}
+    final memberId=person['user_id']?.toString();
+    if(memberId==null||memberId.isEmpty||!_openingChatIds.add(memberId))return;
+    try{
+      final id=await data.getOrCreateDirectConversation(memberId);
+      if(!mounted)return;
+      await Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(conversationId:id,person:person,english:en)));
+      await loadAll();
+    }catch(e){
+      if(mounted)notice(tr('تعذر فتح المحادثة. قد تكون المراسلة غير متاحة لهذا العضو حالياً.','Could not open this conversation. Messaging may not be available for this member right now.'));
+      debugPrint('Open direct chat failed: $e');
+    }finally{
+      _openingChatIds.remove(memberId);
+    }
   }
   @override Widget build(BuildContext context){
     final u=Supabase.instance.client.auth.currentUser;
