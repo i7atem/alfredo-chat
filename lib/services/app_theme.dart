@@ -47,7 +47,7 @@ abstract final class AppTheme {
       primary: AlfredoTokens.primary,
       onPrimary: Colors.white,
       secondary: AlfredoTokens.gold,
-      onSecondary: Color(0xFF06201D),
+      onSecondary: Color(0xFF241707),
       error: AlfredoTokens.errorDark,
       onError: Color(0xFF2B0808),
       surface: AlfredoTokens.surface,
