@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:country_picker/country_picker.dart';
@@ -115,14 +116,14 @@ class VoiceRoomScreen extends StatefulWidget {
 }
 class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   final data=AppDataService.instance; final chatInput=TextEditingController();
-  bool busy=false, audioReady=false, micOn=false, following=false, sendingChat=false, favorite=false; int followerCount=0;
+  bool busy=false, audioReady=false, micOn=false, following=false, sendingChat=false, favorite=false, _didLeave=false; int followerCount=0;
   String? audioError; RealtimeChannel? roomChannel;
   Room? _observedLiveKitRoom;
   Set<String> activeSpeakerIds = <String>{};
   int roomPoints = 0;
   late final Stream<List<Map<String,dynamic>>> roomMessages;
   @override void initState(){super.initState();roomMessages=data.roomMessagesStream(widget.room['id'].toString());roomChannel=Supabase.instance.client.channel('room-members-'+widget.room['id'].toString()).onPostgresChanges(event:PostgresChangeEvent.all,schema:'public',table:'room_members',filter:PostgresChangeFilter(type:PostgresChangeFilterType.eq,column:'room_id',value:widget.room['id']),callback:(payload){refreshRoom();}).subscribe();connectAudio();loadFollow();loadRoomPoints();}
-  @override void dispose(){_detachLiveKitListener();chatInput.dispose();if(roomChannel!=null)Supabase.instance.client.removeChannel(roomChannel!);VoiceAudioService.instance.disconnect();super.dispose();}
+  @override void dispose(){if(!_didLeave)unawaited(data.leaveRoom(widget.room['id'].toString()));_detachLiveKitListener();chatInput.dispose();if(roomChannel!=null)Supabase.instance.client.removeChannel(roomChannel!);VoiceAudioService.instance.disconnect();super.dispose();}
   Future<void> loadFollow()async{try{final value=await data.isFollowingRoom(widget.room['id']);final count=await data.roomFollowerCount(widget.room['id']);final fav=await Supabase.instance.client.from('room_favorites').select('room_id').eq('room_id',widget.room['id']).eq('user_id',uid).maybeSingle();if(mounted)setState((){following=value;followerCount=count;favorite=fav!=null;});}catch(_){}}
   Future<void> toggleFollow()async{final next=!following;try{await data.followRoom(widget.room['id'],next);final count=await data.roomFollowerCount(widget.room['id']);if(mounted)setState((){following=next;followerCount=count;});notice(next?tr('أصبحت تتابع الروم.','You are following this room.'):tr('تم إلغاء متابعة الروم.','Room unfollowed.'));}catch(e){notice(e.toString(),isError:true);}}
   Future<void> showMoreRoomTools()async{
@@ -146,7 +147,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   Future<void> _micStateQueue = Future<void>.value();
   bool _pttPressed = false;
   void pushToTalk(bool enabled) {
-    if (!hasSeat || !audioReady || _pttPressed == enabled) return;
+    if (!hasSeat || !audioReady || !canUseMic || _pttPressed == enabled) return;
     _pttPressed = enabled;
     if (mounted) setState(() {});
     _micStateQueue = _micStateQueue.then((_) async {
@@ -284,11 +285,41 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       if(mounted)setState(()=>roomPoints=total);
     }catch(_){}
   }
-  Future<void> refreshRoom() async{try{final list=await data.fetchRooms();final found=list.firstWhere((r)=>r['id']==widget.room['id']);if(mounted)setState(()=>widget.room.addAll(found));await loadRoomPoints();}catch(_){}}
+  Future<void> refreshRoom() async{
+    try{
+      final list=await data.fetchRooms();
+      final found=list.firstWhere((r)=>r['id']==widget.room['id']);
+      final members=List<Map<String,dynamic>>.from(found['members'] as List? ?? const []);
+      Map<String,dynamic>? me;
+      for(final member in members){if(member['user_id']==uid){me=member;break;}}
+      final forceMute=me?['admin_muted']==true ||
+        (found['mic_locked']==true && (me?['staff_role']??'member')=='member');
+      if(mounted)setState(()=>widget.room.addAll(found));
+      if(forceMute && micOn){
+        await VoiceAudioService.instance.setMicrophoneEnabled(false);
+        if(mounted)setState(()=>micOn=false);
+      }
+      await loadRoomPoints();
+    }catch(_){}
+  }
   String tr(String a,String b)=>widget.english?b:a;
   String get uid=>Supabase.instance.client.auth.currentUser!.id;
   bool get hasSeat=>(widget.room['members'] as List? ?? const []).any((m)=>m is Map && m['user_id']==uid && m['seat_number']!=null);
-  bool get canManageMembers=>widget.isOwner||(widget.room['members'] as List? ?? const []).any((m)=>m is Map&&m['user_id']==uid&&(m['member_role']=='moderator'||m['member_role']=='assistant'));
+  String get myStaffRole {
+    for(final m in (widget.room['members'] as List? ?? const [])){
+      if(m is Map && m['user_id']==uid) return (m['staff_role']??'member').toString();
+    }
+    return 'member';
+  }
+  bool get canManageMembers=>widget.isOwner||myStaffRole=='assistant'||myStaffRole=='moderator';
+  bool get canUseMic {
+    Map? me;
+    for(final m in (widget.room['members'] as List? ?? const [])){
+      if(m is Map && m['user_id']==uid){me=m;break;}
+    }
+    return me?['admin_muted']!=true &&
+      !(widget.room['mic_locked']==true && myStaffRole=='member');
+  }
   int get micCount=>widget.room['mic_count'] as int;
   Future<void> manageSettings() async{
     final name=TextEditingController(text:widget.room['name']?.toString()??'');
@@ -342,33 +373,113 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     if(saved==true){try{await data.updateRoomDetails(widget.room['id'],name:name.text,description:description.text,micCount:count,isPublic:isPublic,status:status,backgroundKey:backgroundKey=='default'?'aurora':backgroundKey);await Supabase.instance.client.from('rooms').update({'welcome_message':welcome.text.trim(),'announcement':announcement.text.trim(),'entrance_effect':effect,'mic_frame':frame}).eq('id',widget.room['id']).eq('owner_id',uid);await refreshRoom();if(mounted)setState((){});}catch(e){notice(e.toString(),isError:true);}}
     name.dispose();description.dispose();welcome.dispose();announcement.dispose();
   }
+  Future<void> toggleRoomMicLock() async{
+    final next=widget.room['mic_locked']!=true;
+    try{
+      await Supabase.instance.client.rpc('set_room_mic_lock',params:{'p_room_id':widget.room['id'],'p_locked':next});
+      await refreshRoom();
+      notice(next?tr('تم قفل المايكات.','Room microphones locked.'):tr('تم فتح المايكات.','Room microphones unlocked.'));
+    }catch(e){notice(e.toString(),isError:true);}
+  }
+  Future<int?> chooseKickDuration() async{
+    final choice=await showDialog<int>(context:context,builder:(ctx)=>AlertDialog(
+      backgroundColor:_panel,
+      title:Text(tr('مدة الطرد','Kick duration')),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        ListTile(title:Text(tr('5 دقائق','5 minutes')),onTap:()=>Navigator.pop(ctx,5)),
+        ListTile(title:Text(tr('10 دقائق','10 minutes')),onTap:()=>Navigator.pop(ctx,10)),
+        ListTile(title:Text(tr('ساعة واحدة','1 hour')),onTap:()=>Navigator.pop(ctx,60)),
+        ListTile(title:Text(tr('24 ساعة','24 hours')),onTap:()=>Navigator.pop(ctx,1440)),
+        ListTile(title:Text(tr('دائم','Permanent')),leading:const Icon(Icons.block,color:_gold),onTap:()=>Navigator.pop(ctx,-1)),
+      ]),
+    ));
+    if(choice==null)return null;
+    return choice==-1?-1:choice;
+  }
+  Future<void> moderateMember(String memberId,String action,{int? duration}) async{
+    try{
+      await Supabase.instance.client.rpc('moderate_room_member',params:{
+        'p_room_id':widget.room['id'],'p_user_id':memberId,'p_action':action,
+        'p_duration_minutes':duration,'p_reason':'Room moderation',
+      });
+      await refreshRoom();
+      notice(action=='kick'?tr('تم إخراج العضو من الروم.','Member removed from room.'):
+        action=='mute'?tr('تم كتم العضو إدارياً.','Member muted by room staff.'):
+        action=='unmute'?tr('تم إلغاء الكتم الإداري.','Room mute lifted.'):
+        tr('تم إنزال العضو من المايك.','Member removed from microphone.'));
+    }catch(e){notice(e.toString(),isError:true);}
+  }
   Future<void> manageMembers() async{
     await refreshRoom();
     if(!mounted)return;
     final members=List<Map<String,dynamic>>.from(widget.room['members'] as List? ?? const []);
-    await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(ctx)=>SafeArea(child:Padding(padding:const EdgeInsets.all(16),child:Column(mainAxisSize:MainAxisSize.min,children:[
-      Text(tr('إدارة أعضاء الغرفة','Manage room members'),style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
-      const SizedBox(height:12),
-      if(members.isEmpty)Text(tr('لا يوجد أعضاء حالياً.','No members yet.')),
-      ...members.map((m){final profile=m['profile'] as Map<String,dynamic>?;final memberId=m['user_id'].toString();final memberName=(profile?['display_name']??'Member').toString();final role=(m['member_role']??'listener').toString();return ListTile(title:Text(memberName),subtitle:Text(role,style:const TextStyle(color:_muted)),trailing:PopupMenuButton<String>(onSelected:(action)async{
-        try{
-          if(action=='remove'){await Supabase.instance.client.rpc('remove_room_member',params:{'p_room_id':widget.room['id'],'p_user_id':memberId});}
-          else if(action=='speaker'){final used=members.map((x)=>x['seat_number']).whereType<int>().toSet();int? free;for(var i=1;i<=micCount;i++){if(!used.contains(i)){free=i;break;}}if(free==null){notice(tr('كل مقاعد المايك مشغولة.','All microphone seats are occupied.'));return;}await data.updateRoomMember(widget.room['id'],memberId,role:'speaker',seatNumber:free);}
-          else if(action=='moderator'){await data.updateRoomMember(widget.room['id'],memberId,role:'moderator');}
-          else if(action=='assistant'){await data.updateRoomMember(widget.room['id'],memberId,role:'assistant');}
-          else if(action=='listener'){await data.updateRoomMember(widget.room['id'],memberId,role:'listener');}
-          else if(action=='mute'){await Supabase.instance.client.rpc('set_room_member_controls',params:{'p_room_id':widget.room['id'],'p_user_id':memberId,'p_can_chat':m['can_chat']!=false,'p_is_muted':true,'p_banned':false});}
-          else if(action=='unmute'){await Supabase.instance.client.rpc('set_room_member_controls',params:{'p_room_id':widget.room['id'],'p_user_id':memberId,'p_can_chat':m['can_chat']!=false,'p_is_muted':false,'p_banned':false});}
-          else if(action=='block_chat'){await Supabase.instance.client.rpc('set_room_member_controls',params:{'p_room_id':widget.room['id'],'p_user_id':memberId,'p_can_chat':false,'p_is_muted':m['is_muted']==true,'p_banned':false});}
-          else if(action=='allow_chat'){await Supabase.instance.client.rpc('set_room_member_controls',params:{'p_room_id':widget.room['id'],'p_user_id':memberId,'p_can_chat':true,'p_is_muted':m['is_muted']==true,'p_banned':false});}
-          else if(action=='ban'){await Supabase.instance.client.rpc('set_room_member_controls',params:{'p_room_id':widget.room['id'],'p_user_id':memberId,'p_can_chat':false,'p_is_muted':true,'p_banned':true});}
-          await refreshRoom();if(mounted){Navigator.pop(ctx);manageMembers();}
-        }catch(e){notice(e.toString(),isError:true);}
-      },itemBuilder:(_)=>[if(widget.isOwner)PopupMenuItem(value:'speaker',child:Text(tr('منح المايك','Make speaker'))),if(widget.isOwner)PopupMenuItem(value:'moderator',child:Text(tr('تعيين مشرف','Make moderator'))),if(widget.isOwner)PopupMenuItem(value:'assistant',child:Text(tr('تعيين مساعد','Make assistant'))),if(widget.isOwner)PopupMenuItem(value:'listener',child:Text(tr('إزالة صلاحية المايك','Remove speaker role'))),PopupMenuItem(value:'mute',child:Text(tr('كتم العضو','Mute member'))),PopupMenuItem(value:'unmute',child:Text(tr('إلغاء كتم العضو','Unmute member'))),PopupMenuItem(value:'block_chat',child:Text(tr('منع الكتابة','Block chat'))),PopupMenuItem(value:'allow_chat',child:Text(tr('السماح بالكتابة','Allow chat'))),PopupMenuItem(value:'ban',child:Text(tr('حظر من الروم','Ban from room'),style:TextStyle(color:Theme.of(ctx).colorScheme.error))),PopupMenuItem(value:'remove',child:Text(tr('إزالة من الغرفة','Remove member'),style:TextStyle(color:Theme.of(ctx).colorScheme.error)))]));}),
-      const SizedBox(height:8),TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close')))
-    ]))));
+    await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(ctx)=>SafeArea(child:Padding(
+      padding:const EdgeInsets.all(16),
+      child:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text(tr('إدارة أعضاء الغرفة','Manage room members'),style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
+        const SizedBox(height:12),
+        if(members.isEmpty)Text(tr('لا يوجد أعضاء حالياً.','No members yet.')),
+        ...members.where((m)=>m['user_id']!=uid).map((m){
+          final profile=m['profile'] as Map<String,dynamic>?;
+          final memberId=m['user_id'].toString();
+          final memberName=(profile?['display_name']??'Member').toString();
+          final staff=(m['staff_role']??'member').toString();
+          final seat=m['seat_number'];
+          return ListTile(
+            leading:CircleAvatar(backgroundImage:(profile?['avatar_url']??'').toString().isNotEmpty?NetworkImage(profile!['avatar_url']):null,child:(profile?['avatar_url']??'').toString().isEmpty?const Icon(Icons.person):null),
+            title:Text(memberName),
+            subtitle:Text('${staff} • ${seat==null?tr('مستمع','Listener'):tr('على المايك','On mic')}',style:const TextStyle(color:_muted,fontSize:11)),
+            trailing:PopupMenuButton<String>(
+              onSelected:(action)async{
+                Navigator.pop(ctx);
+                if(action=='assistant'||action=='moderator'||action=='member'){
+                  try{
+                    await Supabase.instance.client.rpc('set_room_staff_role',params:{
+                      'p_room_id':widget.room['id'],'p_user_id':memberId,'p_staff_role':action,
+                    });
+                    await refreshRoom();
+                    notice(tr('تم تحديث رتبة العضو.','Member role updated.'));
+                  }catch(e){notice(e.toString(),isError:true);}
+                }else if(action=='mute'||action=='unmute'||action=='remove_mic'){
+                  await moderateMember(memberId,action);
+                }else if(action=='kick'){
+                  final duration=await chooseKickDuration();
+                  if(duration!=null)await moderateMember(memberId,'kick',duration:duration==-1?null:duration);
+                }else if(action=='speaker'){
+                  final used=members.map((x)=>x['seat_number']).whereType<int>().toSet();
+                  int? free;for(var i=1;i<=micCount;i++){if(!used.contains(i)){free=i;break;}}
+                  if(free==null){notice(tr('كل مقاعد المايك مشغولة.','All microphone seats are occupied.'));return;}
+                  try{await data.updateRoomMember(widget.room['id'],memberId,role:'speaker',seatNumber:free);await refreshRoom();}
+                  catch(e){notice(e.toString(),isError:true);}
+                }
+              },
+              itemBuilder:(_){
+                final items=<PopupMenuEntry<String>>[];
+                if(widget.isOwner){
+                  if(staff!='assistant')items.add(PopupMenuItem(value:'assistant',child:Text(tr('تعيين مساعد','Make assistant'))));
+                  if(staff!='moderator')items.add(PopupMenuItem(value:'moderator',child:Text(tr('تعيين مشرف','Make moderator'))));
+                  if(staff!='member')items.add(PopupMenuItem(value:'member',child:Text(tr('إزالة رتبة الإشراف','Remove staff role'))));
+                }else if(myStaffRole=='assistant'&&staff=='member'){
+                  items.add(PopupMenuItem(value:'moderator',child:Text(tr('تعيين مشرف','Make moderator'))));
+                }
+                if(seat!=null)items.add(PopupMenuItem(value:'remove_mic',child:Text(tr('إنزال من المايك','Remove from mic'))));
+                if(staff=='member'){
+                  items.add(PopupMenuItem(value:m['admin_muted']==true?'unmute':'mute',child:Text(m['admin_muted']==true?tr('إلغاء الكتم الإداري','Unmute member'):tr('كتم العضو','Mute member'))));
+                  items.add(PopupMenuItem(value:'kick',child:Text(tr('طرد مع تحديد المدة','Kick with duration'),style:TextStyle(color:Theme.of(ctx).colorScheme.error))));
+                  if(seat==null)items.add(PopupMenuItem(value:'speaker',child:Text(tr('منح المايك','Give microphone'))));
+                }
+                return items;
+              },
+            ),
+          );
+        }),
+        const SizedBox(height:8),
+        TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close')))
+      ]),
+    )));
   }
   Future<void> takeSeat(int n) async{
+    if(widget.room['mic_locked']==true&&myStaffRole=='member'){notice(tr('المايكات مقفلة حالياً.','Room microphones are locked.'),isError:true);return;}
     if(busy)return;setState(()=>busy=true);
     try{await Supabase.instance.client.rpc('take_room_seat',params:{'p_room_id':widget.room['id'],'p_seat_number':n});await refreshRoom();await connectAudio(enableMic:true);await data.setRoomMicMuted(widget.room['id'],false);if(audioError==null)notice(tr('تم حجز المقعد وتشغيل المايك.','Seat reserved and microphone enabled.'));}
     catch(e){notice(tr('المقعد غير متاح أو محجوز.','Seat unavailable or already taken.'),isError:true);}
@@ -393,8 +504,21 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       await loadRoomPoints();
     }catch(e){notice(e.toString(),isError:true);}
   }
-  Future<void> toggleMic() async{if(micOn){try{await VoiceAudioService.instance.setMicrophoneEnabled(false);await data.setRoomMicMuted(widget.room['id'],true);if(mounted)setState(()=>micOn=false);}catch(e){notice(e.toString(),isError:true);}}else{await connectAudio(enableMic:true);if(audioError!=null)notice(audioError!,isError:true);else{await data.setRoomMicMuted(widget.room['id'],false);}}}
-  Future<void> leave() async{try{await VoiceAudioService.instance.disconnect();await data.leaveRoom(widget.room['id']);}catch(_){}if(mounted)Navigator.pop(context);}
+  Future<void> toggleMic() async{
+    if(!canUseMic&&!micOn){notice(tr('المايك مقفل من إدارة الروم.','Your microphone is locked by room staff.'),isError:true);return;}
+    if(micOn){
+      try{await VoiceAudioService.instance.setMicrophoneEnabled(false);await data.setRoomMicMuted(widget.room['id'],true);if(mounted)setState(()=>micOn=false);}
+      catch(e){notice(e.toString(),isError:true);}
+    }else{
+      await connectAudio(enableMic:true);
+      if(audioError!=null)notice(audioError!,isError:true);
+      else{
+        try{await data.setRoomMicMuted(widget.room['id'],false);}
+        catch(e){await VoiceAudioService.instance.setMicrophoneEnabled(false);if(mounted)setState(()=>micOn=false);notice(e.toString(),isError:true);}
+      }
+    }
+  }
+  Future<void> leave() async{_didLeave=true;try{await VoiceAudioService.instance.disconnect();await data.leaveRoom(widget.room['id']);}catch(_){}if(mounted)Navigator.pop(context);}
   void notice(String s,{bool isError=false}){if(mounted){final errorColor=Theme.of(context).colorScheme.error;ScaffoldMessenger.of(context).showSnackBar(SnackBar(backgroundColor:isError?errorColor:null,content:Text(s)));}}
   @override
   Widget build(BuildContext context) {
@@ -430,6 +554,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         onSettings: manageSettings,
         onManageMembers: manageMembers,
         onLeave: leave,
+        onToggleMicLock: toggleRoomMicLock,
       ),
     );
   }
