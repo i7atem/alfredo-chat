@@ -46,7 +46,7 @@ abstract final class AppTheme {
       brightness: Brightness.dark,
       primary: AlfredoTokens.primary,
       onPrimary: Colors.white,
-      secondary: Color(0xFF35D7C0),
+      secondary: AlfredoTokens.gold,
       onSecondary: Color(0xFF06201D),
       error: AlfredoTokens.errorDark,
       onError: Color(0xFF2B0808),
@@ -77,8 +77,8 @@ abstract final class AppTheme {
       onError: Colors.white,
       surface: AlfredoTokens.lightSurface,
       onSurface: AlfredoTokens.lightText,
-      surfaceContainerHighest: Color(0xFFE8EFED),
-      outline: Color(0xFFB7C5C2),
+      surfaceContainerHighest: Color(0xFFECE5F5),
+      outline: Color(0xFFC9B4E2),
     );
 
     return _base(
