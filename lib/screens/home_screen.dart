@@ -262,7 +262,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     english:en,accountName:account,profile:profile??const <String,dynamic>{},
     progress:progress,followers:followers,following:followingCount,role:role,
     onEdit:()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>EditProfileScreen(english:en)));if(mounted)await loadAll();},
-    onAssets:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AssetsScreen(english:en))),
+    onAssets:()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>AssetsScreen(english:en)));if(mounted)await loadAll();},
     onSupport:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en,showSupport:true))),
     onVip:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en))),
     onNotifications:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en))),
