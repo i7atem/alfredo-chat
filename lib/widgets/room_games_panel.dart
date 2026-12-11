@@ -227,7 +227,7 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
       backgroundColor:const Color(0xFF090316),appBar:AppBar(backgroundColor:const Color(0xFF170A2E),title:Text(tr('طاولة اللعبة','Game table'))),
       body:StreamBuilder<List<Map<String,dynamic>>>(stream:gs,builder:(context,g){
         if(!g.hasData||g.data!.isEmpty)return const Center(child:CircularProgressIndicator(color:_gold));
-        final game=g.data!.first;final type=game['game_type'].toString();final state=Map<String,dynamic>.from(game['state'] as Map???const {});
+        final game=g.data!.first;final type=game['game_type'].toString();final state=Map<String,dynamic>.from(game['state'] as Map? ?? const {});
         final status=game['status'].toString();final turn=(game['current_turn'] as num?)?.toInt()??0;
         return StreamBuilder<List<Map<String,dynamic>>>(stream:ps,builder:(context,p){
           final players=[...(p.data??const <Map<String,dynamic>>[])]..sort((a,b)=>(a['seat_no'] as num).compareTo(b['seat_no'] as num));
