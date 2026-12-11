@@ -562,8 +562,12 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
                   final used=members.map((x)=>x['seat_number']).whereType<int>().toSet();
                   int? free;for(var i=1;i<=micCount;i++){if(!used.contains(i)){free=i;break;}}
                   if(free==null){notice(tr('كل مقاعد المايك مشغولة.','All microphone seats are occupied.'));return;}
-                  try{await data.updateRoomMember(widget.room['id'],memberId,role:'speaker',seatNumber:free);await refreshRoom();}
-                  catch(e){notice(e.toString(),isError:true);}
+                  try{
+                    await Supabase.instance.client.functions.invoke('livekit-room-control',body:{
+                      'room_id':widget.room['id'],'user_id':memberId,'action':'assign_mic','seat_number':free,
+                    });
+                    await refreshRoom();
+                  }catch(e){notice(e.toString(),isError:true);}
                 }
               },
               itemBuilder:(_){
