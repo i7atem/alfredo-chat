@@ -17,13 +17,16 @@ Future<void> main() async {
   runApp(const AlfredoChatApp());
 }
 
-final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();\n\nclass AlfredoChatApp extends StatelessWidget {
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+
+class AlfredoChatApp extends StatelessWidget {
   const AlfredoChatApp({super.key});
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
     valueListenable: appThemeMode,
     builder: (context, mode, _) => MaterialApp(
-    debugShowCheckedModeBanner: false,\n    navigatorKey: navigatorKey,
+    debugShowCheckedModeBanner: false,
+    navigatorKey: navigatorKey,
     title: 'ALFREDO CHAT',
     localizationsDelegates: const [
       AppLocalizations.delegate,
@@ -35,7 +38,14 @@ final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();\n\nc
     themeMode: mode,
     theme: AppTheme.light,
     darkTheme: AppTheme.dark,
-    home: AlfredoSplashScreen(onFinished: () {\n      // Preserve the existing authentication flow after the branded launch.\n      navigatorKey.currentState?.pushReplacement(\n        MaterialPageRoute(builder: (_) => const WelcomeScreen()),\n      );\n    }),
+    home: AlfredoSplashScreen(
+      onFinished: () {
+        // Preserve the existing authentication flow after the branded launch.
+        navigatorKey.currentState?.pushReplacement(
+          MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+        );
+      },
+    ),
   ));
 }
 
