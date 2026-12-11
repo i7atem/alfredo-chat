@@ -155,7 +155,7 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
 
   Map<String,dynamic> initial(String type,List<String> ids){
     if(type=='ludo')return {'players':ids.map((id)=>{'user_id':id,'tokens':[-1,-1,-1,-1]}).toList(),'dice':null,'winner':null};
-    if(type=='jackaroo'){final deck=List<int>.generate(52,(i)=>(i%13)+1)..shuffle(random);return {'players':ids.map((id)=>{'user_id':id,'marbles':[-1,-1,-1,-1],'hand':<int>[]}).toList(),'deck':deck,'card':null,'winner':null};}
+    if(type=='jackaroo'){final deck=List<int>.generate(52,(i)=>(i%13)+1)..shuffle(random);return {'players':ids.map((id)=>{'user_id':id,'marbles':[-1,-1,-1,-1],'hand':<int>[]}).toList(),'deck':deck,'discard':<int>[],'card':null,'drawn':false,'winner':null};}
     final deck=unoDeck()..shuffle(random);final hands=<String,dynamic>{};
     for(final id in ids){hands[id]=List<String>.generate(7,(_)=>deck.removeLast());}
     final first=deck.removeLast();
@@ -199,10 +199,27 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
   }
 
   Future<void> drawJack(Map<String,dynamic> state,int turn)async{
-    final deck=List<int>.from(state['deck'] as List);if(deck.isEmpty)return;
+    if(state['drawn']==true)return;
+    final deck=List<int>.from(state['deck'] as List);final discard=List<int>.from(state['discard'] as List);
+    if(deck.isEmpty){if(discard.isEmpty)return;deck.addAll(discard);deck.shuffle(random);discard.clear();}
     final ps=List<Map<String,dynamic>>.from((state['players'] as List).map((p)=>Map<String,dynamic>.from(p)));
     final me=ps.indexWhere((p)=>p['user_id']==widget.userId);final hand=List<int>.from(ps[me]['hand'] as List)..add(deck.removeLast());ps[me]['hand']=hand;
-    await submit({...state,'players':ps,'deck':deck,'card':hand.last},turn);
+    await submit({...state,'players':ps,'deck':deck,'discard':discard,'card':null,'drawn':true},turn);
+  }
+
+  Future<void> selectJackCard(Map<String,dynamic> state,int turn,int card)async{
+    final ps=List<Map<String,dynamic>>.from((state['players'] as List).map((p)=>Map<String,dynamic>.from(p)));
+    final me=ps.indexWhere((p)=>p['user_id']==widget.userId);
+    if(!(ps[me]['hand'] as List).contains(card))return;
+    await submit({...state,'card':card},turn);
+  }
+
+  Future<void> passJack(Map<String,dynamic> state,int turn,Map<String,dynamic> game)async{
+    final card=(state['card'] as num?)?.toInt();if(card==null)return;
+    final ps=List<Map<String,dynamic>>.from((state['players'] as List).map((p)=>Map<String,dynamic>.from(p)));
+    final me=ps.indexWhere((p)=>p['user_id']==widget.userId);final hand=List<int>.from(ps[me]['hand'] as List)..remove(card);ps[me]['hand']=hand;
+    final discard=List<int>.from(state['discard'] as List)..add(card);
+    await submit({...state,'players':ps,'discard':discard,'card':null,'drawn':false},next(game,turn));
   }
   Future<List<int>?> _chooseJackarooSplit(List<int> marbles,int firstToken)async{
     final available=List.generate(4,(i)=>i).where((i)=>i!=firstToken&&marbles[i]>=0&&marbles[i]<52).toList();
@@ -253,7 +270,8 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
       ms[token]=pos;ps[me]['marbles']=ms;
     }
     final hand=List<int>.from(ps[me]['hand'] as List)..remove(card);ps[me]['hand']=hand;
-    final won=ms.every((p)=>p>=57);await submit({...state,'players':ps,'card':null,'winner':won?widget.userId:null},won?turn:next(game,turn),status:won?'finished':'playing');
+    final discard=List<int>.from(state['discard'] as List)..add(card);
+    final won=ms.every((p)=>p>=57);await submit({...state,'players':ps,'discard':discard,'card':null,'drawn':false,'winner':won?widget.userId:null},won?turn:next(game,turn),status:won?'finished':'playing');
   }
   Future<void> drawUno(Map<String,dynamic> state,int turn,Map<String,dynamic> game)async{
     final deck=List<String>.from(state['deck'] as List);final discard=List<String>.from(state['discard'] as List);
@@ -345,9 +363,19 @@ class _RoomGameScreenState extends State<_RoomGameScreen> {
   }
   Widget _jack(Map<String,dynamic> s,int turn,bool mine,Map<String,dynamic> game){
     final ps=List<Map<String,dynamic>>.from((s['players'] as List).map((x)=>Map<String,dynamic>.from(x)));final me=ps.indexWhere((x)=>x['user_id']==widget.userId);if(me<0)return const SizedBox.shrink();final card=(s['card'] as num?)?.toInt();
-    return panel([Text(tr('جاكارو: أوراقك وأحجارك','Jackaroo: cards and marbles'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),Text(tr('الأحجار: ','Marbles: ')+(ps[me]['marbles'] as List).join(' • '),style:const TextStyle(color:Colors.white)),Text(tr('الورقة: ','Card: ')+(card?.toString()??'—'),style:const TextStyle(color:Colors.white70)),
-      if(mine&&card==null)FilledButton(onPressed:run(()=>drawJack(s,turn)),child:Text(tr('اسحب ورقة','Draw card'))),
-      if(mine&&card!=null)Wrap(spacing:6,children:List.generate(4,(i)=>ActionChip(label:Text((i+1).toString()),onPressed:run(()=>moveJack(s,turn,i,game)),backgroundColor:_gold.withOpacity(.2),labelStyle:const TextStyle(color:Colors.white)))),
+    final hand=List<int>.from(ps[me]['hand'] as List);final drawn=s['drawn']==true;
+    return panel([Text(tr('جاكارو: أوراقك وأحجارك','Jackaroo: cards and marbles'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),Text(tr('أحجارك: ','Your marbles: ')+(ps[me]['marbles'] as List).join(' • '),style:const TextStyle(color:Colors.white)),
+      if(mine&&card==null)...[
+        Text(tr('أوراقك:','Your cards:'),style:const TextStyle(color:Colors.white70)),
+        Wrap(spacing:6,children:hand.map((v)=>ActionChip(label:Text(v.toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),onPressed:drawn?run(()=>selectJackCard(s,turn,v)):null,backgroundColor:_gold.withOpacity(.2))).toList()),
+        if(!drawn)FilledButton(onPressed:run(()=>drawJack(s,turn)),child:Text(tr('اسحب ورقة','Draw card'))),
+        if(drawn)Text(tr('اختار ورقة من يدك حتى تنفذ الحركة.','Choose a card from your hand to play.'),style:const TextStyle(color:Colors.white54,fontSize:11)),
+      ],
+      if(mine&&card!=null)...[
+        Text(tr('الورقة المختارة: $card','Selected card: $card'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),
+        Wrap(spacing:6,children:List.generate(4,(i)=>ActionChip(label:Text((i+1).toString()),onPressed:run(()=>moveJack(s,turn,i,game)),backgroundColor:_gold.withOpacity(.2),labelStyle:const TextStyle(color:Colors.white)))),
+        TextButton(onPressed:run(()=>passJack(s,turn,game)),child:Text(tr('تخلص من الورقة ومرّر الدور','Discard card and pass turn'))),
+      ],
     ]);
   }
   Widget _uno(Map<String,dynamic> s,int turn,bool mine,Map<String,dynamic> game){
