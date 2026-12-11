@@ -7,6 +7,8 @@ abstract final class HomeVisualTokens {
   static const midnightTop = Color(0xFF2E1065);
   static const midnightBottom = AlfredoTokens.background;
   static const lightBackground = AlfredoTokens.lightBackground;
+  static const surface = AlfredoTokens.surface;
+  static const surfaceElevated = AlfredoTokens.surfaceElevated;
   static const darkGlass = Color(0xD9220F45);
   static const lightGlass = Color(0xEFFFFFFF);
   static const violet = AlfredoTokens.primary;
