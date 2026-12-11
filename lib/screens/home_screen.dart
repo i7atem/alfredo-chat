@@ -593,7 +593,25 @@ class _ChatScreenState extends State<ChatScreen>{
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('حظر هذا العضو؟','Block this member?')),content:Text(tr('لن يتمكن أي منكما من بدء مراسلة جديدة.','Neither of you will be able to start a new chat.')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حظر','Block')))]));
     if(ok==true){try{await data.blockMember(widget.person['user_id'].toString());if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم حظر العضو.','Member blocked.'))));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
   }
-  Future<void> reportUser()async{final c=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('الإبلاغ عن العضو','Report member')),content:TextField(controller:c,maxLines:3,decoration:InputDecoration(hintText:tr('اكتب سبب البلاغ','Describe the issue'))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إرسال','Submit')))]));if(ok==true&&c.text.trim().length>=3){try{await Supabase.instance.client.from('user_reports').insert({'reporter_id':data.userId,'target_user_id':widget.person['user_id'],'reason':c.text.trim()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم إرسال البلاغ.','Report submitted.'))));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}c.dispose();}
+  Future<void> reportUser()async{
+    final c=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      backgroundColor:_panel,title:Text(tr('الإبلاغ عن العضو','Report member')),
+      content:TextField(controller:c,maxLines:3,decoration:InputDecoration(hintText:tr('اكتب سبب البلاغ','Describe the issue'))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إرسال','Submit')))],
+    ));
+    if(ok==true){
+      if(c.text.trim().length<3){
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('اكتب سبباً واضحاً للبلاغ.','Please provide a clear report reason.'))));
+      }else{
+        try{
+          await Supabase.instance.client.from('user_reports').insert({'reporter_id':data.userId,'target_user_id':widget.person['user_id'],'reason':c.text.trim()});
+          if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم إرسال البلاغ.','Report submitted.'))));
+        }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+      }
+    }
+    c.dispose();
+  }
   Future<void> send()async{
     final text=input.text.trim();
     if(text.isEmpty||sending)return;
@@ -651,7 +669,16 @@ class _AdminScreenState extends State<AdminScreen>{
  Future<void> changeRole(Map<String,dynamic> m,String role)async{try{await Supabase.instance.client.rpc('set_member_role',params:{'p_user_id':m['user_id'],'p_role':role});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
  Future<void> changeReport(Map<String,dynamic> r,String status)async{try{await Supabase.instance.client.from('user_reports').update({'status':status,'resolved_at':status=='resolved'||status=='dismissed'?DateTime.now().toUtc().toIso8601String():null}).eq('id',r['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
  Future<void> changeRoom(Map<String,dynamic> room,String status)async{try{await Supabase.instance.client.from('rooms').update({'status':status}).eq('id',room['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
- Future<void> deleteRoom(Map<String,dynamic> room)async{try{await Supabase.instance.client.from('rooms').delete().eq('id',room['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+ Future<void> deleteRoom(Map<String,dynamic> room)async{
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+   backgroundColor:_panel,title:Text(tr('حذف الغرفة؟','Delete room?')),
+   content:Text(tr('سيتم حذف غرفة ','This will delete room ')+(room['name']??'').toString()+tr(' نهائياً.',' permanently.')),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:Colors.red),child:Text(tr('حذف','Delete')))],
+  ));
+  if(ok!=true)return;
+  try{await Supabase.instance.client.from('rooms').delete().eq('id',room['id']);await load();}
+  catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
  Future<void> addGift()async{
   final n=TextEditingController(),p=TextEditingController();
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('إضافة هدية','Add gift')),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:n,decoration:InputDecoration(labelText:tr('اسم الهدية','Gift name'))),TextField(controller:p,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('السعر بالعملات','Price in coins')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إضافة','Add')))]));
