@@ -73,7 +73,13 @@ class _CommunityScreenState extends State<CommunityScreen> {
   ]));
   Widget _post(Map<String,dynamic> p){
     final author=p['author'] as Map<String,dynamic>?;final liked=p['liked_by_me']==true;
-    return Card(margin:const EdgeInsets.only(bottom:12),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18)),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    final backgroundKey=(p['background_key']??'none').toString();
+    final cardColor=switch(backgroundKey){
+      'gold_post'=>const Color(0xFF342719),
+      'purple_post'=>const Color(0xFF2B1B3B),
+      _=>Theme.of(context).colorScheme.surface,
+    };
+    return Card(color:cardColor,margin:const EdgeInsets.only(bottom:12),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(18)),child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[CircleAvatar(backgroundImage:author?['avatar_url']!=null?NetworkImage(author!['avatar_url']):null,child:author?['avatar_url']==null?const Icon(Icons.person):null),const SizedBox(width:9),Expanded(child:Text((author?['display_name']??'Member').toString(),style:const TextStyle(fontWeight:FontWeight.bold))),if(p['is_pinned']==true)const Icon(Icons.push_pin,color:AlfredoTokens.gold),if(p['author_id']==data.userId)PopupMenuButton<String>(onSelected:(v)async{await data.setPostPinned(p['id'].toString(),v=='pin');load();},itemBuilder:(_)=>[PopupMenuItem(value:p['is_pinned']==true?'unpin':'pin',child:Text(p['is_pinned']==true?tr('إلغاء التثبيت','Unpin'):tr('تثبيت في الملف','Pin to profile')))],icon:const Icon(Icons.more_vert))]),
       if((p['body']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Text(p['body'].toString())),
       if((p['media_url']??'').toString().isNotEmpty)ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(p['media_url'].toString(),fit:BoxFit.cover,width:double.infinity)),
