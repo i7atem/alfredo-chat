@@ -594,7 +594,22 @@ class _ChatScreenState extends State<ChatScreen>{
     if(ok==true){try{await data.blockMember(widget.person['user_id'].toString());if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم حظر العضو.','Member blocked.'))));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
   }
   Future<void> reportUser()async{final c=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('الإبلاغ عن العضو','Report member')),content:TextField(controller:c,maxLines:3,decoration:InputDecoration(hintText:tr('اكتب سبب البلاغ','Describe the issue'))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إرسال','Submit')))]));if(ok==true&&c.text.trim().length>=3){try{await Supabase.instance.client.from('user_reports').insert({'reporter_id':data.userId,'target_user_id':widget.person['user_id'],'reason':c.text.trim()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم إرسال البلاغ.','Report submitted.'))));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}c.dispose();}
-  Future<void> send()async{if(input.text.trim().isEmpty||sending)return;final text=input.text;input.clear();setState(()=>sending=true);try{await data.sendMessage(widget.conversationId,text);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>sending=false);}}
+  Future<void> send()async{
+    final text=input.text.trim();
+    if(text.isEmpty||sending)return;
+    input.clear();
+    setState(()=>sending=true);
+    try{
+      await data.sendMessage(widget.conversationId,text);
+    }catch(e){
+      if(mounted){
+        input.text=text;
+        input.selection=TextSelection.collapsed(offset:text.length);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر إرسال الرسالة. احتفظت بالنص حتى تعيد المحاولة.','Message failed to send. Your text has been restored so you can retry.'))));
+      }
+      debugPrint('Chat message send failed: $e');
+    }finally{if(mounted)setState(()=>sending=false);}
+  }
   @override Widget build(BuildContext context){
     final uid=Supabase.instance.client.auth.currentUser!.id;
     return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text((widget.person['display_name']??'Member').toString()),actions:[IconButton(onPressed:blockUser,tooltip:tr('حظر','Block'),icon:const Icon(Icons.block,color:_gold)),IconButton(onPressed:reportUser,tooltip:tr('إبلاغ','Report'),icon:const Icon(Icons.flag_outlined,color:_gold))]),body:Column(children:[
@@ -640,10 +655,21 @@ class _AdminScreenState extends State<AdminScreen>{
  Future<void> addGift()async{
   final n=TextEditingController(),p=TextEditingController();
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('إضافة هدية','Add gift')),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:n,decoration:InputDecoration(labelText:tr('اسم الهدية','Gift name'))),TextField(controller:p,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('السعر بالعملات','Price in coins')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إضافة','Add')))]));
-  if(ok==true){try{await Supabase.instance.client.from('gifts').insert({'name':n.text.trim(),'coin_price':int.parse(p.text),'sort_order':gifts.length+1,'is_active':true});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  if(ok==true){
+   final name=n.text.trim();final price=int.tryParse(p.text.trim());
+   if(name.length<2||price==null||price<=0){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('أدخل اسماً من حرفين وسعراً أكبر من صفر.','Enter a name of at least two characters and a price greater than zero.'))));
+   }else{
+    try{await Supabase.instance.client.from('gifts').insert({'name':name,'coin_price':price,'sort_order':gifts.length+1,'is_active':true});await load();}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+   }
+  }
   n.dispose();p.dispose();
  }
- Future<void> toggleGift(Map<String,dynamic> g)async{await Supabase.instance.client.from('gifts').update({'is_active':!(g['is_active']==true)}).eq('id',g['id']);await load();}
+ Future<void> toggleGift(Map<String,dynamic> g)async{
+  try{await Supabase.instance.client.from('gifts').update({'is_active':!(g['is_active']==true)}).eq('id',g['id']);await load();}
+  catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
  Future<void> editStoreItem(Map<String,dynamic> item)async{
   final price=TextEditingController(text:item['coin_price']?.toString()??'');
   var active=item['is_active']==true;
