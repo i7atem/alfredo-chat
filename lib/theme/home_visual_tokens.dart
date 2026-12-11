@@ -8,9 +8,9 @@ abstract final class HomeVisualTokens {
   static const lightBackground = Color(0xFFF6F3FF);
   static const darkGlass = Color(0xB30D0718);
   static const lightGlass = Color(0xEFFFFFFF);
-  static const pink = Color(0xFF8B45D6);
-  static const orange = Color(0xFFE6B85C);
-  static const turquoise = Color(0xFFFFD978);
+  static const violet = Color(0xFF8B45D6);
+  static const amber = Color(0xFFE6B85C);
+  static const statusGold = Color(0xFFFFD978);
   static const gold = Color(0xFFFFD978);
   static const error = Color(0xFFE5484D);
   static const ink = Color(0xFFF8F5FF);
