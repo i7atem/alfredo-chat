@@ -87,7 +87,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
   @override
   Widget build(BuildContext context) {
     final allRooms = shownRooms;
-    final rooms = selectedCountryCode == 'ALL' ? allRooms : allRooms.where((r) => (r['country_code'] ?? r['country'] ?? '').toString().toUpperCase() == selectedCountryCode).toList();
+    final rooms = selectedCountryCode == 'ALL' ? allRooms : allRooms.where((r) => ((r['owner'] as Map?)?['country_iso'] ?? r['country_iso'] ?? '').toString().toUpperCase() == selectedCountryCode).toList();
     final people = shownPeople;
     return Stack(
       children: [
