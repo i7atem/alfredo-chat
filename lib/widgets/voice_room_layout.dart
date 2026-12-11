@@ -67,9 +67,9 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with TickerProviderSt
     _knownMemberIds=widget.members.map((m)=>m['user_id']?.toString()??'').where((id)=>id.isNotEmpty).toSet();
     _entranceController=AnimationController(vsync:this,duration:const Duration(milliseconds:2600));
     _entranceOpacity=TweenSequence<double>([
-      TweenSequenceItem(tween:Tween(begin:0,end:1).chain(CurveTween(curve:Curves.easeOut)),weight:20),
+      TweenSequenceItem(tween:Tween<double>(begin:0.0,end:1.0).chain(CurveTween(curve:Curves.easeOut)),weight:20),
       TweenSequenceItem(tween:ConstantTween<double>(1.0),weight:60),
-      TweenSequenceItem(tween:Tween(begin:1,end:0).chain(CurveTween(curve:Curves.easeIn)),weight:20),
+      TweenSequenceItem(tween:Tween<double>(begin:1.0,end:0.0).chain(CurveTween(curve:Curves.easeIn)),weight:20),
     ]).animate(_entranceController);
     _entranceSlide=Tween<Offset>(begin:const Offset(0,.22),end:Offset.zero).animate(CurvedAnimation(parent:_entranceController,curve:Curves.easeOutCubic));
   }
@@ -165,8 +165,8 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with TickerProviderSt
                   :(room['entrance_effect']=='entrance_phoenix'||room['entrance_effect']=='purple')
                     ?const [Color(0xFFB78AFF),Color(0xFF54258A),Color(0xFF241047)]
                     :const [Color(0xFF54208B),Color(0xFF210B42)]),
-                borderRadius:BorderRadius.circular(22),border:Border.all(color:_gold,width:1.3),
-                boxShadow:[BoxShadow(color:_gold.withOpacity(.25),blurRadius:24,spreadRadius:2)],
+                borderRadius:BorderRadius.circular(22),border:Border.all(color:AlfredoTokens.gold,width:1.3),
+                boxShadow:[BoxShadow(color:AlfredoTokens.gold.withOpacity(.25),blurRadius:24,spreadRadius:2)],
               ),
               child:Column(mainAxisSize:MainAxisSize.min,children:[
                 Icon(room['entrance_effect']=='entrance_phoenix'?Icons.local_fire_department_rounded:room['entrance_effect']=='entrance_celestial'?Icons.auto_awesome_rounded:Icons.stars_rounded,color:room['entrance_effect']=='entrance_phoenix'||room['entrance_effect']=='entrance_celestial'?const Color(0xFFFFE7A3):Colors.white,size:32),
