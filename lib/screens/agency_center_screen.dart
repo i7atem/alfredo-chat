@@ -1,0 +1,156 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class AgencyCenterScreen extends StatefulWidget {
+  const AgencyCenterScreen({super.key, required this.english});
+  final bool english;
+  @override State<AgencyCenterScreen> createState() => _AgencyCenterScreenState();
+}
+
+class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
+  final db = Supabase.instance.client;
+  final name = TextEditingController();
+  final phone = TextEditingController();
+  bool loading = true, busy = false;
+  Map<String,dynamic>? application, agency, membership;
+  List<Map<String,dynamic>> agencies = [], requests = [], members = [];
+  String? documentPath;
+  String tr(String a,String b)=>widget.english?b:a;
+
+  @override void initState(){super.initState();load();}
+  @override void dispose(){name.dispose();phone.dispose();super.dispose();}
+
+  Future<void> load() async {
+    if(mounted)setState(()=>loading=true);
+    try {
+      final uid=db.auth.currentUser!.id;
+      final a=await db.from('agency_applications').select().eq('applicant_id',uid).order('created_at',ascending:false).limit(1).maybeSingle();
+      final own=await db.from('agencies').select().eq('owner_id',uid).maybeSingle();
+      final m=await db.from('agency_memberships').select().eq('host_id',uid).order('requested_at',ascending:false).limit(1).maybeSingle();
+      final list=List<Map<String,dynamic>>.from(await db.from('agencies').select('id,name,owner_id').eq('status','active').order('name'));
+      List<Map<String,dynamic>> pending=[], active=[];
+      if(own!=null){
+        pending=List<Map<String,dynamic>>.from(await db.from('agency_memberships').select('id,host_id,status,requested_at').eq('agency_id',own['id']).eq('status','pending').order('requested_at'));
+        active=List<Map<String,dynamic>>.from(await db.from('agency_memberships').select('id,host_id,status,requested_at').eq('agency_id',own['id']).eq('status','active').order('requested_at'));
+        final ids={...pending.map((x)=>x['host_id'].toString()),...active.map((x)=>x['host_id'].toString())}.toList();
+        if(ids.isNotEmpty){
+          final people=await db.from('member_directory').select('user_id,user_code,display_name,avatar_url').inFilter('user_id',ids);
+          final byId={for(final p in people)p['user_id'].toString():p};
+          pending=[for(final x in pending){...x,'person':byId[x['host_id'].toString()]}];
+          active=[for(final x in active){...x,'person':byId[x['host_id'].toString()]}];
+        }
+      }
+      if(mounted)setState((){
+        application=a==null?null:Map<String,dynamic>.from(a);
+        agency=own==null?null:Map<String,dynamic>.from(own);
+        membership=m==null?null:Map<String,dynamic>.from(m);
+        agencies=list;requests=pending;members=active;loading=false;
+      });
+    } catch(e){if(mounted){setState(()=>loading=false);_notice(e.toString());}}
+  }
+
+  void _notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
+
+  Future<void> chooseDocument() async {
+    final picked=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:82);
+    if(picked==null)return;
+    setState(()=>busy=true);
+    try{
+      final uid=db.auth.currentUser!.id;
+      final ext=picked.name.contains('.')?picked.name.split('.').last.toLowerCase():'jpg';
+      final path='$uid/identity-${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await db.storage.from('agency-verification-docs').upload(path,File(picked.path),fileOptions:const FileOptions(upsert:false));
+      if(mounted)setState(()=>documentPath=path);
+      _notice(tr('تم اختيار وثيقة الهوية بأمان.','Identity document uploaded securely.'));
+    }catch(e){_notice(e.toString());}finally{if(mounted)setState(()=>busy=false);}
+  }
+
+  Future<void> submitApplication() async {
+    if(name.text.trim().length<2||phone.text.trim().length<7||documentPath==null){_notice(tr('أكمل اسم الوكالة ورقم الجوال وارفع صورة الهوية.','Enter agency name and phone, then upload an ID image.'));return;}
+    setState(()=>busy=true);
+    try{
+      await db.rpc('submit_agency_application',params:{'p_agency_name':name.text.trim(),'p_phone_e164':phone.text.trim(),'p_id_document_path':documentPath});
+      _notice(tr('تم إرسال طلب فتح الوكالة للإدارة.','Agency application sent for admin review.'));
+      await load();
+    }catch(e){_notice(e.toString());}finally{if(mounted)setState(()=>busy=false);}
+  }
+
+  Future<void> requestJoin(String agencyId) async {
+    setState(()=>busy=true);
+    try{await db.rpc('request_agency_membership',params:{'p_agency_id':agencyId});_notice(tr('تم إرسال طلب الانضمام للوكيل.','Membership request sent to the agent.'));await load();}
+    catch(e){_notice(e.toString());}finally{if(mounted)setState(()=>busy=false);}
+  }
+
+  Future<void> decide(Map<String,dynamic> row,bool accept) async {
+    setState(()=>busy=true);
+    try{await db.rpc('decide_agency_membership',params:{'p_membership_id':row['id'],'p_approve':accept});_notice(accept?tr('تم قبول المضيف وإضافته لمحادثة الوكالة.','Host accepted and added to agency chat.'):tr('تم رفض الطلب.','Request declined.'));await load();}
+    catch(e){_notice(e.toString());}finally{if(mounted)setState(()=>busy=false);}
+  }
+
+  Future<void> openChat() async {
+    final chat=await db.from('conversations').select('id').eq('agency_id',agency!['id']).single();
+    if(!mounted)return;
+    await Navigator.push(context,MaterialPageRoute(builder:(_)=>AgencyChatScreen(english:widget.english,conversationId:chat['id'].toString(),agencyName:agency!['name'].toString())));
+  }
+
+  Widget panel(Widget child)=>Container(margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xE61B1030),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x667C3AED))),child:child);
+  Widget heading(String s)=>Padding(padding:const EdgeInsets.only(bottom:10,top:6),child:Text(s,style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.w900,fontSize:16)));
+
+  @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
+    backgroundColor:const Color(0xFF090316),
+    appBar:AppBar(backgroundColor:const Color(0xFF130629),foregroundColor:Colors.white,title:Text(tr('الوكالات','Agencies')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
+    body:loading?const Center(child:CircularProgressIndicator(color:Color(0xFFFFD778))):ListView(padding:const EdgeInsets.all(14),children:[
+      if(agency!=null)...[
+        panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(agency!['name'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:19)),
+          Text(tr('أنت مدير هذه الوكالة','You manage this agency'),style:const TextStyle(color:Colors.white70)),
+          const SizedBox(height:10),
+          FilledButton.icon(onPressed:openChat,icon:const Icon(Icons.forum),label:Text(tr('محادثة الوكالة','Agency group chat'))),
+          Text(tr('طلبات الانضمام','Membership requests'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
+          if(requests.isEmpty)Text(tr('لا توجد طلبات معلقة.','No pending requests.'),style:const TextStyle(color:Colors.white60)),
+          ...requests.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)),trailing:Wrap(children:[IconButton(onPressed:busy?null:()=>decide(r,false),icon:const Icon(Icons.close,color:Colors.redAccent)),IconButton(onPressed:busy?null:()=>decide(r,true),icon:const Icon(Icons.check_circle,color:Colors.greenAccent))]))),
+          const Divider(color:Colors.white24),
+          Text(tr('المضيفون المنضمون','Joined hosts'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
+          ...members.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)))),
+        ])),
+      ] else if(application!=null && application!['status']=='pending') panel(ListTile(leading:const Icon(Icons.hourglass_top,color:Color(0xFFFFD778)),title:Text(tr('طلبك قيد المراجعة','Application under review'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),subtitle:Text(application!['agency_name'].toString(),style:const TextStyle(color:Colors.white70)))),
+      else if(application!=null && application!['status']=='rejected') panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr('تم رفض طلب الوكالة','Agency application declined'),style:const TextStyle(color:Colors.redAccent,fontWeight:FontWeight.bold)),Text((application!['review_note']??'').toString(),style:const TextStyle(color:Colors.white70))])),
+      if(agency==null && (application==null||application!['status']=='rejected'||application!['status']=='withdrawn'))...[
+        heading(tr('فتح وكالة جديدة','Apply to open an agency')),
+        panel(Column(children:[
+          TextField(controller:name,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:tr('اسم الوكالة','Agency name'),labelStyle:const TextStyle(color:Colors.white60))),
+          TextField(controller:phone,keyboardType:TextInputType.phone,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:tr('رقم الجوال','Mobile number'),labelStyle:const TextStyle(color:Colors.white60))),
+          const SizedBox(height:10),
+          OutlinedButton.icon(onPressed:busy?null:chooseDocument,icon:const Icon(Icons.badge_outlined),label:Text(documentPath==null?tr('رفع صورة الهوية','Upload identity document'):tr('تم رفع الهوية ✓','Identity uploaded ✓'))),
+          const SizedBox(height:8),
+          SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:submitApplication,child:Text(tr('إرسال للإدارة للموافقة','Submit for admin approval')))),
+        ])),
+      ],
+      if(agency==null && membership?['status']!='active')...[
+        heading(tr('الوكالات المتاحة للانضمام','Agencies accepting hosts')),
+        if(agencies.isEmpty)panel(Text(tr('لا توجد وكالات متاحة حالياً.','No agencies available.'),style:const TextStyle(color:Colors.white70))),
+        ...agencies.map((a)=>panel(ListTile(contentPadding:EdgeInsets.zero,title:Text(a['name'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),trailing:FilledButton(onPressed:busy||membership?['status']=='pending'?null:()=>requestJoin(a['id'].toString()),child:Text(membership?['agency_id']==a['id']&&membership?['status']=='pending'?tr('قيد الانتظار','Pending'):tr('انضمام','Join')))))),
+      ],
+      if(membership!=null&&membership!['status']=='pending')panel(Text(tr('طلب الانضمام قيد موافقة الوكيل.','Your join request is awaiting agent approval.'),style:const TextStyle(color:Colors.white70))),
+      if(membership!=null&&membership!['status']=='active')panel(Text(tr('أنت عضو في وكالة. ستجد محادثتها ضمن صفحة الوكالة.','You are a member of an agency. Its group chat is available in the agency area.'),style:const TextStyle(color:Colors.white70))),
+    ]),
+  ));
+}
+
+class AgencyChatScreen extends StatefulWidget{
+ const AgencyChatScreen({super.key,required this.english,required this.conversationId,required this.agencyName});
+ final bool english;final String conversationId,agencyName;
+ @override State<AgencyChatScreen> createState()=>_AgencyChatScreenState();
+}
+class _AgencyChatScreenState extends State<AgencyChatScreen>{
+ final db=Supabase.instance.client;final input=TextEditingController();bool sending=false;
+ String tr(String a,String b)=>widget.english?b:a;
+ @override void dispose(){input.dispose();super.dispose();}
+ Future<void> send()async{final body=input.text.trim();if(body.isEmpty||sending)return;setState(()=>sending=true);try{await db.from('messages').insert({'conversation_id':widget.conversationId,'sender_id':db.auth.currentUser!.id,'body':body});input.clear();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>sending=false);}}
+ @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:const Color(0xFF090316),appBar:AppBar(backgroundColor:const Color(0xFF130629),foregroundColor:Colors.white,title:Text(widget.agencyName)),body:Column(children:[
+ Expanded(child:StreamBuilder<List<Map<String,dynamic>>>(stream:db.from('messages').stream(primaryKey:['id']).eq('conversation_id',widget.conversationId).order('created_at'),builder:(context,s){if(s.hasError)return Center(child:Text(s.error.toString(),style:const TextStyle(color:Colors.white70)));if(!s.hasData)return const Center(child:CircularProgressIndicator());final rows=s.data!;if(rows.isEmpty)return Center(child:Text(tr('ابدأوا التواصل داخل الوكالة.','Start the agency conversation.'),style:const TextStyle(color:Colors.white70)));return ListView.builder(padding:const EdgeInsets.all(12),itemCount:rows.length,itemBuilder:(context,i){final m=rows[i];final mine=m['sender_id']==db.auth.currentUser!.id;return Align(alignment:mine?AlignmentDirectional.centerStart:AlignmentDirectional.centerEnd,child:Container(margin:const EdgeInsets.symmetric(vertical:4),padding:const EdgeInsets.all(11),constraints:const BoxConstraints(maxWidth:300),decoration:BoxDecoration(color:mine?const Color(0xFF49218A):const Color(0xFF211631),borderRadius:BorderRadius.circular(14)),child:Text(m['body'].toString(),style:const TextStyle(color:Colors.white))));});})),
+ SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(10),child:Row(children:[Expanded(child:TextField(controller:input,style:const TextStyle(color:Colors.white),decoration:InputDecoration(hintText:tr('اكتب رسالة...','Write a message...'),hintStyle:const TextStyle(color:Colors.white54),filled:true,fillColor:const Color(0xFF211631),border:OutlineInputBorder(borderRadius:BorderRadius.circular(18),borderSide:BorderSide.none)))),IconButton(onPressed:sending?null:send,icon:const Icon(Icons.send_rounded,color:Color(0xFFFFD778)))]))),
+ ])));
+}
