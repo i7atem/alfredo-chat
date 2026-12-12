@@ -283,7 +283,7 @@ class _AgencyFinancialReportsState extends State<AgencyFinancialReports> {
                 metric(tr('مستحقاتك 40%', 'Your 40% share'), hostShare),
               ]),
               Text(
-                tr('هذه مستحقات مسجلة في دفتر الهدايا وليست عملية صرف أو تحويل نقدي.', 'These are recorded gift earnings, not a cash payout or transfer.'),
+                tr('هذه حصص مسجلة للتقارير فقط. رصيد العملات لا يتغير، ولا يتم صرف 40/30/30 قبل اعتماد قواعد التسوية.', 'These are report-only gift shares. Wallet balances are unchanged; no 40/30/30 payout is made until settlement rules are confirmed.'),
                 style: const TextStyle(color: Colors.white54, fontSize: 10),
               ),
             ],
