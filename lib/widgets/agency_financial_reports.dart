@@ -25,6 +25,7 @@ class _AgencyFinancialReportsState extends State<AgencyFinancialReports> {
   String period = 'this_month';
   DateTime? customFrom, customTo;
   List<Map<String, dynamic>> rows = [];
+  int visibleTransactions = 40;
   Map<String, Map<String, dynamic>> people = {};
 
   String tr(String ar, String en) => widget.english ? en : ar;
@@ -124,6 +125,7 @@ class _AgencyFinancialReportsState extends State<AgencyFinancialReports> {
       if (mounted) {
         setState(() {
           rows = result;
+          visibleTransactions = 40;
           people = peopleMap;
           loading = false;
         });
@@ -291,7 +293,7 @@ class _AgencyFinancialReportsState extends State<AgencyFinancialReports> {
             Text(tr('سجل العمليات', 'Transaction history'), style: const TextStyle(color: Color(0xFFFFD778), fontWeight: FontWeight.bold)),
             if (rows.isEmpty)
               Text(tr('لا توجد عمليات في الفترة المحددة.', 'No transactions in the selected period.'), style: const TextStyle(color: Colors.white60)),
-            ...rows.take(40).map((row) => ListTile(
+            ...rows.take(visibleTransactions).map((row) => ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   title: Text(
@@ -306,6 +308,14 @@ class _AgencyFinancialReportsState extends State<AgencyFinancialReports> {
                     style: const TextStyle(color: Color(0xFFFFD778), fontWeight: FontWeight.bold),
                   ),
                 )),
+            if (rows.length > visibleTransactions)
+              TextButton.icon(
+                onPressed: loading ? null : () => setState(() {
+                  visibleTransactions = (visibleTransactions + 40).clamp(0, rows.length).toInt();
+                }),
+                icon: const Icon(Icons.expand_more),
+                label: Text(tr('عرض 40 عملية إضافية', 'Show 40 more transactions')),
+              ),
             TextButton.icon(onPressed: loading ? null : load, icon: const Icon(Icons.refresh), label: Text(tr('تحديث التقارير', 'Refresh reports'))),
           ],
         ],
