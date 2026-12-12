@@ -20,6 +20,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
   final agencyBio = TextEditingController();
   String? agencyAvatarUrl, agencyBackgroundUrl;
   bool loading = true, busy = false;
+  Duration? cooldownRemaining;
   bool isAgencyOwner = false, isAgencyAssistant = false;
   Map<String,dynamic>? application, agency, membership;
   List<Map<String,dynamic>> agencies = [], assistantAgencies = [], requests = [], members = [], exitRequests = [], teamAssistants = [], teamModerators = []; Map<String,dynamic>? myExitRequest; String? selectedAgencyId;
@@ -51,6 +52,11 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
       final assistantView=own!=null && !ownerView && assistantIds.contains(own['id'].toString());
       final m=await db.from('agency_memberships').select().eq('host_id',uid).order('requested_at',ascending:false).limit(1).maybeSingle();
       final myExit=await db.from('agency_exit_requests').select('id,status,requested_at').eq('host_id',uid).eq('status','pending').order('requested_at',ascending:false).limit(1).maybeSingle();
+      final lastApprovedExit=await db.from('agency_exit_requests').select('decided_at').eq('host_id',uid).eq('status','approved').order('decided_at',ascending:false).limit(1).maybeSingle();
+      final decidedAt=DateTime.tryParse((lastApprovedExit?['decided_at']??'').toString());
+      final cooldownUntil=decidedAt?.toUtc().add(const Duration(hours:1));
+      final remaining=cooldownUntil?.difference(DateTime.now().toUtc());
+      final currentCooldown=remaining!=null&&remaining>Duration.zero?remaining:null;
       final list=List<Map<String,dynamic>>.from(await db.from('agencies').select('id,name,owner_id,agency_number,avatar_url,bio').eq('status','active').order('name'));
       List<Map<String,dynamic>> pending=[], active=[], exits=[], teamAssistantRows=[], teamModeratorRows=[];
       if(own!=null){
@@ -85,12 +91,18 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
         selectedAgencyId=own?['id']?.toString();
         if(own!=null){agencyNameEdit.text=(own['name']??'').toString();agencyBio.text=(own['bio']??'').toString();agencyAvatarUrl=own['avatar_url']?.toString();agencyBackgroundUrl=own['background_url']?.toString();}
         membership=m==null?null:Map<String,dynamic>.from(m);
+        cooldownRemaining=currentCooldown;
         agencies=list;requests=pending;members=active;exitRequests=exits;teamAssistants=teamAssistantRows;teamModerators=teamModeratorRows;myExitRequest=myExit==null?null:Map<String,dynamic>.from(myExit);loading=false;
       });
     } catch(e){if(mounted){setState(()=>loading=false);_notice(e.toString());}}
   }
 
   void _notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
+  String _cooldownLabel(Duration value){
+    final minutes=value.inMinutes+(value.inSeconds%60==0?0:1);
+    final hours=minutes~/60,remainingMinutes=minutes%60;
+    return hours>0?tr(' $hours ساعة و$remainingMinutes دقيقة',' $hours hr $remainingMinutes min'):tr(' $remainingMinutes دقيقة',' $remainingMinutes min');
+  }
   Future<void> showAgencyMemberProfile(Map<String,dynamic>? person)async{
     if(person==null)return;
     final privateProfile=person['is_private']==true;
@@ -315,6 +327,10 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
         hostId:db.auth.currentUser!.id,
         english:widget.english,
       ),
+      if(cooldownRemaining!=null)panel(Row(children:[
+        const Icon(Icons.hourglass_top,color:Color(0xFFFFD778)),const SizedBox(width:8),
+        Expanded(child:Text(tr('الوقت المتبقي قبل الانضمام إلى وكالة أخرى أو فتح وكالة: ','Time remaining before joining another agency or opening one: ')+_cooldownLabel(cooldownRemaining!),style:const TextStyle(color:Colors.white70))),
+      ])),
       if(agency==null && application!=null && application!['status']=='pending') panel(ListTile(leading:const Icon(Icons.hourglass_top,color:Color(0xFFFFD778)),title:Text(tr('طلبك قيد المراجعة','Application under review'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),subtitle:Text(application!['agency_name'].toString(),style:const TextStyle(color:Colors.white70)))),
       if(agency==null && application!=null && application!['status']=='rejected') panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr('تم رفض طلب الوكالة','Agency application declined'),style:const TextStyle(color:Colors.redAccent,fontWeight:FontWeight.bold)),Text((application!['review_note']??'').toString(),style:const TextStyle(color:Colors.white70))])),
       if(agency==null && (application==null||application!['status']=='rejected'||application!['status']=='withdrawn'))...[
@@ -323,9 +339,9 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
           TextField(controller:name,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:tr('اسم الوكالة','Agency name'),labelStyle:const TextStyle(color:Colors.white60))),
           TextField(controller:phone,keyboardType:TextInputType.phone,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:tr('رقم الجوال','Mobile number'),labelStyle:const TextStyle(color:Colors.white60))),
           const SizedBox(height:10),
-          OutlinedButton.icon(onPressed:busy?null:chooseDocument,icon:const Icon(Icons.badge_outlined),label:Text(documentPath==null?tr('رفع صورة الهوية','Upload identity document'):tr('تم رفع الهوية ✓','Identity uploaded ✓'))),
+          OutlinedButton.icon(onPressed:busy||cooldownRemaining!=null?null:chooseDocument,icon:const Icon(Icons.badge_outlined),label:Text(documentPath==null?tr('رفع صورة الهوية','Upload identity document'):tr('تم رفع الهوية ✓','Identity uploaded ✓'))),
           const SizedBox(height:8),
-          SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:submitApplication,child:Text(tr('إرسال للإدارة للموافقة','Submit for admin approval')))),
+          SizedBox(width:double.infinity,child:FilledButton(onPressed:busy||cooldownRemaining!=null?null:submitApplication,child:Text(tr('إرسال للإدارة للموافقة','Submit for admin approval')))),
         ])),
       ],
       if(agency==null && membership?['status']!='active')...[
@@ -337,7 +353,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
           leading:CircleAvatar(backgroundColor:const Color(0xFF281446),backgroundImage:(a['avatar_url']??'').toString().isEmpty?null:NetworkImage(a['avatar_url'].toString()),child:(a['avatar_url']??'').toString().isEmpty?const Icon(Icons.apartment,color:Color(0xFFFFD778)):null),
           title:Text(a['name'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
           subtitle:Text(tr('رقم الوكالة: ','Agency number: ')+(a['agency_number']??'').toString(),style:const TextStyle(color:Colors.white60,fontSize:11)),
-          trailing:FilledButton(onPressed:busy||membership?['status']=='pending'?null:()=>requestJoin(a['id'].toString()),child:Text(membership?['agency_id']==a['id']&&membership?['status']=='pending'?tr('قيد الانتظار','Pending'):tr('انضمام','Join'))),
+          trailing:FilledButton(onPressed:busy||membership?['status']=='pending'||cooldownRemaining!=null?null:()=>requestJoin(a['id'].toString()),child:Text(membership?['agency_id']==a['id']&&membership?['status']=='pending'?tr('قيد الانتظار','Pending'):tr('انضمام','Join'))),
         ))),
       ],
       if(membership!=null&&membership!['status']=='pending')panel(Text(tr('طلب الانضمام قيد موافقة الوكيل.','Your join request is awaiting agent approval.'),style:const TextStyle(color:Colors.white70))),
