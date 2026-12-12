@@ -782,6 +782,7 @@ class _ChatScreenState extends State<ChatScreen>{
                     Text(
                       inviteStatus=='accepted'?tr('تم قبول الدعوة','Invitation accepted'):
                       inviteStatus=='rejected'?tr('تم رفض الدعوة','Invitation declined'):
+                      inviteStatus=='cancelled'?tr('تم إلغاء الدعوة','Invitation cancelled'):
                       tr('بانتظار رد العضو','Awaiting member response'),
                       style:const TextStyle(color:_muted,fontSize:11),
                     ),
