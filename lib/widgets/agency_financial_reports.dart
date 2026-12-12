@@ -232,6 +232,10 @@ class _AgencyFinancialReportsState extends State<AgencyFinancialReports> {
           ),
           const SizedBox(height: 10),
           Text(
+            tr('تُسجّل نسب 40/30/30 للتقارير فقط، ولا تنفّذ تحويلاً أو صرفاً من المحافظ قبل اعتماد قواعد التسوية.','The 40/30/30 shares are report-only; no wallet transfers or payouts occur before settlement rules are approved.'),
+            style: const TextStyle(color: Colors.white54, fontSize: 10),
+          ),
+          Text(
             tr('يُحتسب حالياً كل ما يستلمه المضيف من هدايا أثناء عضويته الفعالة بالوكالة.','Currently counts every gift a host receives while actively in the agency.'),
             style: const TextStyle(color: Colors.white54, fontSize: 10),
           ),
@@ -284,10 +288,7 @@ class _AgencyFinancialReportsState extends State<AgencyFinancialReports> {
                 metric(tr('قيمة الهدايا', 'Gift value'), eligible),
                 metric(tr('مستحقاتك 40%', 'Your 40% share'), hostShare),
               ]),
-              Text(
-                tr('هذه حصص مسجلة للتقارير فقط. رصيد العملات لا يتغير، ولا يتم صرف 40/30/30 قبل اعتماد قواعد التسوية.', 'These are report-only gift shares. Wallet balances are unchanged; no 40/30/30 payout is made until settlement rules are confirmed.'),
-                style: const TextStyle(color: Colors.white54, fontSize: 10),
-              ),
+
             ],
             const Divider(color: Colors.white24, height: 20),
             Text(tr('سجل العمليات', 'Transaction history'), style: const TextStyle(color: Color(0xFFFFD778), fontWeight: FontWeight.bold)),
