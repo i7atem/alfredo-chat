@@ -1131,7 +1131,7 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                           title: Text((m['display_name'] ?? 'Member').toString()),
                           subtitle: Text('ID: ' + (m['user_code'] ?? '').toString() + ' • ' + (m['role'] ?? 'member').toString(),
                               style: const TextStyle(color: _muted)),
-                          trailing: canManage
+                          trailing: canManage && (canPermission('members_manage')||canPermission('role_management'))
                               ? PopupMenuButton<String>(
                                   onSelected: (v) {
                                     if (v == 'change_code') {
@@ -1151,11 +1151,11 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                                     }
                                   },
                                   itemBuilder: (_) => <PopupMenuEntry<String>>[
-                                    if (widget.role == 'super_admin') PopupMenuItem(value: 'change_code', child: Text(tr('تغيير ID العضو','Change member ID'))),
+                                    if (canPermission('members_manage')) PopupMenuItem(value: 'change_code', child: Text(tr('تغيير ID العضو','Change member ID'))),
                                     if (widget.role == 'super_admin') PopupMenuItem(value: 'edit_name', child: Text(tr('تعديل اسم العضو','Edit display name'))),
-                                    PopupMenuItem(value: 'member', child: Text(tr('عضو', 'Member'))),
-                                    PopupMenuItem(value: 'support', child: Text(tr('دعم فني', 'Support'))),
-                                    if (widget.role == 'super_admin')
+                                    if(canPermission('role_management')) PopupMenuItem(value: 'member', child: Text(tr('عضو', 'Member'))),
+                                    if(canPermission('role_management')) PopupMenuItem(value: 'support', child: Text(tr('دعم فني', 'Support'))),
+                                    if (canPermission('role_management'))
                                       const PopupMenuItem(value: 'admin', child: Text('Admin')),
                                     if (widget.role == 'super_admin')
                                       PopupMenuItem(value: 'credit', child: Text(tr('إضافة رصيد', 'Credit wallet'))),
@@ -1163,7 +1163,7 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                                       PopupMenuItem(value: 'debit', child: Text(tr('خصم رصيد', 'Debit wallet'))),
                                     if (widget.role == 'super_admin')
                                       PopupMenuItem(value: 'vip', child: Text(tr('تفعيل VIP لمدة 30 يوماً', 'Grant VIP for 30 days'))),
-                                    PopupMenuItem(
+                                    if(canPermission('members_manage')) PopupMenuItem(
                                       value: isBanned(m) ? 'unban' : 'ban',
                                       child: Text(isBanned(m) ? tr('إلغاء الحظر', 'Unban') : tr('حظر العضو', 'Ban member')),
                                     ),
