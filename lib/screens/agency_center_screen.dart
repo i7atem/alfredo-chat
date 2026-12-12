@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'agency_ads_screen.dart';
+import 'agency_public_profile_screen.dart';
 import '../widgets/agency_financial_reports.dart';
 
 class AgencyCenterScreen extends StatefulWidget {
@@ -50,7 +51,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
       final assistantView=own!=null && !ownerView && assistantIds.contains(own['id'].toString());
       final m=await db.from('agency_memberships').select().eq('host_id',uid).order('requested_at',ascending:false).limit(1).maybeSingle();
       final myExit=await db.from('agency_exit_requests').select('id,status,requested_at').eq('host_id',uid).eq('status','pending').order('requested_at',ascending:false).limit(1).maybeSingle();
-      final list=List<Map<String,dynamic>>.from(await db.from('agencies').select('id,name,owner_id').eq('status','active').order('name'));
+      final list=List<Map<String,dynamic>>.from(await db.from('agencies').select('id,name,owner_id,agency_number,avatar_url,bio').eq('status','active').order('name'));
       List<Map<String,dynamic>> pending=[], active=[], exits=[];
       if(own!=null){
         pending=List<Map<String,dynamic>>.from(await db.from('agency_memberships').select('id,host_id,status,requested_at').eq('agency_id',own['id']).eq('status','pending').order('requested_at'));
@@ -79,6 +80,12 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
   }
 
   void _notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
+  Future<void> openPublicAgency(Map<String,dynamic> row)async{
+    await Navigator.push(context,MaterialPageRoute(builder:(_)=>AgencyPublicProfileScreen(
+      agencyId:row['id'].toString(),english:widget.english,
+    )));
+    if(mounted)await load();
+  }
 
 
   Future<void> chooseAgencyAsset({required bool background}) async {
@@ -203,6 +210,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
           Text(isAgencyOwner?tr('أنت مدير هذه الوكالة','You manage this agency'):tr('أنت مساعد في هذه الوكالة','You are an assistant in this agency'),style:const TextStyle(color:Colors.white70)),
           const SizedBox(height:10),
           FilledButton.icon(onPressed:openChat,icon:const Icon(Icons.forum),label:Text(tr('محادثة الوكالة','Agency group chat'))),
+          OutlinedButton.icon(onPressed:()=>openPublicAgency(agency!),icon:const Icon(Icons.public),label:Text(tr('صفحة الوكالة العامة','Public agency page'))),
           if(isAgencyOwner||isAgencyAssistant)Text(tr('طلبات الانضمام','Membership requests'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
           if((isAgencyOwner||isAgencyAssistant)&&requests.isEmpty)Text(tr('لا توجد طلبات معلقة.','No pending requests.'),style:const TextStyle(color:Colors.white60)),
           if(isAgencyOwner||isAgencyAssistant)...requests.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)),trailing:Wrap(children:[IconButton(onPressed:busy?null:()=>decide(r,false),icon:const Icon(Icons.close,color:Colors.redAccent)),IconButton(onPressed:busy?null:()=>decide(r,true),icon:const Icon(Icons.check_circle,color:Colors.greenAccent))]))),
@@ -253,11 +261,19 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
       if(agency==null && membership?['status']!='active')...[
         heading(tr('الوكالات المتاحة للانضمام','Agencies accepting hosts')),
         if(agencies.isEmpty)panel(Text(tr('لا توجد وكالات متاحة حالياً.','No agencies available.'),style:const TextStyle(color:Colors.white70))),
-        ...agencies.map((a)=>panel(ListTile(contentPadding:EdgeInsets.zero,title:Text(a['name'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),trailing:FilledButton(onPressed:busy||membership?['status']=='pending'?null:()=>requestJoin(a['id'].toString()),child:Text(membership?['agency_id']==a['id']&&membership?['status']=='pending'?tr('قيد الانتظار','Pending'):tr('انضمام','Join')))))),
+        ...agencies.map((a)=>panel(ListTile(
+          onTap:()=>openPublicAgency(a),
+          contentPadding:EdgeInsets.zero,
+          leading:CircleAvatar(backgroundColor:const Color(0xFF281446),backgroundImage:(a['avatar_url']??'').toString().isEmpty?null:NetworkImage(a['avatar_url'].toString()),child:(a['avatar_url']??'').toString().isEmpty?const Icon(Icons.apartment,color:Color(0xFFFFD778)):null),
+          title:Text(a['name'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
+          subtitle:Text(tr('رقم الوكالة: ','Agency number: ')+(a['agency_number']??'').toString(),style:const TextStyle(color:Colors.white60,fontSize:11)),
+          trailing:FilledButton(onPressed:busy||membership?['status']=='pending'?null:()=>requestJoin(a['id'].toString()),child:Text(membership?['agency_id']==a['id']&&membership?['status']=='pending'?tr('قيد الانتظار','Pending'):tr('انضمام','Join'))),
+        ))),
       ],
       if(membership!=null&&membership!['status']=='pending')panel(Text(tr('طلب الانضمام قيد موافقة الوكيل.','Your join request is awaiting agent approval.'),style:const TextStyle(color:Colors.white70))),
       if(membership!=null&&membership!['status']=='active')panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
   Text(tr('أنت عضو في وكالة. ستجد محادثتها ضمن صفحة الوكالة.','You are an agency host. Its group chat is available in the agency area.'),style:const TextStyle(color:Colors.white70)),
+   OutlinedButton.icon(onPressed:()=>openPublicAgency({'id':membership!['agency_id']}),icon:const Icon(Icons.public),label:Text(tr('عرض صفحة الوكالة','View agency page'))),
   const SizedBox(height:8),
   if(myExitRequest!=null)Row(children:[Expanded(child:Text(tr('طلب الخروج بانتظار موافقة الوكيل أو أحد المساعدين.','Your exit request is awaiting the agent or an assistant.'),style:const TextStyle(color:Color(0xFFFFD778)))),TextButton(onPressed:busy?null:cancelExit,child:Text(tr('إلغاء','Cancel')))])
   else SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:busy?null:requestExit,icon:const Icon(Icons.logout,color:Colors.redAccent),label:Text(tr('طلب مغادرة الوكالة','Request to leave agency'))))
