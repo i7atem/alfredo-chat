@@ -138,9 +138,15 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with TickerProviderSt
     final cover=room['cover_url']?.toString();final bg=(cover!=null&&cover.isNotEmpty)?cover:_backgrounds[room['background_key']?.toString()??''];
     final owner=room['owner'] as Map<String,dynamic>?;
     final listeners=widget.members;
-    final canManage=widget.isOwner||widget.members.any((m)=>m['user_id']==widget.currentUserId&&(m['staff_role']=='moderator'||m['staff_role']=='assistant'));
-    final canToggleMicLock=widget.isOwner||widget.members.any((m)=>m['user_id']==widget.currentUserId&&m['staff_role']=='moderator');
-    final canManageSettings=widget.isOwner||widget.members.any((m)=>m['user_id']==widget.currentUserId&&m['staff_role']=='assistant');
+    Map<String,dynamic>? currentMember;
+    for(final m in widget.members){if(m['user_id']==widget.currentUserId){currentMember=m;break;}}
+    final agencyRole=currentMember?['agency_role']?.toString();
+    final roomRole=(agencyRole??currentMember?['staff_role']??'member').toString();
+    final canManage=widget.isOwner||roomRole=='agent'||roomRole=='assistant'||roomRole=='moderator';
+    final canToggleMicLock=widget.isOwner||(agencyRole!=null
+      ? roomRole=='agent'||roomRole=='assistant'||roomRole=='moderator'
+      : roomRole=='moderator');
+    final canManageSettings=widget.isOwner||roomRole=='agent'||roomRole=='assistant';
     return Scaffold(
       backgroundColor:AlfredoTokens.background,
       body:Stack(fit:StackFit.expand,children:[
@@ -424,7 +430,7 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
   @override void dispose(){_pulse.dispose();super.dispose();}
   @override Widget build(BuildContext context){
     final m=widget.member;final p=m?['profile'] as Map<String,dynamic>?;final avatar=p?['avatar_url']?.toString();
-    final name=p?['display_name']?.toString()??(widget.english?'Empty':'فارغ');final level=p?['support_level']??1;final vip=(p?['vip_level'] as num?)?.toInt()??1;final muted=m?['is_muted']==true||m?['admin_muted']==true;final agencyRole=(m?['agency_role']??'member').toString();
+    final name=p?['display_name']?.toString()??(widget.english?'Empty':'فارغ');final level=p?['support_level']??1;final vip=(p?['vip_level'] as num?)?.toInt()??1;final muted=m?['is_muted']==true||m?['admin_muted']==true;final agencyRole=m?['agency_role']?.toString();
     final cosmetics=p?['cosmetics'] as Map? ?? const {};
     final nameCosmetic=cosmetics['animated_name'] as Map?;
     final nameKey=nameCosmetic?['asset_key']?.toString()??'';
@@ -469,7 +475,7 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
       ),
       const SizedBox(height:3),
       if(m!=null)Row(mainAxisSize:MainAxisSize.min,children:[
-        if(agencyRole!='member')Padding(padding:const EdgeInsetsDirectional.only(end:2),child:Icon(
+        if(agencyRole!=null&&agencyRole!='member')Padding(padding:const EdgeInsetsDirectional.only(end:2),child:Icon(
           Icons.verified_rounded,size:10,
           color:agencyRole=='assistant'?Colors.redAccent:agencyRole=='moderator'?Colors.lightBlueAccent:AlfredoTokens.gold,
         )),
