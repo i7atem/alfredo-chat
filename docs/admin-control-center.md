@@ -14,7 +14,7 @@
 ## Auditing
 - `public.admin_audit_logs` stores actor, action, entity, reason, before/after JSON and timestamp.
 - Member ID/name, room edits/deletions, app settings, role changes, bans/unbans, wallet adjustments, gift/catalogue/payment-method edits and report status changes are audited.
-- Admin audit entries are read-only from the client. Writes happen through protected database functions or database triggers.
+- Admin audit entries are read-only from the client. Writes happen through protected database functions or database triggers. Coin top-up approvals/rejections record the reviewer, request snapshot, result and wallet balance delta.
 
 ## Application controls
 - `maintenance_mode` is enforced at app entry for ordinary users; `super_admin` retains access to the panel to turn it off.
