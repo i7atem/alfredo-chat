@@ -652,7 +652,7 @@ class AdminScreen extends StatefulWidget{
  @override State<AdminScreen> createState()=>_AdminScreenState();
 }
 class _AdminScreenState extends State<AdminScreen>{
- List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[],auditLogs=[];bool loading=true;
+ List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[],auditLogs=[],appSettings=[];bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
  @override void initState(){super.initState();load();}
  Future<void> load()async{
@@ -661,14 +661,14 @@ class _AdminScreenState extends State<AdminScreen>{
    final db=Supabase.instance.client;
    final rows=await db.rpc('admin_list_members');
    final r=await db.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100);
-   final rs=await db.from('rooms').select('id,name,owner_id,status,mic_count').order('created_at',ascending:false).limit(100);
+   final rs=await db.from('rooms').select('id,room_code,name,description,owner_id,status,mic_count,is_public').order('created_at',ascending:false).limit(100);
    final gs=await db.from('gifts').select('id,name,coin_price,is_active,is_seasonal,starts_at,ends_at,rarity,animation_key').order('sort_order');
    final si=await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price,is_active,sort_order,description,description_en,rarity,animation_key,is_limited,starts_at,ends_at,stock_limit,stock_sold,campaign_key').order('sort_order');
    final bans=await db.from('user_restrictions').select('user_id,status,reason,expires_at');
    final cr=await db.from('coin_payment_requests').select('id,user_id,package_code,price_usd,coin_amount,proof_path,transfer_reference,status,review_note,created_at').order('created_at',ascending:false).limit(100);
    final pm=await db.from('coin_payment_methods').select('id,method_name,instructions,account_label,account_value,is_active,sort_order').order('sort_order');
-   final al=await db.from('admin_audit_logs').select('id,actor_id,action_key,entity_type,entity_id,reason,created_at').order('created_at',ascending:false).limit(100);
-   if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);auditLogs=List<Map<String,dynamic>>.from(al);});
+   final al=await db.from('admin_audit_logs').select('id,actor_id,action_key,entity_type,entity_id,reason,created_at').order('created_at',ascending:false).limit(100);\n   final aps=await db.from('app_settings').select('key,value,updated_at,updated_by').order('key');
+   if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);auditLogs=List<Map<String,dynamic>>.from(al);appSettings=List<Map<String,dynamic>>.from(aps);});
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
   finally{if(mounted)setState(()=>loading=false);}
  }
@@ -726,7 +726,35 @@ class _AdminScreenState extends State<AdminScreen>{
  }
  Future<void> changeRole(Map<String,dynamic> m,String role)async{try{await Supabase.instance.client.rpc('set_member_role',params:{'p_user_id':m['user_id'],'p_role':role});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
  Future<void> changeReport(Map<String,dynamic> r,String status)async{try{await Supabase.instance.client.from('user_reports').update({'status':status,'resolved_at':status=='resolved'||status=='dismissed'?DateTime.now().toUtc().toIso8601String():null}).eq('id',r['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
- Future<void> changeRoom(Map<String,dynamic> room,String status)async{try{await Supabase.instance.client.from('rooms').update({'status':status}).eq('id',room['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+ Future<void> editRoom(Map<String,dynamic> room)async{
+  final code=TextEditingController(text:(room['room_code']??'').toString()),name=TextEditingController(text:(room['name']??'').toString()),desc=TextEditingController(text:(room['description']??'').toString()),reason=TextEditingController();
+  var status=(room['status']??'open').toString(),mics=(room['mic_count'] as num?)?.toInt()??8,isPublic=room['is_public']!=false;
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setD)=>AlertDialog(backgroundColor:_panel,title:Text(tr('إدارة تفاصيل الغرفة','Manage room details')),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    TextField(controller:code,decoration:InputDecoration(labelText:tr('معرّف الغرفة الظاهر','Public room code'),hintText:'R-ABC12345')),
+    TextField(controller:name,decoration:InputDecoration(labelText:tr('اسم الغرفة','Room name'))),
+    TextField(controller:desc,maxLength:300,maxLines:3,decoration:InputDecoration(labelText:tr('الوصف','Description'))),
+    DropdownButtonFormField<String>(value:status,decoration:InputDecoration(labelText:tr('الحالة','Status')),items:[DropdownMenuItem(value:'open',child:Text(tr('مفتوحة','Open'))),DropdownMenuItem(value:'closed',child:Text(tr('مغلقة','Closed'))),DropdownMenuItem(value:'suspended',child:Text(tr('معلقة','Suspended')))],onChanged:(v)=>setD(()=>status=v??'open')),
+    DropdownButtonFormField<int>(value:mics,decoration:InputDecoration(labelText:tr('عدد المايكات','Mic count')),items:List.generate(30,(i)=>DropdownMenuItem(value:i+1,child:Text('${i+1}'))),onChanged:(v)=>setD(()=>mics=v??8)),
+    SwitchListTile(value:isPublic,onChanged:(v)=>setD(()=>isPublic=v),title:Text(tr('غرفة عامة','Public room'))),
+    TextField(controller:reason,maxLength:300,maxLines:2,decoration:InputDecoration(labelText:tr('سبب التعديل (إلزامي)','Reason (required)'))),
+   ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ التغييرات','Save changes')))])));
+  if(ok==true){if(reason.text.trim().length<3||!RegExp(r'^R-[A-Za-z0-9]{6,12}$').hasMatch(code.text.trim())||name.text.trim().length<2){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تحقق من المعرّف والاسم وسبب التعديل.','Check the room code, name and reason.'))));}
+   else{try{await Supabase.instance.client.rpc('admin_update_room',params:{'p_room_id':room['id'],'p_room_code':code.text.trim().toUpperCase(),'p_name':name.text.trim(),'p_description':desc.text,'p_status':status,'p_mic_count':mics,'p_is_public':isPublic,'p_reason':reason.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}}
+  code.dispose();name.dispose();desc.dispose();reason.dispose();
+ }
+ Future<void> changeRoom(Map<String,dynamic> room,String status)async{final copy=Map<String,dynamic>.from(room);copy['status']=status;await editRoom(copy);}
+ Future<void> editAppSetting(Map<String,dynamic>? setting,String key)async{
+  final current=setting?['value'];final controller=TextEditingController(text:current is String?current:current==null?'':current.toString());final reason=TextEditingController();
+  final isBoolean=key=='maintenance_mode';var boolValue=current==true;
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setD)=>AlertDialog(backgroundColor:_panel,title:Text(tr('إعداد التطبيق: ','App setting: ')+key),content:Column(mainAxisSize:MainAxisSize.min,children:[
+   if(isBoolean)SwitchListTile(value:boolValue,onChanged:(v)=>setD(()=>boolValue=v),title:Text(tr('وضع الصيانة','Maintenance mode')))else TextField(controller:controller,maxLines:key=='public_announcements'?4:1,decoration:InputDecoration(labelText:key=='minimum_version'?tr('أقل إصدار مسموح','Minimum version'):tr('الإعلان العام','Public announcement'))),
+   TextField(controller:reason,maxLines:2,maxLength:300,decoration:InputDecoration(labelText:tr('سبب التغيير (إلزامي)','Reason (required)'))),
+  ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))])));
+  if(ok==true){if(reason.text.trim().length<3||(!isBoolean&&controller.text.trim().isEmpty)){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('اكتب القيمة وسبب التغيير.','Enter a value and reason.'))));}
+   else{try{final dynamic value=isBoolean?boolValue:controller.text.trim();await Supabase.instance.client.rpc('admin_set_app_setting',params:{'p_key':key,'p_value':value,'p_reason':reason.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}}
+  controller.dispose();reason.dispose();
+ }
  Future<void> deleteRoom(Map<String,dynamic> room)async{
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
    backgroundColor:_panel,title:Text(tr('حذف الغرفة؟','Delete room?')),
@@ -1011,10 +1039,10 @@ class _AdminScreenState extends State<AdminScreen>{
                         color: _panel,
                         child: ListTile(
                           title: Text((r['name'] ?? '').toString()),
-                          subtitle: Text((r['status'] ?? '').toString() + ' • ' + (r['mic_count'] ?? 8).toString() + ' mics',
+                          subtitle: Text((r['room_code']??'').toString()+' • '+(r['status'] ?? '').toString() + ' • ' + (r['mic_count'] ?? 8).toString() + ' mics',
                               style: const TextStyle(color: _muted)),
                           trailing: canManage
-                              ? PopupMenuButton<String>(
+                              ? Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:()=>editRoom(r),icon:const Icon(Icons.edit,color:_gold)),PopupMenuButton<String>(
                                   onSelected: (v) {
                                     if (v == 'delete') {
                                       deleteRoom(r);
@@ -1028,7 +1056,7 @@ class _AdminScreenState extends State<AdminScreen>{
                                     PopupMenuItem(value: 'suspended', child: Text(tr('تعليق الغرفة', 'Suspend room'))),
                                     PopupMenuItem(value: 'delete', child: Text(tr('حذف الغرفة', 'Delete room'))),
                                   ],
-                                )
+                                )])
                               : null,
                         ),
                       )),
@@ -1090,7 +1118,7 @@ class _AdminScreenState extends State<AdminScreen>{
                    if((r['review_note']??'').toString().isNotEmpty)Text((r['review_note']).toString(),style:const TextStyle(color:_muted,fontSize:11)),
                   ])))),
                   const SizedBox(height:18),
-                  Text(tr('سجل العمليات الإدارية','Administrative audit log'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canManage) Text(tr('إعدادات التطبيق العامة','Global app settings'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),\n                  if(canManage) ...['maintenance_mode','minimum_version','public_announcements'].map((key){final found=appSettings.where((x)=>x['key']==key).toList();final val=found.isEmpty?null:found.first;return Card(color:_panel,child:ListTile(title:Text(key),subtitle:Text(val==null?tr('غير مضبوط','Not configured'):val['value'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted)),trailing:IconButton(icon:const Icon(Icons.edit,color:_gold),onPressed:()=>editAppSetting(val,key))));}),\n                  Text(tr('سجل العمليات الإدارية','Administrative audit log'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
                   if(widget.role=='super_admin'&&auditLogs.isEmpty) Padding(padding:const EdgeInsets.all(12),child:Text(tr('لا توجد عمليات مسجلة بعد.','No recorded actions yet.'))),
                   if(widget.role=='super_admin') ...auditLogs.map((a)=>Card(color:_panel,child:ListTile(leading:const Icon(Icons.history_rounded,color:_gold),title:Text((a['action_key']??'').toString(),style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text('${a['entity_type']} • ${a['entity_id']??''}\n${a['reason']??''}\n${a['created_at']??''}',style:const TextStyle(color:_muted,fontSize:10)),isThreeLine:true))),
                   const SizedBox(height:18),
