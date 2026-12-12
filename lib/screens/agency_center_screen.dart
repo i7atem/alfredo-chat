@@ -268,7 +268,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
           if(isAgencyOwner||isAgencyAssistant)...members.map((r)=>ListTile(
              onTap:()=>showAgencyMemberProfile(r['person']==null?null:Map<String,dynamic>.from(r['person'] as Map)),
              contentPadding:EdgeInsets.zero,
-             leading:CircleAvatar(backgroundImage:(r['person']?['avatar_url']??'').toString().isEmpty?null:NetworkImage(r['person']['avatar_url'].toString()),child:(r['person']?['avatar_url']??'').toString().isEmpty?const Icon(Icons.person):null),
+             leading:CircleAvatar(backgroundImage:r['person']?['is_private']==true||(r['person']?['avatar_url']??'').toString().isEmpty?null:NetworkImage(r['person']['avatar_url'].toString()),child:r['person']?['is_private']==true||(r['person']?['avatar_url']??'').toString().isEmpty?const Icon(Icons.person):null),
              title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),
              subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)),
            )),
