@@ -757,14 +757,21 @@ class _AdminScreenState extends State<AdminScreen>{
   controller.dispose();reason.dispose();
  }
  Future<void> deleteRoom(Map<String,dynamic> room)async{
+  final reason=TextEditingController();
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
    backgroundColor:_panel,title:Text(tr('حذف الغرفة؟','Delete room?')),
-   content:Text(tr('سيتم حذف غرفة ','This will delete room ')+(room['name']??'').toString()+tr(' نهائياً.',' permanently.')),
+   content:Column(mainAxisSize:MainAxisSize.min,children:[
+    Text(tr('سيتم حذف الغرفة وعناصرها المرتبطة وفق قواعد قاعدة البيانات. لا يمكن التراجع.','The room and related records will be deleted according to database rules. This cannot be undone.')+'\n'+(room['name']??'').toString()),
+    TextField(controller:reason,maxLength:300,maxLines:2,decoration:InputDecoration(labelText:tr('سبب الحذف (إلزامي)','Deletion reason (required)'))),
+   ]),
    actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:Colors.red),child:Text(tr('حذف','Delete')))],
   ));
-  if(ok!=true)return;
-  try{await Supabase.instance.client.from('rooms').delete().eq('id',room['id']);await load();}
-  catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+  if(ok==true){
+   if(reason.text.trim().length<3){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('اكتب سبب الحذف.','Enter a deletion reason.'))));}
+   else{try{await Supabase.instance.client.rpc('admin_delete_room',params:{'p_room_id':room['id'],'p_reason':reason.text.trim()});await load();}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  }
+  reason.dispose();
  }
  Future<void> addGift()async{
   final n=TextEditingController(),p=TextEditingController(),starts=TextEditingController(),ends=TextEditingController(),animation=TextEditingController();
