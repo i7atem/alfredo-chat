@@ -22,7 +22,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
   bool loading = true, busy = false;
   bool isAgencyOwner = false, isAgencyAssistant = false;
   Map<String,dynamic>? application, agency, membership;
-  List<Map<String,dynamic>> agencies = [], assistantAgencies = [], requests = [], members = [], exitRequests = []; Map<String,dynamic>? myExitRequest; String? selectedAgencyId;
+  List<Map<String,dynamic>> agencies = [], assistantAgencies = [], requests = [], members = [], exitRequests = [], teamAssistants = [], teamModerators = []; Map<String,dynamic>? myExitRequest; String? selectedAgencyId;
   String? documentPath;
   String tr(String a,String b)=>widget.english?b:a;
 
@@ -65,6 +65,17 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
           active=[for(final x in active){...x,'person':byId[x['host_id'].toString()]}];
           exits=[for(final x in exits){...x,'person':byId[x['host_id'].toString()]}];
         }
+        if(ownerView){
+          final teamRows=List<Map<String,dynamic>>.from(await db.from('agency_team_roles').select('user_id,role').eq('agency_id',own['id']).eq('is_active',true));
+          final teamIds=teamRows.map((x)=>x['user_id'].toString()).toSet().toList();
+          Map<String,dynamic> byTeamId={};
+          if(teamIds.isNotEmpty){
+            final people=await db.from('member_directory').select('user_id,user_code,display_name,avatar_url').inFilter('user_id',teamIds);
+            byTeamId={for(final p in people)p['user_id'].toString():p};
+          }
+          teamAssistants=[for(final x in teamRows.where((x)=>x['role']=='assistant')){...x,'person':byTeamId[x['user_id'].toString()]}];
+          teamModerators=[for(final x in teamRows.where((x)=>x['role']=='moderator')){...x,'person':byTeamId[x['user_id'].toString()]}];
+        }
       }
       if(mounted)setState((){
         application=a==null?null:Map<String,dynamic>.from(a);
@@ -74,7 +85,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
         selectedAgencyId=own?['id']?.toString();
         if(own!=null){agencyNameEdit.text=(own['name']??'').toString();agencyBio.text=(own['bio']??'').toString();agencyAvatarUrl=own['avatar_url']?.toString();agencyBackgroundUrl=own['background_url']?.toString();}
         membership=m==null?null:Map<String,dynamic>.from(m);
-        agencies=list;requests=pending;members=active;exitRequests=exits;myExitRequest=myExit==null?null:Map<String,dynamic>.from(myExit);loading=false;
+        agencies=list;requests=pending;members=active;exitRequests=exits;teamAssistants=teamAssistants;teamModerators=teamModerators;myExitRequest=myExit==null?null:Map<String,dynamic>.from(myExit);loading=false;
       });
     } catch(e){if(mounted){setState(()=>loading=false);_notice(e.toString());}}
   }
@@ -222,6 +233,16 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
           if(isAgencyOwner||isAgencyAssistant)const Divider(color:Colors.white24),
           if(isAgencyOwner||isAgencyAssistant)Text(tr('المضيفون المنضمون','Joined hosts'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
           if(isAgencyOwner||isAgencyAssistant)...members.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)))),
+          if(isAgencyOwner)...[
+            const Divider(color:Colors.white24),
+            Text(tr('المساعدون','Assistants'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
+            if(teamAssistants.isEmpty)Text(tr('لا يوجد مساعدون حالياً.','No assistants yet.'),style:const TextStyle(color:Colors.white60)),
+            ...teamAssistants.map((r)=>ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.verified_user,color:Colors.redAccent),title:Text((r['person']?['display_name']??'').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)))),
+            const SizedBox(height:6),
+            Text(tr('المشرفون','Moderators'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
+            if(teamModerators.isEmpty)Text(tr('لا يوجد مشرفون حالياً.','No moderators yet.'),style:const TextStyle(color:Colors.white60)),
+            ...teamModerators.map((r)=>ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.verified,color:Colors.lightBlueAccent),title:Text((r['person']?['display_name']??'').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)))),
+          ],
         ])),
       ],
 
