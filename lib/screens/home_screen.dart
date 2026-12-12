@@ -161,7 +161,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
           ])),
         ),
       ));
-    }catch(e){debugPrint('Agency ad popup: $e');}
+    }catch(e){
+      debugPrint('Agency ad popup: $e');
+      // Allow a later home refresh to retry if the ad lookup failed transiently.
+      _agencyAdPopupShown=false;
+    }
   }
   Future<void> toggleLanguage() async{
     if(_savingLanguage)return;
