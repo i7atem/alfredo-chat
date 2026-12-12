@@ -1018,7 +1018,9 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                                   onSelected: (v) {
                                     if (v == 'change_code') {
                                       changeMemberCode(m);
-                                    } else if(v=='edit_name'){\n                                      editMemberDisplayName(m);\n                                    } else if (v == 'credit') {
+                                    } else if(v=='edit_name'){
+                                      editMemberDisplayName(m);
+                                    } else if (v == 'credit') {
                                       adjustWallet(m, 1);
                                     } else if (v == 'debit') {
                                       adjustWallet(m, -1);
