@@ -117,7 +117,8 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
           if(!privateProfile)...[
             const SizedBox(height:10),
             Text(tr('مستوى الدعم: ','Support level: ')+(person['support_level']??1).toString(),style:const TextStyle(color:Colors.white60,fontSize:12)),
-            if(person['created_at']!=null)Text(tr('تاريخ التسجيل: ','Joined: ')+DateTime.parse(person['created_at'].toString()).toLocal().toString().split('.').first,style:const TextStyle(color:Colors.white54,fontSize:11)),
+            if(DateTime.tryParse((person['created_at']??'').toString()) case final joinedAt?)
+              Text(tr('تاريخ التسجيل: ','Joined: ')+joinedAt.toLocal().toString().split('.').first,style:const TextStyle(color:Colors.white54,fontSize:11)),
           ],
         ]),
       )),
