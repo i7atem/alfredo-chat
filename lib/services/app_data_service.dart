@@ -198,7 +198,7 @@ class AppDataService {
   Future<List<Map<String, dynamic>>> fetchPosts() async {
     final followed = await _db.from('user_follows').select('followed_id').eq('follower_id', userId);
     final authorIds = <String>{userId, ...followed.map((r) => r['followed_id'] as String)}.toList();
-    final rows = await _db.from('posts').select('id,author_id,body,media_url,background_key,is_pinned,created_at').inFilter('author_id', authorIds).order('is_pinned', ascending: false).order('created_at', ascending: false).limit(60);
+    final rows = await _db.from('posts').select('id,author_id,body,media_url,background_key,is_pinned,created_at').eq('is_hidden', false).inFilter('author_id', authorIds).order('is_pinned', ascending: false).order('created_at', ascending: false).limit(60);
     final posts = List<Map<String, dynamic>>.from(rows);
     if (posts.isEmpty) return posts;
     final ids = posts.map((p) => p['author_id'] as String).toSet().toList();
@@ -336,6 +336,7 @@ class AppDataService {
     final rows = await _db.from('post_comments')
       .select('id,post_id,author_id,body,created_at')
       .eq('post_id', postId)
+      .eq('is_hidden', false)
       .order('created_at', ascending: true)
       .limit(100);
     final comments = List<Map<String, dynamic>>.from(rows);
