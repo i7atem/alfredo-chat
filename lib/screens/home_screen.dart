@@ -917,7 +917,18 @@ class _AdminScreenState extends State<AdminScreen>{
   code.dispose();reason.dispose();
  }
 
- Future<void> grantVip(Map<String,dynamic> member)async{
+ Future<void> editMemberDisplayName(Map<String,dynamic> member)async{
+  final name=TextEditingController(text:(member['display_name']??'').toString()),reason=TextEditingController();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تعديل اسم العضو','Edit member display name')),content:Column(mainAxisSize:MainAxisSize.min,children:[
+   TextField(controller:name,maxLength:40,decoration:InputDecoration(labelText:tr('الاسم الظاهر','Display name'))),
+   TextField(controller:reason,maxLength:300,maxLines:2,decoration:InputDecoration(labelText:tr('سبب التعديل (إلزامي)','Reason (required)'))),
+  ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))]));
+  if(ok==true){if(name.text.trim().length<2||reason.text.trim().length<3){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('الاسم والسبب مطلوبان.','Name and reason are required.'))));}
+   else{try{await Supabase.instance.client.rpc('admin_update_member_profile',params:{'p_user_id':member['user_id'],'p_display_name':name.text.trim(),'p_reason':reason.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}}
+  name.dispose();reason.dispose();
+ }
+
+Future<void> grantVip(Map<String,dynamic> member)async{
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تفعيل VIP لمدة 30 يوماً','Grant 30-day VIP')),content:Text(tr('سيتم تمديد اشتراك VIP للعضو 30 يوماً. لا توجد عملية دفع حقيقية حالياً.','This grants or extends the member VIP subscription by 30 days. No real payment is processed.')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تفعيل','Activate')))]));
   if(ok==true){try{await Supabase.instance.client.rpc('admin_activate_vip_subscription',params:{'p_user_id':member['user_id']});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تفعيل VIP لمدة 30 يوماً.','VIP activated for 30 days.'))));await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
  }
@@ -1000,7 +1011,7 @@ class _AdminScreenState extends State<AdminScreen>{
                                   onSelected: (v) {
                                     if (v == 'change_code') {
                                       changeMemberCode(m);
-                                    } else if (v == 'credit') {
+                                    } else if(v=='edit_name'){\n                                      editMemberDisplayName(m);\n                                    } else if (v == 'credit') {
                                       adjustWallet(m, 1);
                                     } else if (v == 'debit') {
                                       adjustWallet(m, -1);
@@ -1014,6 +1025,7 @@ class _AdminScreenState extends State<AdminScreen>{
                                   },
                                   itemBuilder: (_) => <PopupMenuEntry<String>>[
                                     if (widget.role == 'super_admin') PopupMenuItem(value: 'change_code', child: Text(tr('تغيير ID العضو','Change member ID'))),
+                                    if (widget.role == 'super_admin') PopupMenuItem(value: 'edit_name', child: Text(tr('تعديل اسم العضو','Edit display name'))),
                                     PopupMenuItem(value: 'member', child: Text(tr('عضو', 'Member'))),
                                     PopupMenuItem(value: 'support', child: Text(tr('دعم فني', 'Support'))),
                                     if (widget.role == 'super_admin')
