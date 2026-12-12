@@ -686,7 +686,7 @@ class AdminScreen extends StatefulWidget{
  @override State<AdminScreen> createState()=>_AdminScreenState();
 }
 class _AdminScreenState extends State<AdminScreen>{
- List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[],auditLogs=[],appSettings=[],announcements=[],permissionRows=[];Map<String,dynamic> myPermissions={};bool loading=true;
+ List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[],auditLogs=[],appSettings=[],announcements=[],permissionRows=[],communityPosts=[],communityComments=[];Map<String,dynamic> myPermissions={};bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
  bool canPermission(String key)=>widget.role=='super_admin'||(widget.role=='admin'&&myPermissions[key]==true);
  @override void initState(){super.initState();load();}
@@ -708,7 +708,11 @@ class _AdminScreenState extends State<AdminScreen>{
    final al=allowed('audit_view')?await db.from('admin_audit_logs').select('id,actor_id,action_key,entity_type,entity_id,reason,created_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
    final aps=allowed('app_settings_manage')?await db.from('app_settings').select('key,value,updated_at,updated_by').order('key'):<Map<String,dynamic>>[];
    final ans=allowed('announcements_manage')?await db.from('admin_announcements').select('id,title,body,severity,is_published,starts_at,ends_at,created_at,updated_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
-   if(mounted)setState((){myPermissions=permissionMap;permissionRows=matrix;members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);auditLogs=List<Map<String,dynamic>>.from(al);appSettings=List<Map<String,dynamic>>.from(aps);announcements=List<Map<String,dynamic>>.from(ans);});
+   final cp=allowed('content_manage')?await db.from('posts').select('id,author_id,body,is_hidden,is_pinned,moderation_reason,created_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
+   final cc=allowed('content_manage')?await db.from('post_comments').select('id,post_id,author_id,body,is_hidden,moderation_reason,created_at').order('created_at',ascending:false).limit(150):<Map<String,dynamic>>[];
+   final authorIds=<String>{...cp.map((x)=>x['author_id'].toString()),...cc.map((x)=>x['author_id'].toString())}.where((x)=>x.isNotEmpty).toList();
+   if(authorIds.isNotEmpty){final people=await db.from('member_directory').select('user_id,display_name,user_code').inFilter('user_id',authorIds);final byId={for(final p in people)p['user_id'].toString():p};for(final x in cp){x['author']=byId[x['author_id'].toString()];}for(final x in cc){x['author']=byId[x['author_id'].toString()];}}
+   if(mounted)setState((){myPermissions=permissionMap;permissionRows=matrix;members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);auditLogs=List<Map<String,dynamic>>.from(al);appSettings=List<Map<String,dynamic>>.from(aps);announcements=List<Map<String,dynamic>>.from(ans);communityPosts=List<Map<String,dynamic>>.from(cp);communityComments=List<Map<String,dynamic>>.from(cc);});
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
   finally{if(mounted)setState(()=>loading=false);}
  }
