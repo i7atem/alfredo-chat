@@ -53,3 +53,75 @@ returns void language sql security invoker set search_path=''
 as $$ select private.admin_set_app_setting(p_key,p_value,p_reason); $$;
 revoke all on function public.admin_set_app_setting(text,jsonb,text) from public,anon;
 grant execute on function public.admin_set_app_setting(text,jsonb,text) to authenticated;
+
+-- Extend audit coverage to role, restriction, and wallet operations.
+create or replace function private.set_member_role(target_user uuid,new_role text)
+returns void language plpgsql security definer set search_path='pg_catalog','public','private'
+as $$
+declare actor_role text; old_role text;
+begin
+ actor_role:=private.get_current_role();
+ if actor_role not in ('admin','super_admin') then raise exception 'Not authorized'; end if;
+ if target_user is null or target_user=auth.uid() then raise exception 'Cannot change your own role'; end if;
+ if new_role not in ('member','support','admin') then raise exception 'Invalid role'; end if;
+ if actor_role='admin' and new_role='admin' then raise exception 'Only the system owner can appoint admins'; end if;
+ if exists(select 1 from private.user_roles where user_id=target_user and role='super_admin') then raise exception 'System owner role is protected'; end if;
+ select role into old_role from private.user_roles where user_id=target_user for update;
+ if not found then raise exception 'User not found'; end if;
+ update private.user_roles set role=new_role where user_id=target_user;
+ perform private.record_admin_audit('member_role_changed','member',target_user::text,'Role updated from admin panel',jsonb_build_object('role',old_role),jsonb_build_object('role',new_role),'{"source":"admin_panel"}'::jsonb);
+end $$;
+
+create or replace function private.set_user_ban(target_user uuid,should_ban boolean,ban_reason text,ban_expires_at timestamptz default null)
+returns void language plpgsql security definer set search_path='pg_catalog','public','private'
+as $$
+declare actor_role text; old_state jsonb; new_state jsonb;
+begin
+ actor_role:=private.get_current_role();
+ if actor_role not in ('admin','super_admin') then raise exception 'Not authorized'; end if;
+ if target_user is null or target_user=auth.uid() then raise exception 'Invalid target user'; end if;
+ if exists(select 1 from private.user_roles where user_id=target_user and role='super_admin') then raise exception 'System owner cannot be restricted'; end if;
+ if should_ban and char_length(coalesce(ban_reason,''))<3 then raise exception 'A reason is required'; end if;
+ select jsonb_build_object('status',status,'reason',reason,'expires_at',expires_at) into old_state from public.user_restrictions where user_id=target_user for update;
+ insert into public.user_restrictions(user_id,status,reason,expires_at,updated_by)
+ values(target_user,case when should_ban then 'banned' else 'active' end,coalesce(ban_reason,''),case when should_ban then ban_expires_at else null end,auth.uid())
+ on conflict(user_id) do update set status=excluded.status,reason=excluded.reason,expires_at=excluded.expires_at,updated_by=excluded.updated_by,updated_at=now();
+ new_state:=jsonb_build_object('status',case when should_ban then 'banned' else 'active' end,'reason',coalesce(ban_reason,''),'expires_at',case when should_ban then ban_expires_at else null end);
+ insert into public.moderation_actions(actor_id,target_user_id,action,reason,expires_at)
+ values(auth.uid(),target_user,case when should_ban then 'ban' else 'unban' end,coalesce(ban_reason,''),case when should_ban then ban_expires_at else null end);
+ perform private.record_admin_audit(case when should_ban then 'member_banned' else 'member_unbanned' end,'member',target_user::text,coalesce(ban_reason,'Unbanned'),old_state,new_state,'{"source":"admin_panel"}'::jsonb);
+end $$;
+
+create or replace function private.admin_grant_wallet_credit(target_user uuid,amount bigint,reason text)
+returns bigint language plpgsql security definer set search_path='pg_catalog','public','private'
+as $$
+declare new_balance bigint; old_balance bigint;
+begin
+ if private.get_current_role()<>'super_admin' then raise exception 'Only the system owner can grant wallet credit'; end if;
+ if target_user is null or amount is null or amount<=0 then raise exception 'Credit amount must be positive'; end if;
+ if char_length(coalesce(reason,''))<3 or char_length(reason)>300 then raise exception 'A reason is required'; end if;
+ insert into public.wallet_accounts(user_id,balance) values(target_user,0) on conflict(user_id) do nothing;
+ select balance into old_balance from public.wallet_accounts where user_id=target_user for update;
+ update public.wallet_accounts set balance=balance+amount,updated_at=now() where user_id=target_user returning balance into new_balance;
+ if not found then raise exception 'User wallet not found'; end if;
+ insert into public.wallet_transactions(user_id,amount,transaction_type,description) values(target_user,amount,'topup',reason);
+ perform private.record_admin_audit('wallet_credit_granted','wallet',target_user::text,reason,jsonb_build_object('balance',old_balance),jsonb_build_object('balance',new_balance,'delta',amount),'{"source":"admin_panel"}'::jsonb);
+ return new_balance;
+end $$;
+
+create or replace function private.admin_adjust_wallet(target_user uuid,amount_delta bigint,reason text)
+returns bigint language plpgsql security definer set search_path='pg_catalog','public','private'
+as $$
+declare new_balance bigint; old_balance bigint;
+begin
+ if private.get_current_role()<>'super_admin' then raise exception 'Only the system owner can adjust balances'; end if;
+ if target_user is null or amount_delta=0 then raise exception 'Invalid adjustment'; end if;
+ if char_length(coalesce(reason,''))<3 or char_length(reason)>300 then raise exception 'A reason is required'; end if;
+ insert into public.wallet_accounts(user_id,balance) values(target_user,0) on conflict(user_id) do nothing;
+ select balance into old_balance from public.wallet_accounts where user_id=target_user for update;
+ update public.wallet_accounts set balance=balance+amount_delta,updated_at=now() where user_id=target_user and balance+amount_delta>=0 returning balance into new_balance;
+ if not found then raise exception 'Insufficient balance or user not found'; end if;
+ insert into public.wallet_transactions(user_id,amount,transaction_type,description) values(target_user,amount_delta,'adjustment',reason);
+ perform private.record_admin_audit('wallet_adjusted','wallet',target_user::text,reason,jsonb_build_object('balance',old_balance),jsonb_build_object('balance',new_balance,'delta',amount_delta),'{"source":"admin_panel"}'::jsonb);
+ return new_balance;
+end $$;
