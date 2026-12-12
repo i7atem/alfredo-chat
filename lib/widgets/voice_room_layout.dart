@@ -471,6 +471,11 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
               if(widget.locked)Container(color:AlfredoTokens.surfaceElevated,child:const Icon(Icons.lock_rounded,color:AlfredoTokens.gold,size:20))
               else if(avatar!=null&&avatar.isNotEmpty)Image.network(avatar,fit:BoxFit.cover,errorBuilder:(_,__,___)=>_fallback())
               else _fallback(),
+              if(widget.canManageLock)Positioned(top:0,right:0,child:GestureDetector(
+                onTap:widget.onToggleLock,
+                child:Container(width:16,height:16,decoration:BoxDecoration(color:AlfredoTokens.surface,shape:BoxShape.circle,border:Border.all(color:AlfredoTokens.gold,width:.8)),
+                  child:Icon(widget.locked?Icons.lock_open_rounded:Icons.lock_outline_rounded,color:AlfredoTokens.gold,size:10)),
+              )),
               if(muted)Positioned(bottom:1,right:1,child:Container(
                 width:17,height:17,decoration:BoxDecoration(color:AlfredoTokens.coral,shape:BoxShape.circle,border:Border.all(color:AlfredoTokens.background,width:1.5)),
                 child:const Icon(Icons.mic_off_rounded,color:Colors.white,size:10),
