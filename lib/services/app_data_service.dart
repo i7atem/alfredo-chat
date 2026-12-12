@@ -87,7 +87,7 @@ class AppDataService {
         .eq('owner_id', userId)
         .maybeSingle();
     if (agency != null) {
-      throw Exception('لا يمكن حذف هذا الروم لأنه هوية الوكالة ورومها الأساسي. / This room cannot be deleted because it is the agency's identity and primary room.');
+      throw Exception("لا يمكن حذف هذا الروم لأنه هوية الوكالة ورومها الأساسي. / This room cannot be deleted because it is the agency's identity and primary room.");
     }
     await _db.from('rooms').delete().eq('id', roomId).eq('owner_id', userId);
   }
