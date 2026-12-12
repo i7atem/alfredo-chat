@@ -34,12 +34,12 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
     try {
       final uid=db.auth.currentUser!.id;
       final a=await db.from('agency_applications').select().eq('applicant_id',uid).order('created_at',ascending:false).limit(1).maybeSingle();
-      final ownedAgency=await db.from('agencies').select('id,owner_id,name,status,created_at,avatar_url,background_url,bio').eq('owner_id',uid).maybeSingle();
+      final ownedAgency=await db.from('agencies').select('id,owner_id,name,status,created_at,agency_number,avatar_url,background_url,bio').eq('owner_id',uid).maybeSingle();
       final assistantRoles=List<Map<String,dynamic>>.from(await db.from('agency_team_roles').select('agency_id').eq('user_id',uid).eq('role','assistant').eq('is_active',true));
       final assistantIds=assistantRoles.map((r)=>r['agency_id'].toString()).toSet().toList();
       final assistantRows=assistantIds.isEmpty
           ? <Map<String,dynamic>>[]
-          : List<Map<String,dynamic>>.from(await db.from('agencies').select('id,owner_id,name,status,created_at,avatar_url,background_url,bio').inFilter('id',assistantIds).eq('status','active').order('name'));
+          : List<Map<String,dynamic>>.from(await db.from('agencies').select('id,owner_id,name,status,created_at,agency_number,avatar_url,background_url,bio').inFilter('id',assistantIds).eq('status','active').order('name'));
       final managedRows=<Map<String,dynamic>>[
         if(ownedAgency!=null) Map<String,dynamic>.from(ownedAgency),
         ...assistantRows.where((r)=>r['owner_id']!=uid),
@@ -207,6 +207,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
       if(agency!=null)...[
         panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(agency!['name'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:19)),
+          Text(tr('رقم الوكالة: ','Agency number: ')+(agency!['agency_number']??'').toString(),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold,fontSize:11)),
           Text(isAgencyOwner?tr('أنت مدير هذه الوكالة','You manage this agency'):tr('أنت مساعد في هذه الوكالة','You are an assistant in this agency'),style:const TextStyle(color:Colors.white70)),
           const SizedBox(height:10),
           FilledButton.icon(onPressed:openChat,icon:const Icon(Icons.forum),label:Text(tr('محادثة الوكالة','Agency group chat'))),
