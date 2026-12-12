@@ -97,7 +97,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
         ),
         const SizedBox(height:10),
         Text(tr('عدد المايكات: ','Microphones: ')+m.toString()),
-        Slider(value:m.toDouble(),min:1,max:18,divisions:17,activeColor:_gold,onChanged:(v)=>ss(()=>m=v.round())),
+        Slider(value:m.toDouble(),min:1,max:30,divisions:29,activeColor:_gold,onChanged:(v)=>ss(()=>m=v.round())),
         FilledButton(onPressed:n.text.trim().length>=2?()=>Navigator.pop(c,true):null,child:Text(tr('إنشاء','Create')))
       ]))));
     if(ok==true){try{await data.createRoom(name:n.text,description:d.text,micCount:m,category:category);await load();}catch(e){notice(e.toString(),isError:true);}}
@@ -925,7 +925,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     return me?['admin_muted']!=true &&
       !(widget.room['mic_locked']==true && myStaffRole=='member' && !widget.isOwner);
   }
-  int get micCount=>((widget.room['mic_count'] as num?)?.toInt()??18).clamp(1,18);
+  int get micCount=>((widget.room['mic_count'] as num?)?.toInt()??18).clamp(1,30);
   Future<void> manageSettings() async{
     if(!widget.isOwner&&myStaffRole!='assistant'&&myStaffRole!='agent')return;
     final name=TextEditingController(text:widget.room['name']?.toString()??'');
