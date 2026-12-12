@@ -1282,6 +1282,33 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                    if((r['review_note']??'').toString().isNotEmpty)Text((r['review_note']).toString(),style:const TextStyle(color:_muted,fontSize:11)),
                   ])))),
                   const SizedBox(height:18),
+
+                  if(canPermission('content_manage')) Text(tr('إدارة محتوى المجتمع','Community content moderation'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canPermission('content_manage')) Padding(padding:const EdgeInsets.only(top:5,bottom:8),child:Text(tr('إخفاء أو إظهار المنشورات والتعليقات، تثبيت المنشورات المهمة، أو حذف المحتوى المخالف.','Hide or restore posts and comments, pin important posts, or remove violating content.'),style:const TextStyle(color:_muted,fontSize:11))),
+                  if(canPermission('content_manage')) Text(tr('المنشورات','Posts'),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold)),
+                  if(canPermission('content_manage')&&communityPosts.isEmpty) Padding(padding:const EdgeInsets.all(8),child:Text(tr('لا توجد منشورات.','No posts.'),style:const TextStyle(color:_muted))),
+                  if(canPermission('content_manage')) ...communityPosts.map((p)=>Card(color:_panel,child:ListTile(
+                   leading:Icon(p['is_hidden']==true?Icons.visibility_off_rounded:Icons.article_outlined,color:p['is_hidden']==true?Colors.redAccent:_gold),
+                   title:Text((p['body']??'').toString().isEmpty?tr('منشور بصورة','Media post'):(p['body']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
+                   subtitle:Text('${(p['author'] as Map?)?['display_name']??'Member'} • ${(p['is_hidden']==true?tr('مخفي','Hidden'):tr('ظاهر','Visible'))}${p['is_pinned']==true?' • '+tr('مثبّت','Pinned'):''}',style:const TextStyle(color:_muted,fontSize:11)),
+                   trailing:PopupMenuButton<String>(onSelected:(v)=>moderateCommunityContent('post',p,v),itemBuilder:(_)=>[
+                    PopupMenuItem(value:p['is_hidden']==true?'restore':'hide',child:Text(p['is_hidden']==true?tr('إظهار المنشور','Restore post'):tr('إخفاء المنشور','Hide post'))),
+                    PopupMenuItem(value:p['is_pinned']==true?'unpin':'pin',child:Text(p['is_pinned']==true?tr('إلغاء التثبيت','Unpin post'):tr('تثبيت المنشور','Pin post'))),
+                    PopupMenuItem(value:'delete',child:Text(tr('حذف نهائي','Delete permanently'))),
+                   ]),
+                  ))),
+                  if(canPermission('content_manage')) Text(tr('التعليقات','Comments'),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold)),
+                  if(canPermission('content_manage')&&communityComments.isEmpty) Padding(padding:const EdgeInsets.all(8),child:Text(tr('لا توجد تعليقات.','No comments.'),style:const TextStyle(color:_muted))),
+                  if(canPermission('content_manage')) ...communityComments.map((c)=>Card(color:_panel,child:ListTile(
+                   leading:Icon(c['is_hidden']==true?Icons.visibility_off_rounded:Icons.comment_outlined,color:c['is_hidden']==true?Colors.redAccent:_gold),
+                   title:Text((c['body']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
+                   subtitle:Text('${(c['author'] as Map?)?['display_name']??'Member'} • ${(c['is_hidden']==true?tr('مخفي','Hidden'):tr('ظاهر','Visible'))}',style:const TextStyle(color:_muted,fontSize:11)),
+                   trailing:PopupMenuButton<String>(onSelected:(v)=>moderateCommunityContent('comment',c,v),itemBuilder:(_)=>[
+                    PopupMenuItem(value:c['is_hidden']==true?'restore':'hide',child:Text(c['is_hidden']==true?tr('إظهار التعليق','Restore comment'):tr('إخفاء التعليق','Hide comment'))),
+                    PopupMenuItem(value:'delete',child:Text(tr('حذف نهائي','Delete permanently'))),
+                   ]),
+                  ))),
+                  const SizedBox(height:18),
                   if(canPermission('announcements_manage')) Text(tr('الإعلانات الإدارية','Administrative announcements'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
                   if(canPermission('announcements_manage')) Align(alignment:AlignmentDirectional.centerStart,child:FilledButton.icon(onPressed:()=>editAnnouncement(),icon:const Icon(Icons.campaign_rounded),label:Text(tr('إنشاء إعلان جديد','Create announcement')))),
                   if(canPermission('announcements_manage')&&announcements.isEmpty) Padding(padding:const EdgeInsets.all(10),child:Text(tr('لا توجد إعلانات إدارية بعد.','No admin announcements yet.'))),
