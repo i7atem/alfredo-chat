@@ -14,6 +14,9 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
   final db = Supabase.instance.client;
   final name = TextEditingController();
   final phone = TextEditingController();
+  final agencyNameEdit = TextEditingController();
+  final agencyBio = TextEditingController();
+  String? agencyAvatarUrl, agencyBackgroundUrl;
   bool loading = true, busy = false;
   Map<String,dynamic>? application, agency, membership;
   List<Map<String,dynamic>> agencies = [], requests = [], members = [];
@@ -21,14 +24,14 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
   String tr(String a,String b)=>widget.english?b:a;
 
   @override void initState(){super.initState();load();}
-  @override void dispose(){name.dispose();phone.dispose();super.dispose();}
+  @override void dispose(){name.dispose();phone.dispose();agencyNameEdit.dispose();agencyBio.dispose();super.dispose();}
 
   Future<void> load() async {
     if(mounted)setState(()=>loading=true);
     try {
       final uid=db.auth.currentUser!.id;
       final a=await db.from('agency_applications').select().eq('applicant_id',uid).order('created_at',ascending:false).limit(1).maybeSingle();
-      final own=await db.from('agencies').select('id,owner_id,name,status,created_at').eq('owner_id',uid).maybeSingle();
+      final own=await db.from('agencies').select('id,owner_id,name,status,created_at,avatar_url,background_url,bio').eq('owner_id',uid).maybeSingle();
       final m=await db.from('agency_memberships').select().eq('host_id',uid).order('requested_at',ascending:false).limit(1).maybeSingle();
       final list=List<Map<String,dynamic>>.from(await db.from('agencies').select('id,name,owner_id').eq('status','active').order('name'));
       List<Map<String,dynamic>> pending=[], active=[];
@@ -46,6 +49,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
       if(mounted)setState((){
         application=a==null?null:Map<String,dynamic>.from(a);
         agency=own==null?null:Map<String,dynamic>.from(own);
+        if(own!=null){agencyNameEdit.text=(own['name']??'').toString();agencyBio.text=(own['bio']??'').toString();agencyAvatarUrl=own['avatar_url']?.toString();agencyBackgroundUrl=own['background_url']?.toString();}
         membership=m==null?null:Map<String,dynamic>.from(m);
         agencies=list;requests=pending;members=active;loading=false;
       });
@@ -53,6 +57,33 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
   }
 
   void _notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
+
+
+  Future<void> chooseAgencyAsset({required bool background}) async {
+    final picked=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:84);
+    if(picked==null)return;
+    setState(()=>busy=true);
+    try{
+      final uid=db.auth.currentUser!.id;
+      final ext=picked.name.contains('.')?picked.name.split('.').last.toLowerCase():'jpg';
+      final path='$uid/${background?'background':'avatar'}-${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await db.storage.from('agency-assets').upload(path,File(picked.path),fileOptions:const FileOptions(upsert:false));
+      final url=db.storage.from('agency-assets').getPublicUrl(path);
+      if(mounted)setState(()=>background?agencyBackgroundUrl=url:agencyAvatarUrl=url);
+    }catch(e){_notice(e.toString());}finally{if(mounted)setState(()=>busy=false);}
+  }
+
+  Future<void> saveAgencyProfile() async {
+    setState(()=>busy=true);
+    try{
+      await db.rpc('update_agency_profile',params:{
+        'p_name':agencyNameEdit.text.trim(),'p_bio':agencyBio.text.trim(),
+        'p_avatar_url':agencyAvatarUrl??'','p_background_url':agencyBackgroundUrl??''
+      });
+      _notice(tr('تم حفظ معلومات الوكالة.','Agency information saved.'));
+      await load();
+    }catch(e){_notice(e.toString());}finally{if(mounted)setState(()=>busy=false);}
+  }
 
   Future<void> chooseDocument() async {
     final picked=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:82);
@@ -117,6 +148,22 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
           ...members.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)))),
         ])),
       ],
+
+        panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Text(tr('معلومات الوكالة','Agency profile'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
+          if(agencyBackgroundUrl!=null)ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.network(agencyBackgroundUrl!,height:110,width:double.infinity,fit:BoxFit.cover)),
+          Row(children:[
+            CircleAvatar(radius:28,backgroundImage:agencyAvatarUrl==null?null:NetworkImage(agencyAvatarUrl!),child:agencyAvatarUrl==null?const Icon(Icons.business,color:Color(0xFFFFD778)):null),
+            const SizedBox(width:10),
+            Expanded(child:Wrap(spacing:8,children:[
+              OutlinedButton(onPressed:busy?null:()=>chooseAgencyAsset(background:false),child:Text(tr('صورة الوكالة','Agency photo'))),
+              OutlinedButton(onPressed:busy?null:()=>chooseAgencyAsset(background:true),child:Text(tr('خلفية الوكالة','Agency background'))),
+            ])),
+          ]),
+          TextField(controller:agencyNameEdit,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:tr('اسم الوكالة','Agency name'),labelStyle:const TextStyle(color:Colors.white60))),
+          TextField(controller:agencyBio,maxLines:5,maxLength:1500,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:tr('السيرة الذاتية للوكالة','Agency biography'),hintText:tr('اكتب نبذة الوكالة وأهدافها وشروط الانضمام...','Describe the agency, its goals and joining terms...'),labelStyle:const TextStyle(color:Colors.white60))),
+          SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:saveAgencyProfile,child:Text(tr('حفظ المعلومات','Save profile')))),
+        ])),
       if(agency==null && application!=null && application!['status']=='pending') panel(ListTile(leading:const Icon(Icons.hourglass_top,color:Color(0xFFFFD778)),title:Text(tr('طلبك قيد المراجعة','Application under review'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),subtitle:Text(application!['agency_name'].toString(),style:const TextStyle(color:Colors.white70)))),
       if(agency==null && application!=null && application!['status']=='rejected') panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr('تم رفض طلب الوكالة','Agency application declined'),style:const TextStyle(color:Colors.redAccent,fontWeight:FontWeight.bold)),Text((application!['review_note']??'').toString(),style:const TextStyle(color:Colors.white70))])),
       if(agency==null && (application==null||application!['status']=='rejected'||application!['status']=='withdrawn'))...[
