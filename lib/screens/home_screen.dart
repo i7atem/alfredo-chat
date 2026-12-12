@@ -731,6 +731,18 @@ class _ChatScreenState extends State<ChatScreen>{
       debugPrint('Chat message send failed: $e');
     }finally{if(mounted)setState(()=>sending=false);}
   }
+  Future<void> respondAgencyInvitation(String invitationId,bool accept)async{
+    try{
+      await Supabase.instance.client.rpc('respond_agency_team_invitation',params:{
+        'p_invitation_id':invitationId,'p_accept':accept,
+      });
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(
+        accept?tr('تم قبول دعوة رتبة الوكالة.','Agency rank invitation accepted.'):tr('تم رفض الدعوة.','Invitation declined.')
+      )));
+    }catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));
+    }
+  }
   @override Widget build(BuildContext context){
     final uid=Supabase.instance.client.auth.currentUser!.id;
     return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text((widget.person['display_name']??'Member').toString()),actions:[IconButton(onPressed:blockUser,tooltip:tr('حظر','Block'),icon:const Icon(Icons.block,color:_gold)),IconButton(onPressed:reportUser,tooltip:tr('إبلاغ','Report'),icon:const Icon(Icons.flag_outlined,color:_gold))]),body:Column(children:[
@@ -739,7 +751,45 @@ class _ChatScreenState extends State<ChatScreen>{
         if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());
         final messages=snapshot.data!;
         if(messages.isEmpty)return Center(child:Text(tr('ابدأ المحادثة برسالة لطيفة.','Start the conversation with a friendly message.'),style:const TextStyle(color:_muted)));
-        return ListView.builder(reverse:false,padding:const EdgeInsets.all(14),itemCount:messages.length,itemBuilder:(context,index){final m=messages[index];final mine=m['sender_id']==uid;return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(margin:const EdgeInsets.symmetric(vertical:4),padding:const EdgeInsets.all(12),constraints:const BoxConstraints(maxWidth:300),decoration:BoxDecoration(color:mine?_purple.withOpacity(.28):_panel,borderRadius:BorderRadius.circular(15)),child:Text(m['body']??'')));});
+        return ListView.builder(reverse:false,padding:const EdgeInsets.all(14),itemCount:messages.length,itemBuilder:(context,index){
+          final m=messages[index];
+          final mine=m['sender_id']==uid;
+          final metadata=m['metadata'] is Map?Map<String,dynamic>.from(m['metadata'] as Map):<String,dynamic>{};
+          final isAgencyInvite=m['message_type']=='agency_team_invitation';
+          final inviteStatus=(metadata['status']??'pending').toString();
+          final invitationId=metadata['agency_invitation_id']?.toString();
+          final invitedRole=(metadata['role']??'moderator').toString();
+          return Align(
+            alignment:mine?Alignment.centerRight:Alignment.centerLeft,
+            child:Container(
+              margin:const EdgeInsets.symmetric(vertical:4),
+              padding:const EdgeInsets.all(12),
+              constraints:const BoxConstraints(maxWidth:320),
+              decoration:BoxDecoration(color:mine?_purple.withOpacity(.28):_panel,borderRadius:BorderRadius.circular(15)),
+              child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+                Text((m['body']??'').toString(),style:const TextStyle(color:Colors.white)),
+                if(isAgencyInvite)...[
+                  const SizedBox(height:8),
+                  Text(tr('الرتبة: ','Rank: ')+(invitedRole=='assistant'?tr('مساعد','Assistant'):tr('مشرف','Moderator')),
+                    style:const TextStyle(color:_gold,fontWeight:FontWeight.bold,fontSize:12)),
+                  if(inviteStatus=='pending'&&!mine&&invitationId!=null)
+                    Row(mainAxisSize:MainAxisSize.min,children:[
+                      TextButton(onPressed:()=>respondAgencyInvitation(invitationId,false),child:Text(tr('رفض','Decline'),style:const TextStyle(color:Colors.redAccent))),
+                      const SizedBox(width:6),
+                      FilledButton(onPressed:()=>respondAgencyInvitation(invitationId,true),style:FilledButton.styleFrom(backgroundColor:_purple),child:Text(tr('قبول الدعوة','Accept'))),
+                    ])
+                  else
+                    Text(
+                      inviteStatus=='accepted'?tr('تم قبول الدعوة','Invitation accepted'):
+                      inviteStatus=='rejected'?tr('تم رفض الدعوة','Invitation declined'):
+                      tr('بانتظار رد العضو','Awaiting member response'),
+                      style:const TextStyle(color:_muted,fontSize:11),
+                    ),
+                ],
+              ]),
+            ),
+          );
+        });
       })),
       SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Expanded(child:TextField(controller:input,minLines:1,maxLines:4,decoration:InputDecoration(hintText:tr('اكتب رسالة...','Write a message...'),filled:true,fillColor:_panel,border:OutlineInputBorder(borderRadius:BorderRadius.circular(18),borderSide:BorderSide.none)))),const SizedBox(width:8),IconButton.filled(onPressed:sending?null:send,icon:const Icon(Icons.send),style:IconButton.styleFrom(backgroundColor:_purple))])))
     ])));
