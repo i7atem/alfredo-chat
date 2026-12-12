@@ -77,7 +77,7 @@ class AppDataService {
         .eq('owner_id', userId)
         .maybeSingle();
     if (agency != null) {
-      throw Exception('لا يمكن حذف رومك بعد تفعيل الوكالة. هذا هو روم الوكالة نفسه.');
+      throw Exception('لا يمكن حذف رومك بعد تفعيل الوكالة، فهذا هو روم الوكالة نفسه. / Your room cannot be deleted while your agency is active because it is the agency room.');
     }
     await _db.from('rooms').delete().eq('id', roomId).eq('owner_id', userId);
   }
