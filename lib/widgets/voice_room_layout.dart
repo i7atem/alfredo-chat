@@ -29,7 +29,7 @@ class VoiceRoomLayout extends StatefulWidget {
     required this.onTakeSeat, required this.onMemberTap, required this.onSendChat,
     required this.onMicToggle, required this.onHoldStart, required this.onHoldEnd,
     required this.onMore, required this.onGift, required this.onSettings, required this.onGames,
-    required this.onManageMembers, required this.onLeave, required this.onToggleMicLock, required this.onShare,
+    required this.onManageMembers, required this.onLeave, required this.onToggleMicLock, required this.onToggleSeatLock, required this.onShare,
   });
   final Map<String,dynamic> room;
   final List<Map<String,dynamic>> members;
@@ -42,6 +42,7 @@ class VoiceRoomLayout extends StatefulWidget {
   final String? audioError;
   final VoidCallback onRefresh, onFollow, onSendChat, onMicToggle, onHoldStart, onHoldEnd;
   final VoidCallback onMore, onGift, onSettings, onGames, onManageMembers, onLeave, onToggleMicLock, onShare;
+  final void Function(int,bool) onToggleSeatLock;
   final ValueChanged<int> onTakeSeat;
   final void Function(Map<String,dynamic>,int) onMemberTap;
   @override State<VoiceRoomLayout> createState()=>_VoiceRoomLayoutState();
@@ -133,6 +134,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with TickerProviderSt
 
   @override Widget build(BuildContext context){
     final room=widget.room;final count=(((room['mic_count'] as num?)?.toInt()??18).clamp(1,30)).toInt();
+    final lockedMicSeats=(room['locked_mic_seats'] as List? ?? const []).map((v)=>(v as num).toInt()).toSet();
     final seats=<int,Map<String,dynamic>>{};
     for(final m in widget.members){final n=m['seat_number'];if(n is int)seats[n]=m;}
     final cover=room['cover_url']?.toString();final bg=(cover!=null&&cover.isNotEmpty)?cover:_backgrounds[room['background_key']?.toString()??''];
@@ -147,6 +149,7 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with TickerProviderSt
       ? roomRole=='agent'||roomRole=='assistant'||roomRole=='moderator'
       : roomRole=='moderator');
     final canManageSettings=widget.isOwner||roomRole=='agent'||roomRole=='assistant';
+    final canManageSeatLocks=roomRole=='agent'||roomRole=='assistant'||roomRole=='moderator';
     return Scaffold(
       backgroundColor:AlfredoTokens.background,
       body:Stack(fit:StackFit.expand,children:[
@@ -232,6 +235,9 @@ class _VoiceRoomLayoutState extends State<VoiceRoomLayout> with TickerProviderSt
                   key:ValueKey('seat-'+n.toString()),
                   seatNumber:n,member:m,isActiveSpeaker:m!=null&&widget.activeSpeakerIds.contains(m['user_id']?.toString()),
                   micFrame:room['mic_frame']?.toString()??'default',
+                  locked:lockedMicSeats.contains(n),
+                  canManageLock:canManageSeatLocks&&(m==null||lockedMicSeats.contains(n)),
+                  onToggleLock:()=>widget.onToggleSeatLock(n,lockedMicSeats.contains(n)),
                   onTap:()=>m==null?widget.onTakeSeat(n):widget.onMemberTap(m,n),english:widget.english,
                 );
               },
@@ -409,8 +415,8 @@ class _HeaderBadge extends StatelessWidget{
 }
 
 class MicSeat extends StatefulWidget{
-  const MicSeat({super.key,required this.seatNumber,required this.member,required this.isActiveSpeaker,required this.micFrame,required this.onTap,required this.english,this.locked=false});
-  final int seatNumber;final Map<String,dynamic>? member;final bool isActiveSpeaker,english,locked;final String micFrame;final VoidCallback onTap;
+  const MicSeat({super.key,required this.seatNumber,required this.member,required this.isActiveSpeaker,required this.micFrame,required this.onTap,required this.english,this.locked=false,this.canManageLock=false,this.onToggleLock});
+  final int seatNumber;final Map<String,dynamic>? member;final bool isActiveSpeaker,english,locked,canManageLock;final String micFrame;final VoidCallback onTap;final VoidCallback? onToggleLock;
   @override State<MicSeat> createState()=>_MicSeatState();
 }
 class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
@@ -448,7 +454,7 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
       'diamond'=>const Color(0xFF7BD9FF),
       _=>roomFrame,
     };
-    return InkWell(onTap:widget.onTap,borderRadius:BorderRadius.circular(15),child:Column(children:[
+    return InkWell(onTap:widget.locked?null:widget.onTap,borderRadius:BorderRadius.circular(15),child:Column(children:[
       const SizedBox(height:2),
       AnimatedScale(
         scale:m!=null?1:.92,
