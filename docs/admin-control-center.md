@@ -31,3 +31,11 @@
 - Each announcement has a title, body and priority (info, important or urgent). Drafts and unpublished announcements are visible only to admins.
 - Announcement visibility can be bounded by optional start/end timestamps in the database; the current panel publishes immediately and leaves an end date unset.
 - RLS limits management to admin and super_admin; members can read only currently active published announcements. Create, update, publish/unpublish and delete actions are written to the admin audit log.
+
+## Granular administrator permissions
+- The system owner can configure each administrator independently from the permission matrix in the admin panel.
+- Permission groups: member management, room management, report moderation, gift catalog, store catalog, payment review, administrative announcements, global app settings, audit log viewing, and staff-role management.
+- A new administrator starts with the existing administrator capability set for backward compatibility. The owner can revoke individual capabilities; restoring a capability removes its override.
+- Permission overrides are stored in the private schema and cannot be edited directly by clients. Changes go through a super-admin-only RPC, require a reason, and are written to the audit log.
+- Restrictive RLS policies enforce the applicable permissions for room, report, gift, store, payment-method, announcement, app-setting, audit, and restriction data. Protected RPCs enforce member, room, app-setting, payment-review, and staff-role permissions.
+- Wallet adjustments, VIP activation, member display-name edits, and appointment of administrators remain system-owner-only operations. The system owner cannot change their own permission set through the matrix.
