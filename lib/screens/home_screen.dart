@@ -23,7 +23,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   final data=AppDataService.instance;
   int tab=4, friendsSection=0, _loadGeneration=0; bool en=false,loading=false;
   final Set<String> _openingRoomIds = <String>{};
-  bool _savingLanguage = false;
+  bool _savingLanguage = false, _agencyAdPopupShown = false;
   final Set<String> _openingChatIds = <String>{};
   late final AnimationController _tabController;
   late final Animation<double> _tabFade;
@@ -90,6 +90,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         en=ownProfile['app_language']=='en';
         appThemeMode.value=ownProfile['theme_mode']=='light'?ThemeMode.light:ownProfile['theme_mode']=='system'?ThemeMode.system:ThemeMode.dark;
       });
+      if(!_agencyAdPopupShown){
+        WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted)showAgencyAdPopup(); });
+      }
     }catch(e){
       debugPrint('Home data load: $e');
       if(mounted&&generation==_loadGeneration)notice(tr('تعذر تحديث بعض بيانات الواجهة. تحقق من الاتصال وحاول مجدداً.','Some home data could not be refreshed. Check your connection and try again.'));
@@ -98,6 +101,68 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     }
   }
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
+  Future<void> showAgencyAdPopup() async {
+    if(_agencyAdPopupShown || !mounted)return;
+    _agencyAdPopupShown=true;
+    try{
+      final db=Supabase.instance.client;
+      final rows=await db.from('agency_ads')
+        .select('id,advertiser_id,body,is_pinned,agencies(name,avatar_url)')
+        .eq('status','published')
+        .gt('expires_at',DateTime.now().toUtc().toIso8601String())
+        .order('is_pinned',ascending:false)
+        .order('created_at',ascending:false)
+        .limit(1);
+      if(rows.isEmpty || !mounted)return;
+      final ad=Map<String,dynamic>.from(rows.first);
+      final advertiserId=ad['advertiser_id']?.toString();
+      if(advertiserId==null || advertiserId.isEmpty)return;
+      final person=await db.from('member_directory')
+        .select('user_id,user_code,display_name,avatar_url,bio')
+        .eq('user_id',advertiserId).maybeSingle();
+      if(person==null || !mounted)return;
+      final agency=(ad['agencies'] as Map?)?.cast<String,dynamic>()??<String,dynamic>{};
+      await showDialog<void>(context:context,barrierDismissible:true,builder:(ctx)=>Dialog(
+        backgroundColor:_panel,
+        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(22),side:const BorderSide(color:Color(0x667C3AED))),
+        child:InkWell(
+          borderRadius:BorderRadius.circular(22),
+          onTap:(){
+            Navigator.pop(ctx);
+            showDialog<void>(context:context,builder:(profileCtx)=>AlertDialog(
+              backgroundColor:_panel,
+              title:Text(tr('حساب المعلن','Advertiser profile'),style:const TextStyle(color:_gold)),
+              content:Column(mainAxisSize:MainAxisSize.min,children:[
+                CircleAvatar(radius:38,backgroundImage:(person['avatar_url']??'').toString().isEmpty?null:NetworkImage(person['avatar_url'].toString()),child:(person['avatar_url']??'').toString().isEmpty?const Icon(Icons.person,size:32):null),
+                const SizedBox(height:10),
+                Text((person['display_name']??'').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:18)),
+                Text('ID ${person['user_code']}',style:const TextStyle(color:_gold)),
+                if((person['bio']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(person['bio'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:_muted))),
+              ]),
+              actions:[TextButton(onPressed:()=>Navigator.pop(profileCtx),child:Text(tr('إغلاق','Close')))],
+            ));
+          },
+          child:Padding(padding:const EdgeInsets.all(18),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Row(children:[
+              const Icon(Icons.campaign_rounded,color:_gold),
+              const SizedBox(width:8),
+              Expanded(child:Text((agency['name']??tr('إعلان وكالة','Agency announcement')).toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900))),
+              IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close,color:Colors.white70),tooltip:tr('إغلاق','Close')),
+            ]),
+            const SizedBox(height:8),
+            Text(ad['body'].toString(),style:const TextStyle(color:Colors.white,fontSize:16,height:1.5)),
+            const Divider(color:Colors.white24,height:22),
+            Row(children:[
+              CircleAvatar(radius:17,backgroundImage:(person['avatar_url']??'').toString().isEmpty?null:NetworkImage(person['avatar_url'].toString()),child:(person['avatar_url']??'').toString().isEmpty?const Icon(Icons.person,size:18):null),
+              const SizedBox(width:9),
+              Expanded(child:Text('${person['display_name']} • ID ${person['user_code']}',style:const TextStyle(color:Colors.white70,fontSize:12))),
+              Text(tr('عرض الحساب','View profile'),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold,fontSize:12)),
+            ]),
+          ])),
+        ),
+      ));
+    }catch(e){debugPrint('Agency ad popup: $e');}
+  }
   Future<void> toggleLanguage() async{
     if(_savingLanguage)return;
     _savingLanguage=true;
