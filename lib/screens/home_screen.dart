@@ -7,6 +7,7 @@ import '../services/app_theme.dart';
 import '../services/app_data_service.dart';
 import '../widgets/home_dashboard.dart' show HomeDashboard;
 import 'rooms_screen.dart';
+import 'agency_center_screen.dart';
 import 'community_screen.dart';
 import 'profile_screen.dart';
 import 'create_post_screen.dart';
@@ -356,7 +357,7 @@ class _FriendsHubScreenState extends State<FriendsHubScreen>{
         foregroundColor:Colors.white,
         elevation:0,
         title:Text(tr('الأعضاء والأصدقاء','Members & Friends'),style:const TextStyle(fontWeight:FontWeight.w900)),
-        actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded,color:_gold))],
+        actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AgencyCenterScreen(english:widget.english))),icon:const Icon(Icons.business_center_rounded,color:_gold),tooltip:tr('الوكالات','Agencies')),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded,color:_gold))],
       ),
       body:Container(
         decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF2E1065),Color(0xFF130629),Color(0xFF090316)],stops:[0,.42,1])),
