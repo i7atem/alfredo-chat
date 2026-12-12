@@ -803,7 +803,7 @@ class AdminScreen extends StatefulWidget{
  @override State<AdminScreen> createState()=>_AdminScreenState();
 }
 class _AdminScreenState extends State<AdminScreen>{
- List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[],auditLogs=[],appSettings=[],announcements=[],permissionRows=[],communityPosts=[],communityComments=[],agencyApplications=[];Map<String,dynamic> myPermissions={};int agencyAdPrice=100;bool loading=true;
+ List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[],auditLogs=[],appSettings=[],announcements=[],permissionRows=[],communityPosts=[],communityComments=[],agencyApplications=[],agencyAdReports=[];Map<String,dynamic> myPermissions={};int agencyAdPrice=100;bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
  bool canPermission(String key)=>widget.role=='super_admin'||(widget.role=='admin'&&myPermissions[key]==true);
  @override void initState(){super.initState();load();}
@@ -830,11 +830,19 @@ class _AdminScreenState extends State<AdminScreen>{
    final aa=allowed('agencies_manage')?await db.from('agency_applications').select('id,applicant_id,agency_name,phone_e164,id_document_path,status,review_note,created_at').eq('status','pending').order('created_at',ascending:false):<Map<String,dynamic>>[];
     final adPriceValue=allowed('agencies_manage')?await db.rpc('get_agency_ad_price'):100;
     final loadedAgencyAdPrice=num.tryParse(adPriceValue.toString())?.toInt()??100;
-   final agencyIds=<String>{...aa.map((x)=>x['applicant_id'].toString())}.where((x)=>x.isNotEmpty).toList();
+   final adr=allowed('agencies_manage')?List<Map<String,dynamic>>.from(await db.from('agency_ad_reports').select('id,ad_id,reporter_id,reason,status,created_at').order('created_at',ascending:false).limit(100)):<Map<String,dynamic>>[];
+    final adIds=adr.map((x)=>x['ad_id'].toString()).toSet().toList();
+    final adRows=adIds.isEmpty?<Map<String,dynamic>>[]:List<Map<String,dynamic>>.from(await db.from('agency_ads').select('id,body,advertiser_id,status,coins_charged').inFilter('id',adIds));
+    final adById={for(final ad in adRows)ad['id'].toString():ad};
+    final adPeopleIds=<String>{...adr.map((x)=>x['reporter_id'].toString()),...adRows.map((x)=>x['advertiser_id'].toString())}.where((x)=>x.isNotEmpty).toList();
+    Map<String,dynamic> adPeopleById={};
+    if(adPeopleIds.isNotEmpty){final people=await db.from('member_directory').select('user_id,display_name,user_code').inFilter('user_id',adPeopleIds);adPeopleById={for(final p in people)p['user_id'].toString():p};}
+    for(final report in adr){report['ad']=adById[report['ad_id'].toString()];report['reporter']=adPeopleById[report['reporter_id'].toString()];report['advertiser']=adPeopleById[report['ad']?['advertiser_id']?.toString()];}
+    final agencyIds=<String>{...aa.map((x)=>x['applicant_id'].toString())}.where((x)=>x.isNotEmpty).toList();
    if(agencyIds.isNotEmpty){final people=await db.from('member_directory').select('user_id,display_name,user_code').inFilter('user_id',agencyIds);final byId={for(final p in people)p['user_id'].toString():p};for(final x in aa){x['applicant']=byId[x['applicant_id'].toString()];}}
    final authorIds=<String>{...cp.map((x)=>x['author_id'].toString()),...cc.map((x)=>x['author_id'].toString())}.where((x)=>x.isNotEmpty).toList();
    if(authorIds.isNotEmpty){final people=await db.from('member_directory').select('user_id,display_name,user_code').inFilter('user_id',authorIds);final byId={for(final p in people)p['user_id'].toString():p};for(final x in cp){x['author']=byId[x['author_id'].toString()];}for(final x in cc){x['author']=byId[x['author_id'].toString()];}}
-   if(mounted)setState((){myPermissions=permissionMap;permissionRows=matrix;members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);auditLogs=List<Map<String,dynamic>>.from(al);appSettings=List<Map<String,dynamic>>.from(aps);announcements=List<Map<String,dynamic>>.from(ans);communityPosts=List<Map<String,dynamic>>.from(cp);communityComments=List<Map<String,dynamic>>.from(cc);agencyApplications=List<Map<String,dynamic>>.from(aa);agencyAdPrice=loadedAgencyAdPrice;});
+   if(mounted)setState((){myPermissions=permissionMap;permissionRows=matrix;members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);auditLogs=List<Map<String,dynamic>>.from(al);appSettings=List<Map<String,dynamic>>.from(aps);announcements=List<Map<String,dynamic>>.from(ans);communityPosts=List<Map<String,dynamic>>.from(cp);communityComments=List<Map<String,dynamic>>.from(cc);agencyApplications=List<Map<String,dynamic>>.from(aa);agencyAdPrice=loadedAgencyAdPrice;agencyAdReports=adr;});
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
   finally{if(mounted)setState(()=>loading=false);}
  }
