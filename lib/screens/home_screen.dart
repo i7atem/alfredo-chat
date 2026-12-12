@@ -848,6 +848,26 @@ class _AdminScreenState extends State<AdminScreen>{
  }
  Future<void> changeRole(Map<String,dynamic> m,String role)async{try{await Supabase.instance.client.rpc('set_member_role',params:{'p_user_id':m['user_id'],'p_role':role});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
  Future<void> changeReport(Map<String,dynamic> r,String status)async{try{await Supabase.instance.client.from('user_reports').update({'status':status,'resolved_at':status=='resolved'||status=='dismissed'?DateTime.now().toUtc().toIso8601String():null}).eq('id',r['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+ Future<void> moderateCommunityContent(String type,Map<String,dynamic> item,String action)async{
+  final reason=TextEditingController();
+  final isDelete=action=='delete';
+  final title=type=='post'?tr('المنشور','Post'):tr('التعليق','Comment');
+  final actionLabel=action=='hide'?tr('إخفاء','Hide'):action=='restore'?tr('إظهار','Restore'):action=='pin'?tr('تثبيت','Pin'):action=='unpin'?tr('إلغاء التثبيت','Unpin'):tr('حذف نهائي','Delete permanently');
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+   backgroundColor:_panel,title:Text('$actionLabel $title'),
+   content:Column(mainAxisSize:MainAxisSize.min,children:[
+    Text(tr('اكتب سبب الإجراء حتى يُسجّل في سجل الإدارة.','Enter a reason so this action is recorded in the admin audit log.'),style:const TextStyle(color:_muted,fontSize:12)),
+    const SizedBox(height:10),
+    TextField(controller:reason,maxLength:300,maxLines:3,decoration:InputDecoration(labelText:tr('السبب (إلزامي)','Reason (required)'))),
+   ]),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(style:isDelete?FilledButton.styleFrom(backgroundColor:Colors.redAccent):null,onPressed:()=>Navigator.pop(ctx,true),child:Text(actionLabel))]
+  ));
+  if(ok==true){
+   if(reason.text.trim().length<3){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('اكتب سبباً من 3 أحرف على الأقل.','Enter a reason with at least 3 characters.'))));}
+   else{try{await Supabase.instance.client.rpc('admin_moderate_community_content',params:{'p_content_type':type,'p_content_id':item['id'],'p_action':action,'p_reason':reason.text.trim()});await load();if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تنفيذ إجراء الإشراف.','Moderation action completed.'))));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  }
+  reason.dispose();
+ }
  Future<void> editRoom(Map<String,dynamic> room)async{
   final code=TextEditingController(text:(room['room_code']??'').toString()),name=TextEditingController(text:(room['name']??'').toString()),desc=TextEditingController(text:(room['description']??'').toString()),reason=TextEditingController();
   var status=(room['status']??'open').toString(),mics=(room['mic_count'] as num?)?.toInt()??8,isPublic=room['is_public']!=false;
