@@ -600,7 +600,8 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   Future<void> shareRoomInvite()async{
     final roomId=widget.room['id']?.toString()??'';
     final roomName=widget.room['name']?.toString()??'Alfredo Chat';
-    final roomCode=widget.room['room_code']?.toString()??roomId;\n    await Clipboard.setData(ClipboardData(text:'انضم إلى غرفة $roomName في Alfredo Chat\\nRoom Code: $roomCode'));
+    final roomCode=widget.room['room_code']?.toString()??roomId;
+    await Clipboard.setData(ClipboardData(text:'انضم إلى غرفة $roomName في Alfredo Chat\\nRoom Code: $roomCode'));
     notice(tr('تم نسخ دعوة الغرفة.','Room invite copied.'));
   }
   Future<void> showMoreRoomTools()async{
