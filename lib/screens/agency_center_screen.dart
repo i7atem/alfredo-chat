@@ -38,8 +38,6 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
       final assistantRows=assistantIds.isEmpty
           ? <Map<String,dynamic>>[]
           : List<Map<String,dynamic>>.from(await db.from('agencies').select('id,owner_id,name,status,created_at,avatar_url,background_url,bio').inFilter('id',assistantIds).eq('status','active').order('name'));
-      Map<String,dynamic>? selectedAssistant;
-      for(final row in assistantRows){if(row['id'].toString()==selectedAgencyId){selectedAssistant=row;break;}}
       final managedRows=<Map<String,dynamic>>[
         if(ownedAgency!=null) Map<String,dynamic>.from(ownedAgency),
         ...assistantRows.where((r)=>r['owner_id']!=uid),
