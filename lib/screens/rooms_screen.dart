@@ -865,7 +865,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         agencyOwnerId=agencyRow?['owner_id']?.toString();
       }
       for(final member in members){
-        member['agency_role']=resolvedAgencyId==null?'member':
+        member['agency_role']=resolvedAgencyId==null?null:
           (member['user_id']?.toString()==agencyOwnerId?'agent':(member['staff_role']??'member').toString());
       }
       Map<String,dynamic>? me;
