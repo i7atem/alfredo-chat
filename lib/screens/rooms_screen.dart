@@ -591,7 +591,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   String? audioError; RealtimeChannel? roomChannel;
   Room? _observedLiveKitRoom;
   Set<String> activeSpeakerIds = <String>{};
-  int roomPoints = 0;
+  int roomPoints = 0; String? agencyRoomId; String agencyRoomRole='member';
   late final Stream<List<Map<String,dynamic>>> roomMessages;
   @override void initState(){super.initState();roomMessages=data.roomMessagesStream(widget.room['id'].toString());roomChannel=Supabase.instance.client.channel('room-members-'+widget.room['id'].toString()).onPostgresChanges(event:PostgresChangeEvent.all,schema:'public',table:'room_members',filter:PostgresChangeFilter(type:PostgresChangeFilterType.eq,column:'room_id',value:widget.room['id']),callback:(payload){refreshRoom();}).subscribe();connectAudio();loadFollow();loadRoomPoints();_loadOwnedRoomCosmetics();_loadRoomMemberCosmetics();}
   @override void dispose(){if(!_didLeave)unawaited(data.leaveRoom(widget.room['id'].toString()));_detachLiveKitListener();chatInput.dispose();if(roomChannel!=null)Supabase.instance.client.removeChannel(roomChannel!);VoiceAudioService.instance.disconnect();super.dispose();}
@@ -608,7 +608,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     await showModalBottomSheet(context:context,backgroundColor:_panel,builder:(ctx)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
       ListTile(leading:Icon(favorite?Icons.favorite:Icons.favorite_border,color:_gold),title:Text(favorite?tr('إزالة من المفضلة','Remove favorite'):tr('إضافة للمفضلة','Add to favorites')),onTap:()async{Navigator.pop(ctx);try{await data.toggleRoomFavorite(widget.room['id'],!favorite);if(mounted)setState(()=>favorite=!favorite);}catch(e){notice(e.toString(),isError:true);}}),
       ListTile(leading:const Icon(Icons.leaderboard,color:_gold),title:Text(tr('أكثر الداعمين','Top supporters')),onTap:(){Navigator.pop(ctx);showTopSupporters();}),
-      if(widget.isOwner||myStaffRole=='assistant')ListTile(leading:const Icon(Icons.history,color:_gold),title:Text(tr('سجل نشاط الروم','Room activity log')),onTap:(){Navigator.pop(ctx);showRoomLog();}),
+      if(widget.isOwner||myStaffRole=='assistant'||myStaffRole=='agent')ListTile(leading:const Icon(Icons.history,color:_gold),title:Text(tr('سجل نشاط الروم','Room activity log')),onTap:(){Navigator.pop(ctx);showRoomLog();}),
       if(widget.isOwner)ListTile(leading:const Icon(Icons.emoji_events,color:_gold),title:Text(tr('إنشاء تحدٍ','Create challenge')),onTap:(){Navigator.pop(ctx);createRoomChallenge();}),
     ])));
   }
@@ -693,7 +693,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     final name = profile['display_name']?.toString() ?? tr('عضو Alfredo', 'Alfredo member');
     final avatar = profile['avatar_url']?.toString();
     final userCode = profile['user_code']?.toString() ?? '—';
-    final staffRole = (member['staff_role'] ?? 'member').toString();
+    final staffRole = (member['agency_role'] ?? member['staff_role'] ?? 'member').toString();
     final supportLevel = profile['support_level'] ?? 1;
     final vipLevel = profile['vip_level'] ?? 1;
     final memberId = member['user_id']?.toString() ?? '';
@@ -708,8 +708,12 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       'diamond'=>const Color(0xFF7BD9FF),
       _=>_purple,
     };
-    final canManageTarget = canManageMembers && memberId != uid &&
-        (widget.isOwner || staffRole == 'member');
+    final canManageTarget = canManageMembers && memberId != uid && (
+      myStaffRole=='agent' ? staffRole!='agent' :
+      myStaffRole=='assistant' ? (staffRole=='member'||staffRole=='moderator') :
+      myStaffRole=='moderator' ? staffRole=='member' :
+      widget.isOwner ? staffRole!='agent' : staffRole=='member'
+    );
     showModalBottomSheet(
       context: context,
       backgroundColor: _panel,
@@ -852,6 +856,18 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       final list=await data.fetchRooms();
       final found=list.firstWhere((r)=>r['id']==widget.room['id']);
       final members=List<Map<String,dynamic>>.from(found['members'] as List? ?? const []);
+      final agencyContext=Map<String,dynamic>.from(await Supabase.instance.client.rpc('get_my_agency_room_context',params:{'p_room_id':widget.room['id']}) as Map);
+      final resolvedAgencyId=agencyContext['agency_id']?.toString();
+      final resolvedAgencyRole=(agencyContext['role']??'member').toString();
+      String? agencyOwnerId;
+      if(resolvedAgencyId!=null){
+        final agencyRow=await Supabase.instance.client.from('agencies').select('owner_id').eq('id',resolvedAgencyId).maybeSingle();
+        agencyOwnerId=agencyRow?['owner_id']?.toString();
+      }
+      for(final member in members){
+        member['agency_role']=resolvedAgencyId==null?'member':
+          (member['user_id']?.toString()==agencyOwnerId?'agent':(member['staff_role']??'member').toString());
+      }
       Map<String,dynamic>? me;
       for(final member in members){if(member['user_id']==uid){me=member;break;}}
       if(me==null&&!widget.isOwner&&!_didLeave){
@@ -865,7 +881,12 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       }
       final forceMute=me?['admin_muted']==true ||
         (found['mic_locked']==true && (me?['staff_role']??'member')=='member' && !widget.isOwner);
-      if(mounted)setState(()=>widget.room.addAll(found));
+      if(mounted)setState((){
+        widget.room.addAll(found);
+        widget.room['members']=members;
+        agencyRoomId=resolvedAgencyId;
+        agencyRoomRole=resolvedAgencyRole;
+      });
       await _loadRoomMemberCosmetics();
       if(forceMute && micOn){
         await VoiceAudioService.instance.setMicrophoneEnabled(false);
@@ -878,13 +899,14 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   String get uid=>Supabase.instance.client.auth.currentUser!.id;
   bool get hasSeat=>(widget.room['members'] as List? ?? const []).any((m)=>m is Map && m['user_id']==uid && m['seat_number']!=null);
   String get myStaffRole {
+    if(agencyRoomRole!='member')return agencyRoomRole;
     for(final m in (widget.room['members'] as List? ?? const [])){
       if(m is Map && m['user_id']==uid) return (m['staff_role']??'member').toString();
     }
     return 'member';
   }
-  bool get canManageMembers=>widget.isOwner||myStaffRole=='assistant'||myStaffRole=='moderator';
-  bool get canToggleMicLock=>widget.isOwner||myStaffRole=='moderator';
+  bool get canManageMembers=>widget.isOwner||myStaffRole=='agent'||myStaffRole=='assistant'||myStaffRole=='moderator';
+  bool get canToggleMicLock=>widget.isOwner||myStaffRole=='agent'||myStaffRole=='assistant'||myStaffRole=='moderator';
   bool get canUseMic {
     Map? me;
     for(final m in (widget.room['members'] as List? ?? const [])){
@@ -895,7 +917,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   }
   int get micCount=>((widget.room['mic_count'] as num?)?.toInt()??18).clamp(1,18);
   Future<void> manageSettings() async{
-    if(!widget.isOwner&&myStaffRole!='assistant')return;
+    if(!widget.isOwner&&myStaffRole!='assistant'&&myStaffRole!='agent')return;
     final name=TextEditingController(text:widget.room['name']?.toString()??'');
     final description=TextEditingController(text:widget.room['description']?.toString()??'');
     final welcome=TextEditingController(text:widget.room['welcome_message']?.toString()??'');
@@ -980,7 +1002,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     name.dispose();description.dispose();welcome.dispose();announcement.dispose();
   }
   Future<void> toggleRoomMicLock() async{
-    if(!canToggleMicLock){notice(tr('هذه الصلاحية للمالك والمشرف فقط.','Only the room owner and moderator can lock microphones.'),isError:true);return;}
+    if(!canToggleMicLock){notice(tr('هذه الصلاحية لطاقم الوكالة أو مالك الروم.','Only agency staff or the room owner can lock microphones.'),isError:true);return;}
     final next=widget.room['mic_locked']!=true;
     try{
       await Supabase.instance.client.functions.invoke('livekit-room-control',body:{
