@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'agency_ads_screen.dart';
 
 class AgencyCenterScreen extends StatefulWidget {
   const AgencyCenterScreen({super.key, required this.english});
@@ -100,7 +101,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
 
   @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
     backgroundColor:const Color(0xFF090316),
-    appBar:AppBar(backgroundColor:const Color(0xFF130629),foregroundColor:Colors.white,title:Text(tr('الوكالات','Agencies')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
+    appBar:AppBar(backgroundColor:const Color(0xFF130629),foregroundColor:Colors.white,title:Text(tr('الوكالات','Agencies')),actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AgencyAdsScreen(english:widget.english))),icon:const Icon(Icons.notifications_active_rounded,color:Color(0xFFFFD778)),tooltip:tr('إعلانات الوكالات','Agency ads')),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
     body:loading?const Center(child:CircularProgressIndicator(color:Color(0xFFFFD778))):ListView(padding:const EdgeInsets.all(14),children:[
       if(agency!=null)...[
         panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
