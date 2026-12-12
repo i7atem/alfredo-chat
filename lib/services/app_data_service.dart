@@ -71,6 +71,14 @@ class AppDataService {
   }
 
   Future<void> deleteRoom(String roomId) async {
+    final agency = await _db
+        .from('agencies')
+        .select('id')
+        .eq('owner_id', userId)
+        .maybeSingle();
+    if (agency != null) {
+      throw Exception('لا يمكن حذف رومك بعد تفعيل الوكالة. هذا هو روم الوكالة نفسه.');
+    }
     await _db.from('rooms').delete().eq('id', roomId).eq('owner_id', userId);
   }
 
