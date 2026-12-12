@@ -875,6 +875,8 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         final agencyRow=await Supabase.instance.client.from('agencies').select('owner_id').eq('id',resolvedAgencyId).maybeSingle();
         agencyOwnerId=agencyRow?['owner_id']?.toString();
       }
+      final lockRows=List<Map<String,dynamic>>.from(await Supabase.instance.client.from('room_mic_locks').select('seat_number').eq('room_id',widget.room['id']));
+      final lockedMicSeats=lockRows.map((r)=>(r['seat_number'] as num).toInt()).toList();
       for(final member in members){
         member['agency_role']=resolvedAgencyId==null?null:
           (member['user_id']?.toString()==agencyOwnerId?'agent':(member['staff_role']??'member').toString());
@@ -895,6 +897,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       if(mounted)setState((){
         widget.room.addAll(found);
         widget.room['members']=members;
+        widget.room['locked_mic_seats']=lockedMicSeats;
         agencyRoomId=resolvedAgencyId;
         agencyRoomRole=resolvedAgencyRole;
       });
@@ -1012,6 +1015,16 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     }
     name.dispose();description.dispose();welcome.dispose();announcement.dispose();
   }
+  Future<void> toggleSeatLock(int seatNumber,bool currentlyLocked)async{
+    try{
+      await Supabase.instance.client.rpc('set_room_mic_seat_lock',params:{
+        'p_room_id':widget.room['id'],'p_seat_number':seatNumber,'p_locked':!currentlyLocked,
+      });
+      await refreshRoom();
+      notice(currentlyLocked?tr('تم فتح المايك.','Microphone unlocked.'):tr('تم قفل المايك.','Microphone locked.'));
+    }catch(e){notice(e.toString(),isError:true);}
+  }
+
   Future<void> toggleRoomMicLock() async{
     if(!canToggleMicLock){notice(tr('هذه الصلاحية لطاقم الوكالة أو مالك الروم.','Only agency staff or the room owner can lock microphones.'),isError:true);return;}
     final next=widget.room['mic_locked']!=true;
