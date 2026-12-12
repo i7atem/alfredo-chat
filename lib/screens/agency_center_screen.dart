@@ -59,7 +59,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
         exits=List<Map<String,dynamic>>.from(await db.from('agency_exit_requests').select('id,host_id,status,requested_at').eq('agency_id',own['id']).eq('status','pending').order('requested_at'));
         final ids={...pending.map((x)=>x['host_id'].toString()),...active.map((x)=>x['host_id'].toString()),...exits.map((x)=>x['host_id'].toString())}.toList();
         if(ids.isNotEmpty){
-          final people=await db.from('member_directory').select('user_id,user_code,display_name,avatar_url').inFilter('user_id',ids);
+          final people=await db.from('member_directory').select('user_id,user_code,display_name,avatar_url,cover_url,bio,created_at,support_level,is_private').inFilter('user_id',ids);
           final byId={for(final p in people)p['user_id'].toString():p};
           pending=[for(final x in pending){...x,'person':byId[x['host_id'].toString()]}];
           active=[for(final x in active){...x,'person':byId[x['host_id'].toString()]}];
@@ -70,7 +70,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
           final teamIds=teamRows.map((x)=>x['user_id'].toString()).toSet().toList();
           Map<String,dynamic> byTeamId={};
           if(teamIds.isNotEmpty){
-            final people=await db.from('member_directory').select('user_id,user_code,display_name,avatar_url').inFilter('user_id',teamIds);
+            final people=await db.from('member_directory').select('user_id,user_code,display_name,avatar_url,cover_url,bio,created_at,support_level,is_private').inFilter('user_id',teamIds);
             byTeamId={for(final p in people)p['user_id'].toString():p};
           }
           teamAssistantRows=[for(final x in teamRows.where((x)=>x['role']=='assistant')){...x,'person':byTeamId[x['user_id'].toString()]}];
@@ -91,6 +91,39 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
   }
 
   void _notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
+  Future<void> showAgencyMemberProfile(Map<String,dynamic>? person)async{
+    if(person==null)return;
+    final privateProfile=person['is_private']==true;
+    await showModalBottomSheet<void>(
+      context:context,backgroundColor:const Color(0xFF130629),
+      shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(22))),
+      builder:(ctx)=>SafeArea(child:Padding(
+        padding:const EdgeInsets.all(18),
+        child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,children:[
+          if(!privateProfile&&(person['cover_url']??'').toString().isNotEmpty)
+            ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(person['cover_url'].toString(),height:100,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox.shrink())),
+          const SizedBox(height:12),
+          Row(children:[
+            CircleAvatar(radius:28,backgroundImage:(person['avatar_url']??'').toString().isEmpty?null:NetworkImage(person['avatar_url'].toString()),child:(person['avatar_url']??'').toString().isEmpty?const Icon(Icons.person):null),
+            const SizedBox(width:12),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text((person['display_name']??'').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:17)),
+              Text('ID '+(person['user_code']??'').toString(),style:const TextStyle(color:Color(0xFFFFD778))),
+            ])),
+          ]),
+          if(privateProfile)Padding(padding:const EdgeInsets.only(top:12),child:Text(tr('هذا الحساب يقيّد عرض تفاصيل الملف الشخصي.','This account limits profile details.'),style:const TextStyle(color:Colors.white54))),
+          if(!privateProfile&&(person['bio']??'').toString().trim().isNotEmpty)
+            Padding(padding:const EdgeInsets.only(top:12),child:Text(person['bio'].toString(),style:const TextStyle(color:Colors.white70,height:1.5))),
+          if(!privateProfile)...[
+            const SizedBox(height:10),
+            Text(tr('مستوى الدعم: ','Support level: ')+(person['support_level']??1).toString(),style:const TextStyle(color:Colors.white60,fontSize:12)),
+            if(person['created_at']!=null)Text(tr('تاريخ التسجيل: ','Joined: ')+DateTime.parse(person['created_at'].toString()).toLocal().toString().split('.').first,style:const TextStyle(color:Colors.white54,fontSize:11)),
+          ],
+        ]),
+      )),
+    );
+  }
+
   Future<void> openPublicAgency(Map<String,dynamic> row)async{
     await Navigator.push(context,MaterialPageRoute(builder:(_)=>AgencyPublicProfileScreen(
       agencyId:row['id'].toString(),english:widget.english,
@@ -232,16 +265,22 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
           if(isAgencyOwner||isAgencyAssistant)...exitRequests.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)),trailing:Wrap(children:[IconButton(onPressed:busy?null:()=>decideExit(r,false),icon:const Icon(Icons.close,color:Colors.redAccent)),IconButton(onPressed:busy?null:()=>decideExit(r,true),icon:const Icon(Icons.check_circle,color:Colors.greenAccent))]))),
           if(isAgencyOwner||isAgencyAssistant)const Divider(color:Colors.white24),
           if(isAgencyOwner||isAgencyAssistant)Text(tr('المضيفون المنضمون','Joined hosts'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
-          if(isAgencyOwner||isAgencyAssistant)...members.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)))),
+          if(isAgencyOwner||isAgencyAssistant)...members.map((r)=>ListTile(
+             onTap:()=>showAgencyMemberProfile(r['person']==null?null:Map<String,dynamic>.from(r['person'] as Map)),
+             contentPadding:EdgeInsets.zero,
+             leading:CircleAvatar(backgroundImage:(r['person']?['avatar_url']??'').toString().isEmpty?null:NetworkImage(r['person']['avatar_url'].toString()),child:(r['person']?['avatar_url']??'').toString().isEmpty?const Icon(Icons.person):null),
+             title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),
+             subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)),
+           )),
           if(isAgencyOwner)...[
             const Divider(color:Colors.white24),
             Text(tr('المساعدون','Assistants'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
             if(teamAssistants.isEmpty)Text(tr('لا يوجد مساعدون حالياً.','No assistants yet.'),style:const TextStyle(color:Colors.white60)),
-            ...teamAssistants.map((r)=>ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.verified_user,color:Colors.redAccent),title:Text((r['person']?['display_name']??'').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)))),
+            ...teamAssistants.map((r)=>ListTile(onTap:()=>showAgencyMemberProfile(r['person']==null?null:Map<String,dynamic>.from(r['person'] as Map)),contentPadding:EdgeInsets.zero,leading:const Icon(Icons.verified_user,color:Colors.redAccent),title:Text((r['person']?['display_name']??'').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)))),
             const SizedBox(height:6),
             Text(tr('المشرفون','Moderators'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
             if(teamModerators.isEmpty)Text(tr('لا يوجد مشرفون حالياً.','No moderators yet.'),style:const TextStyle(color:Colors.white60)),
-            ...teamModerators.map((r)=>ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.verified,color:Colors.lightBlueAccent),title:Text((r['person']?['display_name']??'').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)))),
+            ...teamModerators.map((r)=>ListTile(onTap:()=>showAgencyMemberProfile(r['person']==null?null:Map<String,dynamic>.from(r['person'] as Map)),contentPadding:EdgeInsets.zero,leading:const Icon(Icons.verified,color:Colors.lightBlueAccent),title:Text((r['person']?['display_name']??'').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)))),
           ],
         ])),
       ],
