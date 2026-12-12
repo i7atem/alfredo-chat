@@ -49,3 +49,9 @@
 
 - Newly appointed administrators start with community content moderation disabled; the system owner must explicitly grant `content_manage`.
 - Moderation actor foreign keys are indexed for scalable audit operations.
+
+## Room staff management and audit
+- Room owners can appoint or remove assistants and moderators from the room member manager. Assistants can promote regular members to moderators, but cannot appoint assistants or change existing staff roles.
+- Moderators can manage regular members and control microphone lock; assistants can manage members and room settings. Neither role can moderate the owner or another staff member.
+- Room role changes, member joins/leaves, moderation mute changes, microphone seat changes, chat permission changes, and room bans are captured in `room_staff_audit_logs` with actor, target, timestamp, and before/after snapshots where applicable.
+- Room owners and assistants can view the combined activity and moderation history from the room activity log. Audit rows cannot be inserted or changed directly by authenticated clients; database triggers create them.
