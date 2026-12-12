@@ -686,27 +686,70 @@ class AdminScreen extends StatefulWidget{
  @override State<AdminScreen> createState()=>_AdminScreenState();
 }
 class _AdminScreenState extends State<AdminScreen>{
- List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[],auditLogs=[],appSettings=[],announcements=[];bool loading=true;
+ List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[],auditLogs=[],appSettings=[],announcements=[],permissionRows=[];Map<String,dynamic> myPermissions={};bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
+ bool canPermission(String key)=>widget.role=='super_admin'||(widget.role=='admin'&&myPermissions[key]!=false);
  @override void initState(){super.initState();load();}
  Future<void> load()async{
   setState(()=>loading=true);
   try{
    final db=Supabase.instance.client;
-   final rows=await db.rpc('admin_list_members');
-   final r=await db.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100);
-   final rs=await db.from('rooms').select('id,room_code,name,description,owner_id,status,mic_count,is_public').order('created_at',ascending:false).limit(100);
-   final gs=await db.from('gifts').select('id,name,coin_price,is_active,is_seasonal,starts_at,ends_at,rarity,animation_key').order('sort_order');
-   final si=await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price,is_active,sort_order,description,description_en,rarity,animation_key,is_limited,starts_at,ends_at,stock_limit,stock_sold,campaign_key').order('sort_order');
-   final bans=await db.from('user_restrictions').select('user_id,status,reason,expires_at');
-   final cr=await db.from('coin_payment_requests').select('id,user_id,package_code,price_usd,coin_amount,proof_path,transfer_reference,status,review_note,created_at').order('created_at',ascending:false).limit(100);
-   final pm=await db.from('coin_payment_methods').select('id,method_name,instructions,account_label,account_value,is_active,sort_order').order('sort_order');
-   final al=await db.from('admin_audit_logs').select('id,actor_id,action_key,entity_type,entity_id,reason,created_at').order('created_at',ascending:false).limit(100);
-   final aps=await db.from('app_settings').select('key,value,updated_at,updated_by').order('key');
-   final ans=await db.from('admin_announcements').select('id,title,body,severity,is_published,starts_at,ends_at,created_at,updated_at').order('created_at',ascending:false).limit(100);
-   if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);auditLogs=List<Map<String,dynamic>>.from(al);appSettings=List<Map<String,dynamic>>.from(aps);announcements=List<Map<String,dynamic>>.from(ans);});
+   final permissionMap=Map<String,dynamic>.from(await db.rpc('get_my_admin_permissions') as Map);
+   final allowed=(String key)=>widget.role=='super_admin'||(widget.role=='admin'&&permissionMap[key]!=false);
+   final matrix=widget.role=='super_admin'?List<Map<String,dynamic>>.from(await db.rpc('admin_list_permission_assignments')):<Map<String,dynamic>>[];
+   final rows=(allowed('members_manage')||widget.role=='support')?await db.rpc('admin_list_members'):<Map<String,dynamic>>[];
+   final r=(allowed('reports_manage')||widget.role=='support')?await db.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
+   final rs=allowed('rooms_manage')?await db.from('rooms').select('id,room_code,name,description,owner_id,status,mic_count,is_public').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
+   final gs=allowed('gifts_manage')?await db.from('gifts').select('id,name,coin_price,is_active,is_seasonal,starts_at,ends_at,rarity,animation_key').order('sort_order'):<Map<String,dynamic>>[];
+   final si=allowed('store_manage')?await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price,is_active,sort_order,description,description_en,rarity,animation_key,is_limited,starts_at,ends_at,stock_limit,stock_sold,campaign_key').order('sort_order'):<Map<String,dynamic>>[];
+   final bans=(allowed('members_manage')||widget.role=='support')?await db.from('user_restrictions').select('user_id,status,reason,expires_at'):<Map<String,dynamic>>[];
+   final cr=allowed('payments_review')?await db.from('coin_payment_requests').select('id,user_id,package_code,price_usd,coin_amount,proof_path,transfer_reference,status,review_note,created_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
+   final pm=allowed('payments_review')?await db.from('coin_payment_methods').select('id,method_name,instructions,account_label,account_value,is_active,sort_order').order('sort_order'):<Map<String,dynamic>>[];
+   final al=allowed('audit_view')?await db.from('admin_audit_logs').select('id,actor_id,action_key,entity_type,entity_id,reason,created_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
+   final aps=allowed('app_settings_manage')?await db.from('app_settings').select('key,value,updated_at,updated_by').order('key'):<Map<String,dynamic>>[];
+   final ans=allowed('announcements_manage')?await db.from('admin_announcements').select('id,title,body,severity,is_published,starts_at,ends_at,created_at,updated_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
+   if(mounted)setState(()=>{myPermissions=permissionMap;permissionRows=matrix;members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);auditLogs=List<Map<String,dynamic>>.from(al);appSettings=List<Map<String,dynamic>>.from(aps);announcements=List<Map<String,dynamic>>.from(ans);});
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
   finally{if(mounted)setState(()=>loading=false);}
+ }
+ Future<void> editAdminPermissions(String userId,String displayName)async{
+  final rows=permissionRows.where((r)=>r['user_id'].toString()==userId).toList();
+  final values=<String,bool>{for(final r in rows)r['permission_key'].toString():r['allowed']==true};
+  final reason=TextEditingController();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setD)=>AlertDialog(
+   backgroundColor:_panel,title:Text(tr('صلاحيات المشرف: ','Administrator permissions: ')+displayName),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    ...rows.map((r)=>CheckboxListTile(value:values[r['permission_key'].toString()]??true,activeColor:_gold,
+     title:Text(widget.english?(r['label_en']??r['permission_key']).toString():(r['label_ar']??r['permission_key']).toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
+     subtitle:Text(widget.english?(r['description_en']??'').toString():(r['description_ar']??'').toString(),style:const TextStyle(color:_muted,fontSize:11)),
+     onChanged:(v)=>setD(()=>values[r['permission_key'].toString()]=v??false))),
+    TextField(controller:reason,maxLength:300,maxLines:2,decoration:InputDecoration(labelText:tr('سبب تعديل الصلاحيات (إلزامي)','Reason for permission change (required)'))),
+   ])),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ الصلاحيات','Save permissions')))]
+  )));
+  if(ok==true){
+   if(reason.text.trim().length<3){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('اكتب سبباً واضحاً للتعديل.','Enter a clear reason for this change.'))));}
+   else{try{await Supabase.instance.client.rpc('admin_set_user_permissions',params:{'p_user_id':userId,'p_permissions':values,'p_reason':reason.text.trim()});await load();if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تحديث صلاحيات المشرف.','Administrator permissions updated.'))));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  }
+  reason.dispose();
+ }
+ Widget permissionManagementSection(){
+  if(widget.role!='super_admin')return const SizedBox.shrink();
+  final admins=<String,Map<String,dynamic>>{};
+  for(final row in permissionRows){admins[row['user_id'].toString()]={'user_id':row['user_id'].toString(),'display_name':row['display_name']??'Admin','user_code':row['user_code']??''};}
+  return Card(color:_panel,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Text(tr('مصفوفة صلاحيات المشرفين','Administrator permission matrix'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900,fontSize:16)),
+   const SizedBox(height:5),
+   Text(tr('فعّل أو عطّل كل صلاحية لكل مشرف. النظام يمنع المشرف من منح صلاحيات لنفسه.','Enable or disable each permission per administrator. Administrators cannot grant themselves permissions.'),style:const TextStyle(color:_muted,fontSize:11)),
+   const SizedBox(height:10),
+   if(admins.isEmpty)Text(tr('لا يوجد مشرفون إضافيون حالياً. عيّن رتبة مشرف لعضو أولاً.','No additional administrators yet. Assign an administrator role to a member first.'),style:const TextStyle(color:_muted)),
+   ...admins.values.map((a)=>ListTile(contentPadding:EdgeInsets.zero,
+    leading:const CircleAvatar(backgroundColor:Color(0xFF38215F),child:Icon(Icons.admin_panel_settings,color:_gold)),
+    title:Text(a['display_name'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
+    subtitle:Text('ID: '+a['user_code'].toString(),style:const TextStyle(color:_muted,fontSize:11)),
+    trailing:IconButton(icon:const Icon(Icons.tune_rounded,color:_gold),tooltip:tr('تعديل الصلاحيات','Edit permissions'),onPressed:()=>editAdminPermissions(a['user_id'].toString(),a['display_name'].toString())),
+   )),
+  ])));
  }
  Future<void> editPaymentMethod([Map<String,dynamic>? method])async{
   final name=TextEditingController(text:method?['method_name']?.toString()??'');
@@ -1078,10 +1121,11 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                      ]),
                     ]),
                   ),
+                  if(widget.role=='super_admin') permissionManagementSection(),
                   const SizedBox(height:16),
-                  Text(tr('إدارة الأعضاء', 'Member management'),
+                  if(canPermission('members_manage')||widget.role=='support') Text(tr('إدارة الأعضاء', 'Member management'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  ...members.map((m) => Card(
+                  if(canPermission('members_manage')||widget.role=='support') ...members.map((m) => Card(
                         color: _panel,
                         child: ListTile(
                           title: Text((m['display_name'] ?? 'Member').toString()),
@@ -1129,9 +1173,9 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                         ),
                       )),
                   const SizedBox(height: 18),
-                  Text(tr('إدارة الرومات', 'Room management'),
+                  if(canPermission('rooms_manage')) Text(tr('إدارة الرومات', 'Room management'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  ...rooms.map((r) => Card(
+                  if(canPermission('rooms_manage')) ...rooms.map((r) => Card(
                         color: _panel,
                         child: ListTile(
                           title: Text((r['name'] ?? '').toString()),
@@ -1159,7 +1203,7 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                   const SizedBox(height: 18),
                   Text(tr('كتالوج الهدايا', 'Gift catalog'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  ...gifts.map((g) => Card(
+                  if(canPermission('gifts_manage')) ...gifts.map((g) => Card(
                         color: _panel,
                         child: ListTile(
                           title: Text((g['name'] ?? '').toString()),
@@ -1174,9 +1218,9 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                         ),
                       )),
                   const SizedBox(height: 18),
-                  Text(tr('عناصر المتجر','Store items'),
+                  if(canPermission('store_manage')) Text(tr('عناصر المتجر','Store items'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  ...storeItems.map((item) => Card(
+                  if(canPermission('store_manage')) ...storeItems.map((item) => Card(
                     color: _panel,
                     child: ListTile(
                       title: Text(widget.english?(item['name_en']??item['name']).toString():(item['name']??'').toString()),
@@ -1191,17 +1235,17 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                     ),
                   )),
                   const SizedBox(height: 18),
-                  Text(tr('طرق الدفع لشحن العملات','Coin payment methods'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-                  if(canManage)Align(alignment:AlignmentDirectional.centerStart,child:FilledButton.icon(onPressed:()=>editPaymentMethod(),icon:const Icon(Icons.add),label:Text(tr('إضافة طريقة دفع','Add payment method')))),
-                  ...paymentMethods.map((m)=>Card(color:_panel,child:ListTile(
+                  if(canPermission('payments_review')) Text(tr('طرق الدفع لشحن العملات','Coin payment methods'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canPermission('payments_review')) Align(alignment:AlignmentDirectional.centerStart,child:FilledButton.icon(onPressed:()=>editPaymentMethod(),icon:const Icon(Icons.add),label:Text(tr('إضافة طريقة دفع','Add payment method')))),
+                  if(canPermission('payments_review')) ...paymentMethods.map((m)=>Card(color:_panel,child:ListTile(
                    title:Text((m['method_name']??'').toString()),
                    subtitle:Text((m['account_label']??'').toString()+' • '+(m['account_value']??'').toString()+' • '+(m['is_active']==true?tr('فعالة','Active'):tr('متوقفة','Inactive')),style:const TextStyle(color:_muted)),
                    trailing:canManage?IconButton(icon:const Icon(Icons.edit,color:_gold),onPressed:()=>editPaymentMethod(m)):null,
                   ))),
                   const SizedBox(height:18),
-                  Text(tr('طلبات شحن العملات','Coin top-up requests'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-                  if(coinRequests.isEmpty)Padding(padding:const EdgeInsets.all(12),child:Text(tr('لا توجد طلبات شحن.','No coin top-up requests.'))),
-                  ...coinRequests.map((r)=>Card(color:_panel,child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  if(canPermission('payments_review')) Text(tr('طلبات شحن العملات','Coin top-up requests'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canPermission('payments_review')&&coinRequests.isEmpty)Padding(padding:const EdgeInsets.all(12),child:Text(tr('لا توجد طلبات شحن.','No coin top-up requests.'))),
+                  if(canPermission('payments_review')) ...coinRequests.map((r)=>Card(color:_panel,child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                    Text('${r['coin_amount']} 💎 • \$${(r['price_usd'] as num).toStringAsFixed(2)} • ${r['package_code']}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
                    Text('UID: ${r['user_id']} • ${r['status']}',style:const TextStyle(color:_muted,fontSize:10)),
                    if((r['transfer_reference']??'').toString().isNotEmpty)Text(tr('رقم الحوالة: ','Transfer ref: ')+(r['transfer_reference']).toString(),style:const TextStyle(color:_muted,fontSize:11)),
@@ -1214,30 +1258,30 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                    if((r['review_note']??'').toString().isNotEmpty)Text((r['review_note']).toString(),style:const TextStyle(color:_muted,fontSize:11)),
                   ])))),
                   const SizedBox(height:18),
-                  if(canManage) Text(tr('الإعلانات الإدارية','Administrative announcements'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-                  if(canManage) Align(alignment:AlignmentDirectional.centerStart,child:FilledButton.icon(onPressed:()=>editAnnouncement(),icon:const Icon(Icons.campaign_rounded),label:Text(tr('إنشاء إعلان جديد','Create announcement')))),
-                  if(canManage&&announcements.isEmpty) Padding(padding:const EdgeInsets.all(10),child:Text(tr('لا توجد إعلانات إدارية بعد.','No admin announcements yet.'))),
-                  if(canManage) ...announcements.map((a)=>Card(color:_panel,child:ListTile(
+                  if(canPermission('announcements_manage')) Text(tr('الإعلانات الإدارية','Administrative announcements'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canPermission('announcements_manage')) Align(alignment:AlignmentDirectional.centerStart,child:FilledButton.icon(onPressed:()=>editAnnouncement(),icon:const Icon(Icons.campaign_rounded),label:Text(tr('إنشاء إعلان جديد','Create announcement')))),
+                  if(canPermission('announcements_manage')&&announcements.isEmpty) Padding(padding:const EdgeInsets.all(10),child:Text(tr('لا توجد إعلانات إدارية بعد.','No admin announcements yet.'))),
+                  if(canPermission('announcements_manage')) ...announcements.map((a)=>Card(color:_panel,child:ListTile(
                    leading:Icon(a['severity']=='urgent'?Icons.priority_high_rounded:a['severity']=='important'?Icons.campaign_rounded:Icons.info_outline_rounded,color:a['severity']=='urgent'?Colors.redAccent:_gold),
                    title:Text((a['title']??'').toString(),maxLines:1,overflow:TextOverflow.ellipsis),
                    subtitle:Text((a['is_published']==true?tr('منشور','Published'):tr('مسودة / متوقف','Draft / paused'))+' • '+(a['severity']??'info').toString(),style:const TextStyle(color:_muted)),
                    trailing:PopupMenuButton<String>(onSelected:(v){if(v=='edit')editAnnouncement(a);else if(v=='delete')deleteAnnouncement(a);else{final payload={'is_published':v=='publish','updated_at':DateTime.now().toUtc().toIso8601String()};Supabase.instance.client.from('admin_announcements').update(payload).eq('id',a['id']).then((_)=>load()).catchError((e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));});}},itemBuilder:(_)=>[PopupMenuItem(value:'edit',child:Text(tr('تعديل','Edit'))),PopupMenuItem(value:a['is_published']==true?'pause':'publish',child:Text(a['is_published']==true?tr('إيقاف النشر','Unpublish'):tr('نشر','Publish'))),PopupMenuItem(value:'delete',child:Text(tr('حذف','Delete')))]),
                   ))),
                   const SizedBox(height:18),
-                  if(canManage) Text(tr('إعدادات التطبيق العامة','Global app settings'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-                  if(canManage) ...['maintenance_mode','minimum_version','public_announcements'].map((key){final found=appSettings.where((x)=>x['key']==key).toList();final val=found.isEmpty?null:found.first;return Card(color:_panel,child:ListTile(title:Text(key),subtitle:Text(val==null?tr('غير مضبوط','Not configured'):val['value'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted)),trailing:IconButton(icon:const Icon(Icons.edit,color:_gold),onPressed:()=>editAppSetting(val,key))));}),
-                  Text(tr('سجل العمليات الإدارية','Administrative audit log'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-                  if(widget.role=='super_admin'&&auditLogs.isEmpty) Padding(padding:const EdgeInsets.all(12),child:Text(tr('لا توجد عمليات مسجلة بعد.','No recorded actions yet.'))),
-                  if(widget.role=='super_admin') ...auditLogs.map((a)=>Card(color:_panel,child:ListTile(leading:const Icon(Icons.history_rounded,color:_gold),title:Text((a['action_key']??'').toString(),style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text('${a['entity_type']} • ${a['entity_id']??''}\n${a['reason']??''}\n${a['created_at']??''}',style:const TextStyle(color:_muted,fontSize:10)),isThreeLine:true))),
+                  if(canPermission('app_settings_manage')) Text(tr('إعدادات التطبيق العامة','Global app settings'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canPermission('app_settings_manage')) ...['maintenance_mode','minimum_version','public_announcements'].map((key){final found=appSettings.where((x)=>x['key']==key).toList();final val=found.isEmpty?null:found.first;return Card(color:_panel,child:ListTile(title:Text(key),subtitle:Text(val==null?tr('غير مضبوط','Not configured'):val['value'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted)),trailing:IconButton(icon:const Icon(Icons.edit,color:_gold),onPressed:()=>editAppSetting(val,key))));}),
+                  if(canPermission('audit_view')) Text(tr('سجل العمليات الإدارية','Administrative audit log'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canPermission('audit_view')&&auditLogs.isEmpty) Padding(padding:const EdgeInsets.all(12),child:Text(tr('لا توجد عمليات مسجلة بعد.','No recorded actions yet.'))),
+                  if(canPermission('audit_view')) ...auditLogs.map((a)=>Card(color:_panel,child:ListTile(leading:const Icon(Icons.history_rounded,color:_gold),title:Text((a['action_key']??'').toString(),style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text('${a['entity_type']} • ${a['entity_id']??''}\n${a['reason']??''}\n${a['created_at']??''}',style:const TextStyle(color:_muted,fontSize:10)),isThreeLine:true))),
                   const SizedBox(height:18),
-                  Text(tr('البلاغات', 'Reports'),
+                  if(canPermission('reports_manage')||widget.role=='support') Text(tr('البلاغات', 'Reports'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  if (reports.isEmpty)
+                  if ((canPermission('reports_manage')||widget.role=='support')&&reports.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text(tr('لا توجد بلاغات.', 'No reports.')),
                     ),
-                  ...reports.map((r) => Card(
+                  if(canPermission('reports_manage')||widget.role=='support') ...reports.map((r) => Card(
                         color: _panel,
                         child: ListTile(
                           title: Text((r['reason'] ?? '').toString()),
