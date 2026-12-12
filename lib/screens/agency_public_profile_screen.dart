@@ -11,7 +11,7 @@ class AgencyPublicProfileScreen extends StatefulWidget {
 class _AgencyPublicProfileScreenState extends State<AgencyPublicProfileScreen>{
   final db=Supabase.instance.client;
   bool loading=true,busy=false;
-  Map<String,dynamic>? agency,owner,membership,teamRole;
+  Map<String,dynamic>? agency,owner,membership,teamRole,otherMembership;
   List<Map<String,dynamic>> members=[];
   String tr(String ar,String en)=>widget.english?en:ar;
 
@@ -22,6 +22,7 @@ class _AgencyPublicProfileScreenState extends State<AgencyPublicProfileScreen>{
     try{
       final result=Map<String,dynamic>.from(await db.rpc('get_public_agency_profile',params:{'p_agency_id':widget.agencyId}) as Map);
       final memberRow=await db.from('agency_memberships').select('id,status,requested_at').eq('agency_id',widget.agencyId).eq('host_id',db.auth.currentUser!.id).order('requested_at',ascending:false).limit(1).maybeSingle();
+      final otherMembershipRow=await db.from('agency_memberships').select('agency_id,status,agencies(name,agency_number)').eq('host_id',db.auth.currentUser!.id).neq('agency_id',widget.agencyId).inFilter('status',['active','pending']).order('requested_at',ascending:false).limit(1).maybeSingle();
       final roleRow=await db.from('agency_team_roles').select('role,is_active').eq('agency_id',widget.agencyId).eq('user_id',db.auth.currentUser!.id).eq('is_active',true).maybeSingle();
       if(!mounted)return;
       setState((){
@@ -29,6 +30,7 @@ class _AgencyPublicProfileScreenState extends State<AgencyPublicProfileScreen>{
         owner=result['owner'] is Map?Map<String,dynamic>.from(result['owner'] as Map):null;
         members=List<Map<String,dynamic>>.from((result['members'] as List? ?? const []).map((x)=>Map<String,dynamic>.from(x as Map)));
         membership=memberRow==null?null:Map<String,dynamic>.from(memberRow);
+        otherMembership=otherMembershipRow==null?null:Map<String,dynamic>.from(otherMembershipRow);
         teamRole=roleRow==null?null:Map<String,dynamic>.from(roleRow);
         loading=false;
       });
@@ -77,6 +79,7 @@ class _AgencyPublicProfileScreenState extends State<AgencyPublicProfileScreen>{
     final isTeam=teamRole?['is_active']==true;
     final pending=membership?['status']=='pending';
     final active=membership?['status']=='active';
+    final blockedByOtherMembership=otherMembership!=null;
     return Directionality(
       textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
       child:Scaffold(
@@ -125,8 +128,18 @@ class _AgencyPublicProfileScreenState extends State<AgencyPublicProfileScreen>{
               )),
             ])),
             if(isOwner||isTeam)_panel(ListTile(leading:const Icon(Icons.verified_user,color:Color(0xFFFFD778)),title:Text(isOwner?tr('أنت وكيل هذه الوكالة','You are this agency agent'):tr('أنت ضمن فريق الوكالة','You are on this agency team'),style:const TextStyle(color:Colors.white)))),
-            if(!isOwner&&!isTeam&&!active&&!pending)
+            if(!isOwner&&!isTeam&&!active&&!pending&&!blockedByOtherMembership)
               SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy?null:join,icon:const Icon(Icons.person_add_alt_1),label:Text(tr('طلب الانضمام للوكالة','Request to join agency')))),
+            if(blockedByOtherMembership)_panel(Row(children:[
+              const Icon(Icons.info_outline,color:Color(0xFFFFD778)),const SizedBox(width:8),
+              Expanded(child:Text(
+                (otherMembership!['status']=='active'
+                  ?tr('أنت منضم بالفعل إلى وكالة أخرى: ','You already belong to another agency: ')
+                  :tr('لديك طلب انضمام معلّق لدى وكالة أخرى: ','You already have a pending request with another agency: '))+
+                (((otherMembership!['agencies'] as Map?)?['name']??'').toString()),
+                style:const TextStyle(color:Colors.white70),
+              )),
+            ])),
             if(pending)
               _panel(Row(children:[
                 const Icon(Icons.hourglass_top,color:Color(0xFFFFD778)),
