@@ -27,7 +27,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
     try {
       final uid=db.auth.currentUser!.id;
       final a=await db.from('agency_applications').select().eq('applicant_id',uid).order('created_at',ascending:false).limit(1).maybeSingle();
-      final own=await db.from('agencies').select().eq('owner_id',uid).maybeSingle();
+      final own=await db.from('agencies').select('id,owner_id,name,status,created_at').eq('owner_id',uid).maybeSingle();
       final m=await db.from('agency_memberships').select().eq('host_id',uid).order('requested_at',ascending:false).limit(1).maybeSingle();
       final list=List<Map<String,dynamic>>.from(await db.from('agencies').select('id,name,owner_id').eq('status','active').order('name'));
       List<Map<String,dynamic>> pending=[], active=[];
