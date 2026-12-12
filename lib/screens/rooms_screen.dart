@@ -619,19 +619,41 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
   Future<void> showRoomLog()async{
     try{
       final client=Supabase.instance.client;
-      final activity=await client.from('room_activity_log').select('event_type,details,created_at,user_id').eq('room_id',widget.room['id']).order('created_at',ascending:false).limit(60);
-      final moderation=await client.from('room_staff_audit_logs').select('action_key,before_data,after_data,created_at,target_user_id').eq('room_id',widget.room['id']).order('created_at',ascending:false).limit(60);
+      final activity=await client.from('room_activity_log')
+        .select('event_type,details,created_at,user_id')
+        .eq('room_id',widget.room['id'])
+        .order('created_at',ascending:false)
+        .limit(60);
       if(!mounted)return;
-      final entries=<Map<String,dynamic>>[
-        ...activity.map((e)=>{'kind':'activity','title':e['event_type'],'details':e['details']??'','created_at':e['created_at']}),
-        ...moderation.map((e)=>{'kind':'moderation','title':e['action_key'],'details':'${e['before_data']??''} → ${e['after_data']??''}','created_at':e['created_at']}),
-      ]..sort((a,b)=>DateTime.parse(b['created_at'].toString()).compareTo(DateTime.parse(a['created_at'].toString())));
-      showModalBottomSheet(context:context,backgroundColor:_panel,isScrollControlled:true,builder:(ctx)=>SafeArea(child:ListView(shrinkWrap:true,children:[
-        Padding(padding:const EdgeInsets.all(16),child:Text(tr('سجل نشاط وإشراف الروم','Room activity & moderation log'),style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18))),
-        if(entries.isEmpty)Padding(padding:const EdgeInsets.all(20),child:Text(tr('لا توجد أحداث مسجلة بعد.','No recorded events yet.'))),
-        ...entries.take(100).map((e)=>ListTile(leading:Icon(e['kind']=='moderation'?Icons.shield_outlined:Icons.history,color:e['kind']=='moderation'?_purple:_gold),title:Text(e['title'].toString()),subtitle:Text(e['details'].toString(),maxLines:2,overflow:TextOverflow.ellipsis),trailing:Text(e['created_at'].toString().substring(0,16),style:const TextStyle(fontSize:9)))),
-      ])));
-    }catch(e){notice(e.toString(),isError:true);}
+      showModalBottomSheet(
+        context:context,
+        backgroundColor:_panel,
+        isScrollControlled:true,
+        builder:(ctx)=>SafeArea(child:ListView(
+          shrinkWrap:true,
+          children:[
+            Padding(
+              padding:const EdgeInsets.all(16),
+              child:Text(tr('سجل نشاط الروم','Room activity log'),
+                style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
+            ),
+            if(activity.isEmpty)
+              Padding(
+                padding:const EdgeInsets.all(20),
+                child:Text(tr('لا توجد أحداث مسجلة بعد.','No activity recorded yet.')),
+              ),
+            ...activity.map((e)=>ListTile(
+              leading:const Icon(Icons.history,color:_gold),
+              title:Text(e['event_type'].toString()),
+              subtitle:Text((e['details']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
+              trailing:Text(e['created_at'].toString().substring(0,16),style:const TextStyle(fontSize:9)),
+            )),
+          ],
+        )),
+      );
+    }catch(e){
+      notice(e.toString(),isError:true);
+    }
   }
   Future<void> createRoomChallenge()async{
     final title=TextEditingController(),description=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تحدي جديد','New challenge')),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:title,decoration:InputDecoration(labelText:tr('عنوان التحدي','Challenge title'))),TextField(controller:description,decoration:InputDecoration(labelText:tr('الوصف','Description')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إنشاء','Create')))]));if(ok==true&&title.text.trim().length>=2){try{await Supabase.instance.client.from('room_challenges').insert({'room_id':widget.room['id'],'title':title.text.trim(),'description':description.text.trim(),'created_by':uid});notice(tr('تم إنشاء التحدي.','Challenge created.'));}catch(e){notice(e.toString(),isError:true);}}title.dispose();description.dispose();
