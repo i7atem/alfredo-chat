@@ -424,7 +424,7 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
   @override void dispose(){_pulse.dispose();super.dispose();}
   @override Widget build(BuildContext context){
     final m=widget.member;final p=m?['profile'] as Map<String,dynamic>?;final avatar=p?['avatar_url']?.toString();
-    final name=p?['display_name']?.toString()??(widget.english?'Empty':'فارغ');final level=p?['support_level']??1;final vip=(p?['vip_level'] as num?)?.toInt()??1;final muted=m?['is_muted']==true||m?['admin_muted']==true;
+    final name=p?['display_name']?.toString()??(widget.english?'Empty':'فارغ');final level=p?['support_level']??1;final vip=(p?['vip_level'] as num?)?.toInt()??1;final muted=m?['is_muted']==true||m?['admin_muted']==true;final agencyRole=(m?['agency_role']??'member').toString();
     final cosmetics=p?['cosmetics'] as Map? ?? const {};
     final nameCosmetic=cosmetics['animated_name'] as Map?;
     final nameKey=nameCosmetic?['asset_key']?.toString()??'';
@@ -469,6 +469,10 @@ class _MicSeatState extends State<MicSeat> with SingleTickerProviderStateMixin{
       ),
       const SizedBox(height:3),
       if(m!=null)Row(mainAxisSize:MainAxisSize.min,children:[
+        if(agencyRole!='member')Padding(padding:const EdgeInsetsDirectional.only(end:2),child:Icon(
+          Icons.verified_rounded,size:10,
+          color:agencyRole=='assistant'?Colors.redAccent:agencyRole=='moderator'?Colors.lightBlueAccent:AlfredoTokens.gold,
+        )),
         if(badgeCosmetic!=null)Padding(padding:const EdgeInsetsDirectional.only(end:2),child:Icon(
           badgeCosmetic['asset_key']=='badge_legend'?Icons.workspace_premium_rounded:Icons.military_tech_rounded,
           size:10,color:badgeCosmetic['asset_key']=='badge_legend'?AlfredoTokens.gold:const Color(0xFFB78AFF),
