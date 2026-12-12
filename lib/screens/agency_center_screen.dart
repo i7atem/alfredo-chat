@@ -19,7 +19,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
   String? agencyAvatarUrl, agencyBackgroundUrl;
   bool loading = true, busy = false;
   Map<String,dynamic>? application, agency, membership;
-  List<Map<String,dynamic>> agencies = [], requests = [], members = [];
+  List<Map<String,dynamic>> agencies = [], requests = [], members = [], exitRequests = []; Map<String,dynamic>? myExitRequest;
   String? documentPath;
   String tr(String a,String b)=>widget.english?b:a;
 
@@ -33,17 +33,20 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
       final a=await db.from('agency_applications').select().eq('applicant_id',uid).order('created_at',ascending:false).limit(1).maybeSingle();
       final own=await db.from('agencies').select('id,owner_id,name,status,created_at,avatar_url,background_url,bio').eq('owner_id',uid).maybeSingle();
       final m=await db.from('agency_memberships').select().eq('host_id',uid).order('requested_at',ascending:false).limit(1).maybeSingle();
+      final myExit=await db.from('agency_exit_requests').select('id,status,requested_at').eq('host_id',uid).eq('status','pending').order('requested_at',ascending:false).limit(1).maybeSingle();
       final list=List<Map<String,dynamic>>.from(await db.from('agencies').select('id,name,owner_id').eq('status','active').order('name'));
-      List<Map<String,dynamic>> pending=[], active=[];
+      List<Map<String,dynamic>> pending=[], active=[], exits=[];
       if(own!=null){
         pending=List<Map<String,dynamic>>.from(await db.from('agency_memberships').select('id,host_id,status,requested_at').eq('agency_id',own['id']).eq('status','pending').order('requested_at'));
         active=List<Map<String,dynamic>>.from(await db.from('agency_memberships').select('id,host_id,status,requested_at').eq('agency_id',own['id']).eq('status','active').order('requested_at'));
-        final ids={...pending.map((x)=>x['host_id'].toString()),...active.map((x)=>x['host_id'].toString())}.toList();
+        exits=List<Map<String,dynamic>>.from(await db.from('agency_exit_requests').select('id,host_id,status,requested_at').eq('agency_id',own['id']).eq('status','pending').order('requested_at'));
+        final ids={...pending.map((x)=>x['host_id'].toString()),...active.map((x)=>x['host_id'].toString()),...exits.map((x)=>x['host_id'].toString())}.toList();
         if(ids.isNotEmpty){
           final people=await db.from('member_directory').select('user_id,user_code,display_name,avatar_url').inFilter('user_id',ids);
           final byId={for(final p in people)p['user_id'].toString():p};
           pending=[for(final x in pending){...x,'person':byId[x['host_id'].toString()]}];
           active=[for(final x in active){...x,'person':byId[x['host_id'].toString()]}];
+          exits=[for(final x in exits){...x,'person':byId[x['host_id'].toString()]}];
         }
       }
       if(mounted)setState((){
@@ -51,7 +54,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
         agency=own==null?null:Map<String,dynamic>.from(own);
         if(own!=null){agencyNameEdit.text=(own['name']??'').toString();agencyBio.text=(own['bio']??'').toString();agencyAvatarUrl=own['avatar_url']?.toString();agencyBackgroundUrl=own['background_url']?.toString();}
         membership=m==null?null:Map<String,dynamic>.from(m);
-        agencies=list;requests=pending;members=active;loading=false;
+        agencies=list;requests=pending;members=active;exitRequests=exits;myExitRequest=myExit==null?null:Map<String,dynamic>.from(myExit);loading=false;
       });
     } catch(e){if(mounted){setState(()=>loading=false);_notice(e.toString());}}
   }
@@ -121,6 +124,37 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
     catch(e){_notice(e.toString());}finally{if(mounted)setState(()=>busy=false);}
   }
 
+  Future<void> requestExit() async {
+    setState(()=>busy=true);
+    try{await db.rpc('request_agency_exit');_notice(tr('تم إرسال طلب الخروج للوكيل والمساعدين.','Exit request sent to the agent and assistants.'));await load();}
+    catch(e){_notice(e.toString());}finally{if(mounted)setState(()=>busy=false);}
+  }
+
+  Future<void> cancelExit() async {
+    if(myExitRequest==null)return;
+    setState(()=>busy=true);
+    try{await db.rpc('cancel_agency_exit_request',params:{'p_request_id':myExitRequest!['id']});_notice(tr('تم إلغاء طلب الخروج.','Exit request cancelled.'));await load();}
+    catch(e){_notice(e.toString());}finally{if(mounted)setState(()=>busy=false);}
+  }
+
+  Future<void> decideExit(Map<String,dynamic> row,bool accept) async {
+    String reason='';
+    if(!accept){
+      final c=TextEditingController();
+      reason=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:const Color(0xFF1B1030),title:Text(tr('سبب رفض طلب الخروج (اختياري)','Exit rejection reason (optional)'),style:const TextStyle(color:Colors.white)),content:TextField(controller:c,maxLength:300,style:const TextStyle(color:Colors.white)),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,''),child:Text(tr('تخطي','Skip'))),FilledButton(onPressed:()=>Navigator.pop(ctx,c.text.trim()),child:Text(tr('تأكيد','Confirm')))]))??'';
+      c.dispose();
+    }
+    setState(()=>busy=true);
+    try{await db.rpc('decide_agency_exit',params:{'p_request_id':row['id'],'p_approve':accept,'p_reason':reason});_notice(accept?tr('تمت الموافقة على الخروج.','Exit approved.'):tr('تم رفض طلب الخروج.','Exit request declined.'));await load();}
+    catch(e){_notice(e.toString());}finally{if(mounted)setState(()=>busy=false);}
+  }
+
+  Future<void> cancelJoin() async {
+    if(membership==null)return;
+    setState(()=>busy=true);
+    try{await db.rpc('cancel_agency_membership_request',params:{'p_membership_id':membership!['id']});_notice(tr('تم إلغاء طلب الانضمام.','Join request cancelled.'));await load();}
+    catch(e){_notice(e.toString());}finally{if(mounted)setState(()=>busy=false);}
+  }
   Future<void> openChat() async {
     final chat=await db.from('conversations').select('id').eq('agency_id',agency!['id']).single();
     if(!mounted)return;
@@ -143,6 +177,10 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
           Text(tr('طلبات الانضمام','Membership requests'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
           if(requests.isEmpty)Text(tr('لا توجد طلبات معلقة.','No pending requests.'),style:const TextStyle(color:Colors.white60)),
           ...requests.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)),trailing:Wrap(children:[IconButton(onPressed:busy?null:()=>decide(r,false),icon:const Icon(Icons.close,color:Colors.redAccent)),IconButton(onPressed:busy?null:()=>decide(r,true),icon:const Icon(Icons.check_circle,color:Colors.greenAccent))]))),
+          const Divider(color:Colors.white24),
+          Text(tr('طلبات الخروج','Exit requests'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
+          if(exitRequests.isEmpty)Text(tr('لا توجد طلبات خروج معلقة.','No pending exit requests.'),style:const TextStyle(color:Colors.white60)),
+          ...exitRequests.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)),trailing:Wrap(children:[IconButton(onPressed:busy?null:()=>decideExit(r,false),icon:const Icon(Icons.close,color:Colors.redAccent)),IconButton(onPressed:busy?null:()=>decideExit(r,true),icon:const Icon(Icons.check_circle,color:Colors.greenAccent))]))),
           const Divider(color:Colors.white24),
           Text(tr('المضيفون المنضمون','Joined hosts'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
           ...members.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)))),
@@ -183,7 +221,12 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
         ...agencies.map((a)=>panel(ListTile(contentPadding:EdgeInsets.zero,title:Text(a['name'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),trailing:FilledButton(onPressed:busy||membership?['status']=='pending'?null:()=>requestJoin(a['id'].toString()),child:Text(membership?['agency_id']==a['id']&&membership?['status']=='pending'?tr('قيد الانتظار','Pending'):tr('انضمام','Join')))))),
       ],
       if(membership!=null&&membership!['status']=='pending')panel(Text(tr('طلب الانضمام قيد موافقة الوكيل.','Your join request is awaiting agent approval.'),style:const TextStyle(color:Colors.white70))),
-      if(membership!=null&&membership!['status']=='active')panel(Text(tr('أنت عضو في وكالة. ستجد محادثتها ضمن صفحة الوكالة.','You are a member of an agency. Its group chat is available in the agency area.'),style:const TextStyle(color:Colors.white70))),
+      if(membership!=null&&membership!['status']=='active')panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+  Text(tr('أنت عضو في وكالة. ستجد محادثتها ضمن صفحة الوكالة.','You are an agency host. Its group chat is available in the agency area.'),style:const TextStyle(color:Colors.white70)),
+  const SizedBox(height:8),
+  if(myExitRequest!=null)Row(children:[Expanded(child:Text(tr('طلب الخروج بانتظار موافقة الوكيل أو أحد المساعدين.','Your exit request is awaiting the agent or an assistant.'),style:const TextStyle(color:Color(0xFFFFD778)))),TextButton(onPressed:busy?null:cancelExit,child:Text(tr('إلغاء','Cancel')))])
+  else SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:busy?null:requestExit,icon:const Icon(Icons.logout,color:Colors.redAccent),label:Text(tr('طلب مغادرة الوكالة','Request to leave agency'))))
+])),
     ]),
   ));
 }
