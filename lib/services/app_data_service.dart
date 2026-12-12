@@ -8,7 +8,7 @@ class AppDataService {
   String get userId => _db.auth.currentUser!.id;
 
   Future<List<Map<String, dynamic>>> fetchRooms() async {
-    final rows = await _db.from('rooms').select('id,owner_id,name,description,category,mic_count,status,is_public,background_key,cover_url,is_locked,mic_locked,welcome_message,announcement,entrance_effect,mic_frame,created_at').or('status.eq.open,owner_id.eq.' + userId).order('created_at', ascending: false);
+    final rows = await _db.from('rooms').select('id,room_code,owner_id,name,description,category,mic_count,status,is_public,background_key,cover_url,is_locked,mic_locked,welcome_message,announcement,entrance_effect,mic_frame,created_at').or('status.eq.open,owner_id.eq.' + userId).order('created_at', ascending: false);
     final rooms = List<Map<String, dynamic>>.from(rows);
     if (rooms.isEmpty) return rooms;
     final ids = rooms.map((r) => r['id'] as String).toList();
