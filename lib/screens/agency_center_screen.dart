@@ -115,8 +115,9 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
           Text(tr('المضيفون المنضمون','Joined hosts'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
           ...members.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)))),
         ])),
-      ] else if(application!=null && application!['status']=='pending') panel(ListTile(leading:const Icon(Icons.hourglass_top,color:Color(0xFFFFD778)),title:Text(tr('طلبك قيد المراجعة','Application under review'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),subtitle:Text(application!['agency_name'].toString(),style:const TextStyle(color:Colors.white70)))),
-      else if(application!=null && application!['status']=='rejected') panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr('تم رفض طلب الوكالة','Agency application declined'),style:const TextStyle(color:Colors.redAccent,fontWeight:FontWeight.bold)),Text((application!['review_note']??'').toString(),style:const TextStyle(color:Colors.white70))])),
+      ],
+      if(agency==null && application!=null && application!['status']=='pending') panel(ListTile(leading:const Icon(Icons.hourglass_top,color:Color(0xFFFFD778)),title:Text(tr('طلبك قيد المراجعة','Application under review'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),subtitle:Text(application!['agency_name'].toString(),style:const TextStyle(color:Colors.white70)))),
+      if(agency==null && application!=null && application!['status']=='rejected') panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr('تم رفض طلب الوكالة','Agency application declined'),style:const TextStyle(color:Colors.redAccent,fontWeight:FontWeight.bold)),Text((application!['review_note']??'').toString(),style:const TextStyle(color:Colors.white70))])),
       if(agency==null && (application==null||application!['status']=='rejected'||application!['status']=='withdrawn'))...[
         heading(tr('فتح وكالة جديدة','Apply to open an agency')),
         panel(Column(children:[
