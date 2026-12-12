@@ -693,7 +693,7 @@ class ChatScreen extends StatefulWidget{
   @override State<ChatScreen> createState()=>_ChatScreenState();
 }
 class _ChatScreenState extends State<ChatScreen>{
-  final data=AppDataService.instance;final input=TextEditingController();bool sending=false;
+  final data=AppDataService.instance;final input=TextEditingController();bool sending=false;final Set<String> respondingAgencyInvitations={};
   String tr(String a,String b)=>widget.english?b:a;
   @override void dispose(){input.dispose();super.dispose();}
   Future<void> blockUser()async{
@@ -736,6 +736,8 @@ class _ChatScreenState extends State<ChatScreen>{
     }finally{if(mounted)setState(()=>sending=false);}
   }
   Future<void> respondAgencyInvitation(String invitationId,bool accept)async{
+    if(respondingAgencyInvitations.contains(invitationId))return;
+    setState(()=>respondingAgencyInvitations.add(invitationId));
     try{
       await Supabase.instance.client.rpc('respond_agency_team_invitation',params:{
         'p_invitation_id':invitationId,'p_accept':accept,
@@ -745,6 +747,8 @@ class _ChatScreenState extends State<ChatScreen>{
       )));
     }catch(e){
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));
+    }finally{
+      if(mounted)setState(()=>respondingAgencyInvitations.remove(invitationId));
     }
   }
   @override Widget build(BuildContext context){
@@ -778,9 +782,18 @@ class _ChatScreenState extends State<ChatScreen>{
                     style:const TextStyle(color:_gold,fontWeight:FontWeight.bold,fontSize:12)),
                   if(inviteStatus=='pending'&&!mine&&invitationId!=null)
                     Row(mainAxisSize:MainAxisSize.min,children:[
-                      TextButton(onPressed:()=>respondAgencyInvitation(invitationId,false),child:Text(tr('رفض','Decline'),style:const TextStyle(color:Colors.redAccent))),
+                      TextButton(
+                        onPressed:respondingAgencyInvitations.contains(invitationId)?null:()=>respondAgencyInvitation(invitationId,false),
+                        child:Text(tr('رفض','Decline'),style:const TextStyle(color:Colors.redAccent)),
+                      ),
                       const SizedBox(width:6),
-                      FilledButton(onPressed:()=>respondAgencyInvitation(invitationId,true),style:FilledButton.styleFrom(backgroundColor:_purple),child:Text(tr('قبول الدعوة','Accept'))),
+                      FilledButton(
+                        onPressed:respondingAgencyInvitations.contains(invitationId)?null:()=>respondAgencyInvitation(invitationId,true),
+                        style:FilledButton.styleFrom(backgroundColor:_purple),
+                        child:respondingAgencyInvitations.contains(invitationId)
+                          ?const SizedBox(width:15,height:15,child:CircularProgressIndicator(strokeWidth:2))
+                          :Text(tr('قبول الدعوة','Accept')),
+                      ),
                     ])
                   else
                     Text(
