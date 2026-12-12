@@ -258,7 +258,10 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
           OutlinedButton.icon(onPressed:()=>openPublicAgency(agency!),icon:const Icon(Icons.public),label:Text(tr('صفحة الوكالة العامة','Public agency page'))),
           if(isAgencyOwner||isAgencyAssistant)Text(tr('طلبات الانضمام','Membership requests'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
           if((isAgencyOwner||isAgencyAssistant)&&requests.isEmpty)Text(tr('لا توجد طلبات معلقة.','No pending requests.'),style:const TextStyle(color:Colors.white60)),
-          if(isAgencyOwner||isAgencyAssistant)...requests.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)),trailing:Wrap(children:[IconButton(onPressed:busy?null:()=>decide(r,false),icon:const Icon(Icons.close,color:Colors.redAccent)),IconButton(onPressed:busy?null:()=>decide(r,true),icon:const Icon(Icons.check_circle,color:Colors.greenAccent))]))),
+          if(isAgencyOwner||isAgencyAssistant)...requests.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text(
+                'ID ${r['person']?['user_code']??''} • ${tr('مستوى الدعم','Support level')} ${r['person']?['support_level']??1}',
+                style:const TextStyle(color:Colors.white60,fontSize:11),
+              ),trailing:Wrap(children:[IconButton(onPressed:busy?null:()=>decide(r,false),icon:const Icon(Icons.close,color:Colors.redAccent)),IconButton(onPressed:busy?null:()=>decide(r,true),icon:const Icon(Icons.check_circle,color:Colors.greenAccent))]))),
           if(isAgencyOwner||isAgencyAssistant)const Divider(color:Colors.white24),
           if(isAgencyOwner||isAgencyAssistant)Text(tr('طلبات الخروج','Exit requests'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
           if((isAgencyOwner||isAgencyAssistant)&&exitRequests.isEmpty)Text(tr('لا توجد طلبات خروج معلقة.','No pending exit requests.'),style:const TextStyle(color:Colors.white60)),
