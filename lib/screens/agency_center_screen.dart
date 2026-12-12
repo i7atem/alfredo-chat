@@ -20,7 +20,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
   bool loading = true, busy = false;
   bool isAgencyOwner = false, isAgencyAssistant = false;
   Map<String,dynamic>? application, agency, membership;
-  List<Map<String,dynamic>> agencies = [], requests = [], members = [], exitRequests = []; Map<String,dynamic>? myExitRequest;
+  List<Map<String,dynamic>> agencies = [], assistantAgencies = [], requests = [], members = [], exitRequests = []; Map<String,dynamic>? myExitRequest; String? selectedAgencyId;
   String? documentPath;
   String tr(String a,String b)=>widget.english?b:a;
 
@@ -33,12 +33,15 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
       final uid=db.auth.currentUser!.id;
       final a=await db.from('agency_applications').select().eq('applicant_id',uid).order('created_at',ascending:false).limit(1).maybeSingle();
       final ownedAgency=await db.from('agencies').select('id,owner_id,name,status,created_at,avatar_url,background_url,bio').eq('owner_id',uid).maybeSingle();
-      final assistantRole=ownedAgency==null
-          ? await db.from('agency_team_roles').select('agency_id').eq('user_id',uid).eq('role','assistant').eq('is_active',true).limit(1).maybeSingle()
-          : null;
-      final own=ownedAgency ?? (assistantRole==null
-          ? null
-          : await db.from('agencies').select('id,owner_id,name,status,created_at,avatar_url,background_url,bio').eq('id',assistantRole['agency_id']).eq('status','active').maybeSingle());
+      final assistantRoles=ownedAgency==null
+          ? List<Map<String,dynamic>>.from(await db.from('agency_team_roles').select('agency_id').eq('user_id',uid).eq('role','assistant').eq('is_active',true))
+          : <Map<String,dynamic>>[];
+      final assistantIds=assistantRoles.map((r)=>r['agency_id'].toString()).toSet().toList();
+      final assistantRows=assistantIds.isEmpty
+          ? <Map<String,dynamic>>[]
+          : List<Map<String,dynamic>>.from(await db.from('agencies').select('id,owner_id,name,status,created_at,avatar_url,background_url,bio').inFilter('id',assistantIds).eq('status','active').order('name'));
+      final selectedAssistant=assistantRows.where((r)=>r['id'].toString()==selectedAgencyId).firstOrNull;
+      final own=ownedAgency ?? selectedAssistant ?? (assistantRows.isNotEmpty?assistantRows.first:null);
       final ownerView=ownedAgency!=null;
       final assistantView=ownedAgency==null && own!=null;
       final m=await db.from('agency_memberships').select().eq('host_id',uid).order('requested_at',ascending:false).limit(1).maybeSingle();
@@ -62,6 +65,8 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
         application=a==null?null:Map<String,dynamic>.from(a);
         agency=own==null?null:Map<String,dynamic>.from(own);
         isAgencyOwner=ownerView;isAgencyAssistant=assistantView;
+        assistantAgencies=assistantRows;
+        selectedAgencyId=ownerView?null:own?['id']?.toString();
         if(own!=null){agencyNameEdit.text=(own['name']??'').toString();agencyBio.text=(own['bio']??'').toString();agencyAvatarUrl=own['avatar_url']?.toString();agencyBackgroundUrl=own['background_url']?.toString();}
         membership=m==null?null:Map<String,dynamic>.from(m);
         agencies=list;requests=pending;members=active;exitRequests=exits;myExitRequest=myExit==null?null:Map<String,dynamic>.from(myExit);loading=false;
@@ -178,6 +183,16 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
     backgroundColor:const Color(0xFF090316),
     appBar:AppBar(backgroundColor:const Color(0xFF130629),foregroundColor:Colors.white,title:Text(tr('الوكالات','Agencies')),actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AgencyAdsScreen(english:widget.english))),icon:const Icon(Icons.notifications_active_rounded,color:Color(0xFFFFD778)),tooltip:tr('إعلانات الوكالات','Agency ads')),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
     body:loading?const Center(child:CircularProgressIndicator(color:Color(0xFFFFD778))):ListView(padding:const EdgeInsets.all(14),children:[
+      if(isAgencyAssistant && assistantAgencies.length>1)panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(tr('اختر الوكالة','Select agency'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
+        DropdownButtonFormField<String>(
+          value:selectedAgencyId,
+          dropdownColor:const Color(0xFF1B1030),
+          decoration:const InputDecoration(enabledBorder:UnderlineInputBorder(borderSide:BorderSide(color:Colors.white24))),
+          items:assistantAgencies.map((a)=>DropdownMenuItem<String>(value:a['id'].toString(),child:Text(a['name'].toString(),style:const TextStyle(color:Colors.white)))).toList(),
+          onChanged:busy?null:(value){if(value!=null){setState(()=>selectedAgencyId=value);load();}},
+        ),
+      ])),
       if(agency!=null)...[
         panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(agency!['name'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:19)),
