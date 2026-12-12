@@ -103,7 +103,8 @@ class _AgencyPublicProfileScreenState extends State<AgencyPublicProfileScreen>{
               const SizedBox(height:8),
               Text((agency!['bio']??tr('لا توجد نبذة مضافة.','No agency biography added.')).toString(),style:const TextStyle(color:Colors.white70,height:1.5)),
               const SizedBox(height:8),
-              Text(tr('تاريخ التأسيس: ','Established: ')+DateTime.tryParse(agency!['created_at'].toString())!.toLocal().toString().split('.').first,style:const TextStyle(color:Colors.white54,fontSize:11)),
+              if(DateTime.tryParse((agency!['created_at']??'').toString()) case final createdAt?)
+                Text(tr('تاريخ التأسيس: ','Established: ')+createdAt.toLocal().toString().split('.').first,style:const TextStyle(color:Colors.white54,fontSize:11)),
               if(owner!=null)...[
                 const Divider(color:Colors.white24,height:20),
                 Text(tr('الوكيل','Agent'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
