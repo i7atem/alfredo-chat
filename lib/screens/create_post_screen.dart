@@ -5,8 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/app_data_service.dart';
 
 class CreatePostScreen extends StatefulWidget {
-  const CreatePostScreen({super.key, required this.english});
+  const CreatePostScreen({super.key, required this.english, this.initialBackground = 'none'});
   final bool english;
+  final String initialBackground;
   @override
   State<CreatePostScreen> createState() => _CreatePostScreenState();
 }
@@ -15,8 +16,44 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   final _text = TextEditingController();
   final _picker = ImagePicker();
   XFile? _image;
-  bool _saving = false;
+  bool _saving = false, _loadingOwnedBackgrounds = true;
+  String _backgroundKey = 'none';
+  Set<String> _ownedPostBackgrounds = <String>{};
   String tr(String ar, String en) => widget.english ? en : ar;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOwnedPostBackgrounds();
+  }
+
+  Future<void> _loadOwnedPostBackgrounds() async {
+    try {
+      final db = Supabase.instance.client;
+      final uid = db.auth.currentUser?.id;
+      if (uid == null) return;
+      final inventory = await db.from('user_inventory').select('item_id').eq('user_id', uid);
+      final ids = List<Map<String,dynamic>>.from(inventory).map((row)=>row['item_id'].toString()).toList();
+      if (ids.isEmpty) return;
+      final items = await db.from('store_items').select('asset_key').eq('category','post_background').inFilter('id',ids);
+      if (!mounted) return;
+      setState(() {
+        _ownedPostBackgrounds = List<Map<String,dynamic>>.from(items).map((row)=>row['asset_key'].toString()).toSet();
+        _backgroundKey = _ownedPostBackgrounds.contains(widget.initialBackground) ? widget.initialBackground : 'none';
+      });
+    } catch (e) {
+      debugPrint('Post background inventory load: $e');
+      if (mounted) setState(() => _backgroundKey = 'none');
+    } finally {
+      if (mounted) setState(() => _loadingOwnedBackgrounds = false);
+    }
+  }
+
+  Color get _backgroundColor => switch (_backgroundKey) {
+    'gold_post' => const Color(0xFF3A2B20),
+    'purple_post' => const Color(0xFF30203F),
+    _ => Theme.of(context).colorScheme.surfaceContainerHighest,
+  };
 
   Future<void> chooseImage() async {
     try {
@@ -40,6 +77,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       _notice(tr('أضف نصاً أو صورة قبل النشر.', 'Add text or a photo before publishing.'));
       return;
     }
+    if (_backgroundKey != 'none' && !_ownedPostBackgrounds.contains(_backgroundKey)) {
+      _notice(tr('خلفية المنشور غير مملوكة. اشترها من المتجر أولاً.','You do not own this post background. Purchase it from the store first.'));
+      return;
+    }
     setState(() => _saving = true);
     try {
       String? mediaUrl;
@@ -59,7 +100,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         );
         mediaUrl = Supabase.instance.client.storage.from('post-media').getPublicUrl(path);
       }
-      await AppDataService.instance.createPost(_text.text, mediaUrl: mediaUrl);
+      await AppDataService.instance.createPost(_text.text, mediaUrl: mediaUrl, backgroundKey: _backgroundKey);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) _notice(e.toString());
@@ -92,6 +133,22 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       body: ListView(
         padding: const EdgeInsets.all(18),
         children: [
+          Text(tr('خلفية المنشور', 'Post background'), style: const TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 8),
+          if (_loadingOwnedBackgrounds)
+            const LinearProgressIndicator(minHeight: 2)
+          else ...[
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              ChoiceChip(label: Text(tr('عادية', 'Classic')), selected: _backgroundKey == 'none', onSelected: (_) => setState(() => _backgroundKey = 'none')),
+              if (_ownedPostBackgrounds.contains('gold_post'))
+                ChoiceChip(label: Text(tr('لمسة ذهبية', 'Golden Touch')), selected: _backgroundKey == 'gold_post', selectedColor: const Color(0xFF8B672A), onSelected: (_) => setState(() => _backgroundKey = 'gold_post')),
+              if (_ownedPostBackgrounds.contains('purple_post'))
+                ChoiceChip(label: Text(tr('ليلكي', 'Lilac')), selected: _backgroundKey == 'purple_post', selectedColor: const Color(0xFF704A91), onSelected: (_) => setState(() => _backgroundKey = 'purple_post')),
+            ]),
+            if (_ownedPostBackgrounds.isEmpty)
+              Padding(padding: const EdgeInsets.only(top: 6), child: Text(tr('الخلفيات المزخرفة تُشترى من المتجر، والخلفية العادية مجانية.','Decorated backgrounds are purchased from the store. The classic background is free.'), style: const TextStyle(fontSize: 11,color: Colors.white60))),
+          ],
+          const SizedBox(height: 12),
           TextField(
             controller: _text,
             minLines: 4,
@@ -101,7 +158,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             decoration: InputDecoration(
               hintText: tr('ماذا تريد أن تشارك مع المجتمع؟', 'What would you like to share with the community?'),
               filled: true,
-              fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+              fillColor: _backgroundColor,
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
             ),
           ),

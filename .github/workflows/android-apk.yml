@@ -1,11 +1,19 @@
-name: Build Android APK
+name: Alfredo Chat validation
 # Build bilingual authentication and voice room screens.
 # Analyze source and theme checks before packaging.
 
 on:
   workflow_dispatch:
+    inputs:
+      build_apk:
+        description: 'Build APK only when all app phases are complete'
+        required: false
+        type: boolean
+        default: false
   push:
-    branches: [main]
+    branches: [main, 'feature/**']
+  pull_request:
+    branches: [main, 'feature/**']
 
 concurrency:
   group: alfredo-android-${{ github.ref }}
@@ -33,6 +41,9 @@ jobs:
       - name: Analyze Flutter code
         run: flutter analyze --no-fatal-infos
 
+      - name: Run Flutter tests
+        run: flutter test --reporter expanded
+
       - name: Verify Supabase configuration
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
@@ -42,6 +53,7 @@ jobs:
           test -n "$SUPABASE_ANON_KEY" || (echo "Missing GitHub Actions secret: SUPABASE_ANON_KEY" && exit 1)
 
       - name: Build release APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
@@ -51,6 +63,7 @@ jobs:
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
 
       - name: Build debug preview APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
@@ -60,6 +73,7 @@ jobs:
             --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
 
       - name: Upload debug preview APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         uses: actions/upload-artifact@v4
         with:
           name: alfredo-chat-home-preview-debug
@@ -67,6 +81,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload APK
+        if: github.event_name == 'workflow_dispatch' && inputs.build_apk == true
         uses: actions/upload-artifact@v4
         with:
           name: alfredo-chat-android

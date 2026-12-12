@@ -7,59 +7,267 @@ import '../services/app_theme.dart';
 import '../services/app_data_service.dart';
 import '../widgets/home_dashboard.dart' show HomeDashboard;
 import 'rooms_screen.dart';
+import 'agency_center_screen.dart';
 import 'community_screen.dart';
-import 'follow_lists_screen.dart';
+import 'profile_screen.dart';
+import 'create_post_screen.dart';
+import '../widgets/royal_avatar_frame.dart';
 
-const _bg=Color(0xFF090817),_panel=Color(0xFF151229),_purple=Color(0xFF9B5CFF),_gold=Color(0xFFFFD36E),_muted=Color(0xFFC4BBD9);
+const _bg=AlfredoTokens.background,_panel=AlfredoTokens.surface,_purple=AlfredoTokens.primary,_gold=AlfredoTokens.gold,_muted=AlfredoTokens.textSecondary;
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
   @override State<HomeScreen> createState()=>_HomeScreenState();
 }
-class _HomeScreenState extends State<HomeScreen>{
+class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin{
   final data=AppDataService.instance;
-  int tab=0; bool en=false,loading=false;
+  int tab=4, friendsSection=0, _loadGeneration=0; bool en=false,loading=false;
+  final Set<String> _openingRoomIds = <String>{};
+  bool _savingLanguage = false, _agencyAdPopupShown = false;
+  final Set<String> _openingChatIds = <String>{};
+  late final AnimationController _tabController;
+  late final Animation<double> _tabFade;
+  late final Animation<Offset> _tabSlide;
   List<Map<String,dynamic>> people=[],conversations=[],rooms=[];
-  Map<String,dynamic>? profile; Map<String,dynamic> progress={}; String role='member'; int followers=0,followingCount=0; Map<String,dynamic>? accountRestriction;
+  Map<String,dynamic>? profile; Map<String,dynamic> progress={}; String role='member'; int followers=0,followingCount=0; Map<String,dynamic>? accountRestriction; bool maintenanceMode=false; String maintenanceAnnouncement=''; List<Map<String,dynamic>> publicAnnouncements=[];
   String tr(String a,String b)=>en?b:a;
-  @override void initState(){super.initState();loadAll();}
+  @override void initState(){
+    super.initState();
+    _tabController=AnimationController(vsync:this,duration:const Duration(milliseconds:240),value:1);
+    _tabFade=CurvedAnimation(parent:_tabController,curve:Curves.easeOutCubic);
+    _tabSlide=Tween<Offset>(begin:const Offset(.025,0),end:Offset.zero).animate(_tabFade);
+    loadAll();
+  }
+  @override void dispose(){_tabController.dispose();super.dispose();}
+  Future<void> changeTab(int index,{int? friendsTab}) async{
+    if(friendsTab!=null&&friendsTab!=friendsSection)setState(()=>friendsSection=friendsTab);
+    if(index==tab)return;
+    await _tabController.reverse();
+    if(!mounted)return;
+    setState(()=>tab=index);
+    await _tabController.forward();
+  }
   Future<void> loadAll() async{
+    if(!mounted)return;
+    final generation=++_loadGeneration;
     setState(()=>loading=true);
     try{
       final status=await Supabase.instance.client.rpc('get_my_account_status');
-      if(status is Map && status['banned']==true){if(mounted)setState(()=>accountRestriction=Map<String,dynamic>.from(status));return;}
-      if(mounted)setState(()=>accountRestriction=null);
+      final currentRole=await Supabase.instance.client.rpc('get_current_role');
+      final runtimeRows=await Supabase.instance.client.from('app_settings').select('key,value').inFilter('key',['maintenance_mode','public_announcements']);
+      final announcementRows=await Supabase.instance.client.from('admin_announcements').select('id,title,body,severity,starts_at,ends_at').eq('is_published',true).order('created_at',ascending:false).limit(10);
+      final now=DateTime.now().toUtc();
+      final activeAnnouncements=List<Map<String,dynamic>>.from(announcementRows).where((a){final start=DateTime.tryParse(a['starts_at']?.toString()??'');final end=DateTime.tryParse(a['ends_at']?.toString()??'');return (start==null||!start.isAfter(now))&&(end==null||end.isAfter(now));}).take(3).toList();
+      final runtime=<String,dynamic>{for(final row in runtimeRows) row['key'].toString():row['value']};
+      final isMaintenance=runtime['maintenance_mode']==true && currentRole.toString()!='super_admin';
+      if(mounted&&generation==_loadGeneration)setState((){
+        maintenanceMode=isMaintenance;
+        maintenanceAnnouncement=(runtime['public_announcements']??'').toString();
+        publicAnnouncements=activeAnnouncements;
+      });
+      if(isMaintenance)return;
+      if(status is Map && status['banned']==true){
+        if(mounted&&generation==_loadGeneration)setState(()=>accountRestriction=Map<String,dynamic>.from(status));
+        return;
+      }
+      if(mounted&&generation==_loadGeneration)setState(()=>accountRestriction=null);
       final directory=await data.fetchDirectory();
       final recentChats=await data.fetchConversations();
-      List<Map<String,dynamic>> roomRows=[];
-      try { roomRows=await data.fetchRooms(); } catch(e) { debugPrint('Rooms load: $e'); }
-      final ownProfile=await Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,cover_url,country_iso,date_of_birth,created_at,theme_mode,app_language,support_level,vip_level').eq('id',data.userId).single();
-      final currentRole=await Supabase.instance.client.rpc('get_current_role');
+      final roomRows=await data.fetchRooms();
+      final ownProfile=await Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,cover_url,country_iso,date_of_birth,created_at,theme_mode,app_language,support_level,vip_level,profile_frame').eq('id',data.userId).single();
       final ownProgress=await data.fetchMyProgress();
       final followerRows=await Supabase.instance.client.from('user_follows').select('follower_id').eq('followed_id',data.userId);
       final followingRows=await Supabase.instance.client.from('user_follows').select('followed_id').eq('follower_id',data.userId);
-      if(mounted)setState(() { people=directory; conversations=recentChats; rooms=roomRows; profile=Map<String,dynamic>.from(ownProfile); progress=ownProgress; followers=(followerRows as List).length; followingCount=(followingRows as List).length; role=currentRole.toString(); en=ownProfile['app_language']=='en'; appThemeMode.value=ownProfile['theme_mode']=='light'?ThemeMode.light:ownProfile['theme_mode']=='system'?ThemeMode.system:ThemeMode.dark; });
-    }catch(e){debugPrint('Home data load: $e');}
-    finally{if(mounted)setState(()=>loading=false);}
+      if(mounted&&generation==_loadGeneration)setState(() {
+        people=directory;
+        conversations=recentChats;
+        rooms=roomRows;
+        profile=Map<String,dynamic>.from(ownProfile);
+        progress=ownProgress;
+        followers=(followerRows as List).length;
+        followingCount=(followingRows as List).length;
+        role=currentRole.toString();
+        en=ownProfile['app_language']=='en';
+        appThemeMode.value=ownProfile['theme_mode']=='light'?ThemeMode.light:ownProfile['theme_mode']=='system'?ThemeMode.system:ThemeMode.dark;
+      });
+      if(!_agencyAdPopupShown){
+        WidgetsBinding.instance.addPostFrameCallback((_) { if(mounted)showAgencyAdPopup(); });
+      }
+    }catch(e){
+      debugPrint('Home data load: $e');
+      if(mounted&&generation==_loadGeneration)notice(tr('تعذر تحديث بعض بيانات الواجهة. تحقق من الاتصال وحاول مجدداً.','Some home data could not be refreshed. Check your connection and try again.'));
+    }finally{
+      if(mounted&&generation==_loadGeneration)setState(()=>loading=false);
+    }
   }
   void notice(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
-  void openRooms()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>RoomsScreen(english:en)));
-  void openCommunity()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CommunityScreen(english:en)));
+  Future<void> showAgencyAdPopup() async {
+    if(_agencyAdPopupShown || !mounted)return;
+    _agencyAdPopupShown=true;
+    try{
+      final db=Supabase.instance.client;
+      final rows=await db.from('agency_ads')
+        .select('id,advertiser_id,body,is_pinned,agencies(name,avatar_url)')
+        .eq('status','published')
+        .gt('expires_at',DateTime.now().toUtc().toIso8601String())
+        .order('is_pinned',ascending:false)
+        .order('created_at',ascending:false)
+        .limit(1);
+      if(rows.isEmpty || !mounted)return;
+      final ad=Map<String,dynamic>.from(rows.first);
+      final advertiserId=ad['advertiser_id']?.toString();
+      if(advertiserId==null || advertiserId.isEmpty)return;
+      final person=await db.from('member_directory')
+        .select('user_id,user_code,display_name,avatar_url,bio')
+        .eq('user_id',advertiserId).maybeSingle();
+      if(person==null || !mounted)return;
+      final agency=(ad['agencies'] as Map?)?.cast<String,dynamic>()??<String,dynamic>{};
+      await showDialog<void>(context:context,barrierDismissible:true,builder:(ctx)=>Dialog(
+        backgroundColor:_panel,
+        shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(22),side:const BorderSide(color:Color(0x667C3AED))),
+        child:InkWell(
+          borderRadius:BorderRadius.circular(22),
+          onTap:(){
+            Navigator.pop(ctx);
+            showDialog<void>(context:context,builder:(profileCtx)=>AlertDialog(
+              backgroundColor:_panel,
+              title:Text(tr('حساب المعلن','Advertiser profile'),style:const TextStyle(color:_gold)),
+              content:Column(mainAxisSize:MainAxisSize.min,children:[
+                CircleAvatar(radius:38,backgroundImage:(person['avatar_url']??'').toString().isEmpty?null:NetworkImage(person['avatar_url'].toString()),child:(person['avatar_url']??'').toString().isEmpty?const Icon(Icons.person,size:32):null),
+                const SizedBox(height:10),
+                Text((person['display_name']??'').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:18)),
+                Text('ID ${person['user_code']}',style:const TextStyle(color:_gold)),
+                if((person['bio']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(person['bio'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:_muted))),
+              ]),
+              actions:[TextButton(onPressed:()=>Navigator.pop(profileCtx),child:Text(tr('إغلاق','Close')))],
+            ));
+          },
+          child:Padding(padding:const EdgeInsets.all(18),child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+            Row(children:[
+              const Icon(Icons.campaign_rounded,color:_gold),
+              const SizedBox(width:8),
+              Expanded(child:Text((agency['name']??tr('إعلان وكالة','Agency announcement')).toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900))),
+              IconButton(onPressed:()=>Navigator.pop(ctx),icon:const Icon(Icons.close,color:Colors.white70),tooltip:tr('إغلاق','Close')),
+            ]),
+            const SizedBox(height:8),
+            Text(ad['body'].toString(),style:const TextStyle(color:Colors.white,fontSize:16,height:1.5)),
+            const Divider(color:Colors.white24,height:22),
+            Row(children:[
+              CircleAvatar(radius:17,backgroundImage:(person['avatar_url']??'').toString().isEmpty?null:NetworkImage(person['avatar_url'].toString()),child:(person['avatar_url']??'').toString().isEmpty?const Icon(Icons.person,size:18):null),
+              const SizedBox(width:9),
+              Expanded(child:Text('${person['display_name']} • ID ${person['user_code']}',style:const TextStyle(color:Colors.white70,fontSize:12))),
+              Text(tr('عرض الحساب','View profile'),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold,fontSize:12)),
+            ]),
+          ])),
+        ),
+      ));
+    }catch(e){debugPrint('Agency ad popup: $e');}
+  }
+  Future<void> toggleLanguage() async{
+    if(_savingLanguage)return;
+    _savingLanguage=true;
+    final previous=en;
+    final next=!previous;
+    if(mounted)setState(()=>en=next);
+    try{
+      await data.updatePreferences(theme:(profile?['theme_mode']??'dark').toString(),language:next?'en':'ar');
+      if(mounted) setState(()=>profile={...?profile,'app_language':next?'en':'ar'});
+    }catch(e){
+      if(mounted){setState(()=>en=previous);notice(tr('تعذر حفظ اللغة. حاول مرة أخرى.','Could not save language. Please try again.'));}
+    }finally{
+      _savingLanguage=false;
+    }
+  }
+  void openRooms(){changeTab(2);}
+  void openCommunity(){changeTab(1);}
+  void openFriendsChats(){changeTab(5,friendsTab:1);}
+  void openNotifications()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en)));
+  Future<void> openSearch() async{await loadAll();if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>GlobalSearchScreen(english:en,rooms:rooms,onOpenChat:startChat,onOpenRoom:openRoomFromSearch)));}
+  Future<void> openRoomFromSearch(Map<String,dynamic> room) async{
+    final user=Supabase.instance.client.auth.currentUser;
+    if(user==null){notice(tr('انتهت جلسة الدخول. سجّل الدخول من جديد.','Your session has expired. Please sign in again.'));return;}
+    final roomId=room['id']?.toString();
+    if(roomId==null||roomId.isEmpty){notice(tr('تعذر تحديد الغرفة المطلوبة.','Could not identify the selected room.'));return;}
+    String? code;
+    if(room['is_locked']==true && room['owner_id']!=user.id){
+      final controller=TextEditingController();
+      final accepted=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:Text(tr('الروم مقفل','Locked room')),
+        content:TextField(controller:controller,obscureText:true,keyboardType:TextInputType.visiblePassword,decoration:InputDecoration(labelText:tr('رمز الروم','Room code'))),
+        actions:[
+          TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('دخول','Join'))),
+        ],
+      ));
+      if(accepted!=true){controller.dispose();return;}
+      code=controller.text.trim();controller.dispose();
+      if(code.isEmpty){notice(tr('أدخل رمز الغرفة أولاً.','Enter the room code first.'));return;}
+    }
+    if(!_openingRoomIds.add(roomId))return;
+    try{
+      await data.joinRoom(roomId,accessCode:code);
+      final fresh=await data.fetchRooms();
+      Map<String,dynamic>? updated;
+      for(final candidate in fresh){if(candidate['id']?.toString()==roomId){updated=candidate;break;}}
+      if(updated==null){notice(tr('تم تحديث حالة الغرفة. حدّث القائمة وحاول مجدداً.','The room list changed. Refresh and try again.'));await loadAll();return;}
+      if(!mounted)return;
+      await Navigator.push(context,MaterialPageRoute(builder:(_)=>VoiceRoomScreen(
+        room:updated!,english:en,isOwner:room['owner_id']==user.id,
+      )));
+      await loadAll();
+    }catch(e){
+      final message=e.toString();
+      if(message.contains('ROOM_CODE_REQUIRED')||message.contains('ROOM_CODE_INVALID')){
+        notice(tr('رمز الغرفة غير صحيح.','The room code is incorrect.'));
+      }else if(message.contains('ROOM_FULL')||message.contains('ROOM_CAPACITY')){
+        notice(tr('الغرفة ممتلئة حالياً.','This room is currently full.'));
+      }else if(message.contains('ROOM_NOT_OPEN')||message.contains('ROOM_NOT_FOUND')){
+        notice(tr('هذه الغرفة لم تعد متاحة. حدّث القائمة.','This room is no longer available. Refresh the list.'));
+        await loadAll();
+      }else{
+        notice(tr('تعذر الدخول إلى الغرفة. تحقق من الاتصال وحاول مجدداً.','Could not join the room. Check your connection and try again.'));
+        debugPrint('Open room failed: $e');
+      }
+    }finally{
+      _openingRoomIds.remove(roomId);
+    }
+  }
   Future<void> openConversation(Map<String,dynamic> conversation) async{
     final person=conversation['person'] as Map<String,dynamic>?;
     if(person==null)return;
     await Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(conversationId:conversation['id'] as String,person:person,english:en)));await loadAll();
   }
   Future<void> startChat(Map<String,dynamic> person) async{
-    try{final id=await data.getOrCreateDirectConversation(person['user_id'] as String);if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(conversationId:id,person:person,english:en)));await loadAll();}
-    catch(e){notice(e.toString());}
+    final memberId=person['user_id']?.toString();
+    if(memberId==null||memberId.isEmpty||!_openingChatIds.add(memberId))return;
+    try{
+      final id=await data.getOrCreateDirectConversation(memberId);
+      if(!mounted)return;
+      await Navigator.push(context,MaterialPageRoute(builder:(_)=>ChatScreen(conversationId:id,person:person,english:en)));
+      await loadAll();
+    }catch(e){
+      if(mounted)notice(tr('تعذر فتح المحادثة. قد تكون المراسلة غير متاحة لهذا العضو حالياً.','Could not open this conversation. Messaging may not be available for this member right now.'));
+      debugPrint('Open direct chat failed: $e');
+    }finally{
+      _openingChatIds.remove(memberId);
+    }
   }
   @override Widget build(BuildContext context){
     final u=Supabase.instance.client.auth.currentUser;
     final account=(profile?['display_name'] as String?)?.trim().isNotEmpty==true?profile!['display_name']:((profile?['user_code']??u?.phone??'Member').toString());
     return Directionality(textDirection:en?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
       backgroundColor:Theme.of(context).scaffoldBackgroundColor,
-      body:SafeArea(child:accountRestriction!=null?accountBlocked():IndexedStack(index:tab,children:[trending(account.toString()),searchMembers(),roomsHub(),chats(),me(account.toString())])),
+      body:SafeArea(child:Column(children:[
+        if(!maintenanceMode&&accountRestriction==null&&publicAnnouncements.isNotEmpty) _announcementBanner(),
+        Expanded(child:accountRestriction!=null?accountBlocked():maintenanceMode?maintenanceScreen():FadeTransition(opacity:_tabFade,child:SlideTransition(position:_tabSlide,child:IndexedStack(index:tab,children:[
+        me(account.toString()),
+        CommunityScreen(english:en),
+        RoomsScreen(english:en,onNotifications:openNotifications,onSearch:openSearch),
+        GamesHubScreen(english:en),
+        trending(account.toString()),
+        FriendsHubScreen(key:ValueKey(friendsSection),english:en,initialTab:friendsSection,conversations:conversations,onOpenConversation:openConversation,onChanged:loadAll),
+      ])))),
+      ])),
       bottomNavigationBar:SafeArea(
         top:false,
         child:Padding(
@@ -76,22 +284,12 @@ class _HomeScreenState extends State<HomeScreen>{
                   boxShadow:[BoxShadow(color:Colors.black.withOpacity(.14),blurRadius:24,offset:const Offset(0,8))],
                 ),
                 child:Row(children:[
-                  _navItem(Icons.home_rounded,tr('الرئيسية','Home'),0),
-                  _navItem(Icons.search_rounded,tr('بحث ID','Search'),1),
-                  Expanded(child:Center(child:GestureDetector(
-                    onTap:()=>setState(()=>tab=2),
-                    child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
-                      Container(width:48,height:48,
-                        decoration:BoxDecoration(shape:BoxShape.circle,
-                          gradient:const LinearGradient(colors:[Color(0xFFFF4F9A),Color(0xFFFF8A5C)]),
-                          boxShadow:[BoxShadow(color:const Color(0xFFFF4F9A).withOpacity(.32),blurRadius:18,offset:const Offset(0,6))]),
-                        child:const Icon(Icons.graphic_eq_rounded,color:Colors.white,size:24),
-                      ),
-                      Text(tr('الرومات','Rooms'),style:const TextStyle(color:Color(0xFFFF6A91),fontSize:9,fontWeight:FontWeight.w900)),
-                    ]),
-                  ))),
-                  _navItem(Icons.chat_bubble_outline_rounded,tr('الرسائل','Messages'),3),
-                  _navItem(Icons.person_outline_rounded,tr('حسابي','Profile'),4),
+                  _navItem(Icons.person_outline_rounded,tr('الملف','Profile'),0),
+                  _navItem(Icons.people_alt_outlined,tr('المجتمع','Community'),1),
+                  _navItem(Icons.graphic_eq_rounded,tr('الرومات','Rooms'),2),
+                  _navItem(Icons.sports_esports_rounded,tr('الألعاب','Games'),3),
+                  _navItem(Icons.home_rounded,tr('الرئيسية','Home'),4),
+                  _navItem(Icons.group_outlined,tr('الأصدقاء','Friends'),5),
                 ]),
               ),
             ),
@@ -102,9 +300,9 @@ class _HomeScreenState extends State<HomeScreen>{
   }
   Widget _navItem(IconData icon,String label,int index){
     final selected=tab==index;
-    final color=selected?const Color(0xFFFF6A91):(Theme.of(context).brightness==Brightness.dark?const Color(0xFFBDB9DD):const Color(0xFF77718F));
+    final color=selected?_gold:(Theme.of(context).brightness==Brightness.dark?const Color(0xFFBDB9DD):const Color(0xFF77718F));
     return Expanded(child:InkWell(
-      onTap:()=>setState(()=>tab=index),
+      onTap:()=>changeTab(index),
       child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
         Icon(icon,color:color,size:22),
         const SizedBox(height:4),
@@ -112,13 +310,32 @@ class _HomeScreenState extends State<HomeScreen>{
       ]),
     ));
   }
+  Widget _announcementBanner(){
+    final a=publicAnnouncements.first;
+    final severity=(a['severity']??'info').toString();
+    final color=severity=='urgent'?const Color(0xFFFF6464):severity=='important'?_gold:const Color(0xFF9B7BFF);
+    return Padding(padding:const EdgeInsets.fromLTRB(12,8,12,2),child:Material(color:Colors.transparent,child:InkWell(
+      borderRadius:BorderRadius.circular(14),
+      onTap:()=>showDialog<void>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text((a['title']??'').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),content:Text((a['body']??'').toString(),style:const TextStyle(color:_muted)),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close')))])),
+      child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(14),border:Border.all(color:color.withOpacity(.65))),child:Row(children:[Icon(Icons.campaign_rounded,color:color,size:23),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text((a['title']??'').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:color,fontWeight:FontWeight.w900,fontSize:12)),const SizedBox(height:3),Text((a['body']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted,fontSize:11))])),if(publicAnnouncements.length>1)Text('+${publicAnnouncements.length-1}',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900))]))
+    )));
+  }
+  Widget maintenanceScreen()=>Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
+    const Icon(Icons.construction_rounded,color:_gold,size:58),
+    const SizedBox(height:16),
+    Text(tr('التطبيق تحت الصيانة','App under maintenance'),style:const TextStyle(color:Colors.white,fontSize:22,fontWeight:FontWeight.w900)),
+    const SizedBox(height:8),
+    Text(maintenanceAnnouncement.isNotEmpty?maintenanceAnnouncement:tr('نرجعلكم قريباً. نعمل على تحسين الخدمة.','We will be back soon. We are improving the service.'),textAlign:TextAlign.center,style:const TextStyle(color:_muted)),
+    const SizedBox(height:16),
+    FilledButton(onPressed:loadAll,child:Text(tr('إعادة المحاولة','Try again'))),
+  ])));
   Widget accountBlocked()=>Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
-    const Icon(Icons.gpp_bad_outlined,size:58,color:Colors.orangeAccent),
+    const Icon(Icons.gpp_bad_outlined,size:58,color:AlfredoTokens.errorDark),
     const SizedBox(height:14),Text(tr('تم تقييد هذا الحساب','This account is restricted'),style:const TextStyle(fontSize:21,fontWeight:FontWeight.bold)),
     const SizedBox(height:8),Text((accountRestriction?['reason']??'').toString(),textAlign:TextAlign.center,style:const TextStyle(color:_muted)),
     const SizedBox(height:16),FilledButton(onPressed:loadAll,child:Text(tr('تحديث الحالة','Refresh status')))
   ])));
-  Widget header(String title,String sub)=>Padding(padding:const EdgeInsets.fromLTRB(18,14,18,16),child:Row(children:[Container(width:46,height:46,decoration:BoxDecoration(borderRadius:BorderRadius.circular(15),gradient:const LinearGradient(colors:[Color(0xFFCE63FF),Color(0xFF7624C8)],begin:Alignment.topLeft,end:Alignment.bottomRight),boxShadow:[BoxShadow(color:_purple.withOpacity(.28),blurRadius:16,offset:const Offset(0,5))]),child:const Icon(Icons.graphic_eq_rounded,color:Colors.white,size:27)),const SizedBox(width:11),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,letterSpacing:.3)),Text(sub,style:const TextStyle(color:_muted,fontSize:11))])),IconButton(tooltip:tr('بحث عن شخص','Find people'),onPressed:()=>setState(()=>tab=1),icon:const Icon(Icons.search_rounded,color:_gold)),IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en))),icon:const Icon(Icons.notifications_none,color:_gold)),IconButton(onPressed:()=>setState(()=>en=!en),icon:const Icon(Icons.language,color:_gold))]));
+  Widget header(String title,String sub)=>Padding(padding:const EdgeInsets.fromLTRB(18,14,18,16),child:Row(children:[IconButton(onPressed:openNotifications,icon:const Icon(Icons.notifications_none,color:_gold)),IconButton(tooltip:tr('بحث عن شخص','Find people'),onPressed:openSearch,icon:const Icon(Icons.search_rounded,color:_gold)),IconButton(onPressed:toggleLanguage,tooltip:tr('تغيير اللغة','Change language'),icon:const Icon(Icons.language,color:_gold)),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,letterSpacing:.3)),Text(sub,style:const TextStyle(color:_muted,fontSize:11))])),const SizedBox(width:10),Container(width:46,height:46,decoration:BoxDecoration(borderRadius:BorderRadius.circular(15),gradient:const LinearGradient(colors:[Color(0xFFCE63FF),Color(0xFF7624C8)],begin:Alignment.topLeft,end:Alignment.bottomRight),boxShadow:[BoxShadow(color:_purple.withOpacity(.28),blurRadius:16,offset:const Offset(0,5))]),child:const Icon(Icons.graphic_eq_rounded,color:Colors.white,size:27))]));
   Widget trending(String account)=>HomeDashboard(
     english:en,
     account:account,
@@ -128,79 +345,281 @@ class _HomeScreenState extends State<HomeScreen>{
     people:people,
     loading:loading,
     onOpenRooms:openRooms,
-    onSearch:()=>setState(()=>tab=1),
-    onMessages:()=>setState(()=>tab=3),
+    onGames:()=>changeTab(3),
+    onOpenRoom:openRoomFromSearch,
+    onSearch:openSearch,
+    onMessages:openFriendsChats,
     onMember:startChat,
-    onNotifications:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en))),
-    onLanguage:()=>setState(()=>en=!en),
+    onNotifications:openNotifications,
+    onLanguage:toggleLanguage,
     onVip:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en))),
+    onStore:()async{
+      await Navigator.push(context,MaterialPageRoute(builder:(_)=>StoreScreen(english:en)));
+      if(mounted)await loadAll();
+    },
     onRefresh:loadAll,
     onCommunity:openCommunity,
+    onProfile:()=>changeTab(0),
   );
   Widget searchMembers()=>MemberSearchPanel(english:en,onOpenChat:startChat);
-  Widget roomsHub()=>RefreshIndicator(onRefresh:loadAll,child:ListView(padding:const EdgeInsets.only(bottom:18),children:[
-    header(tr('الرومات الصوتية','Voice rooms'),tr('اكتشف الغرف المباشرة وانضم فوراً','Discover live rooms and join')),
-    Padding(padding:const EdgeInsets.symmetric(horizontal:16),child:Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:const LinearGradient(colors:[Color(0xFF54217F),Color(0xFF251044)])),child:Row(children:[const Icon(Icons.graphic_eq_rounded,size:42,color:Color(0xFFFF79D1)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr('صوتك يجمعنا','Your voice brings us together'),style:const TextStyle(fontSize:17,fontWeight:FontWeight.bold)),Text(tr('أنشئ رومك أو ادخل إلى روم مفتوح','Create your room or enter an open room'),style:const TextStyle(color:_muted,fontSize:11))])),FilledButton(onPressed:openRooms,child:Text(tr('دخول','Open')))]))),
-    section(tr('الرومات المتاحة','Available rooms')),
-    if(loading)const Center(child:CircularProgressIndicator()),
-    if(rooms.isEmpty&&!loading)Padding(padding:const EdgeInsets.all(28),child:Text(tr('ماكو رومات معروضة حالياً. أنشئ أول روم!','No rooms are listed yet. Create the first one!'),textAlign:TextAlign.center,style:const TextStyle(color:_muted))),
-    ...rooms.map((r)=>Container(margin:const EdgeInsets.fromLTRB(16,0,16,12),decoration:box(),child:ListTile(contentPadding:const EdgeInsets.all(12),leading:ClipRRect(borderRadius:BorderRadius.circular(14),child:(r['cover_url'] as String?)?.isNotEmpty==true?Image.network(r['cover_url'],width:58,height:58,fit:BoxFit.cover):Container(width:58,height:58,color:_purple.withOpacity(.2),child:const Icon(Icons.graphic_eq,color:Color(0xFFFF79D1),size:30))),title:Text((r['name']??tr('روم صوتي','Voice room')).toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text((r['description']??'').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted,fontSize:11)),trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.circle,size:9,color:Colors.greenAccent),Text('${r['member_count']??0}',style:const TextStyle(color:_muted,fontSize:10))]),onTap:openRooms))),
-  ]));
-  Widget chats()=>ListView(children:[
-    header(tr('المحادثات','Chats'),tr('رسائلك وأعضاء المجتمع','Your messages and community members')),
-    if(loading)const Center(child:CircularProgressIndicator()),
-    if(conversations.isNotEmpty)section(tr('آخر المحادثات','Recent chats')),
-    ...conversations.map((chat){final person=chat['person'] as Map<String,dynamic>?;return ListTile(leading:avatar(person?['avatar_url'] as String?),title:Text((person?['display_name']??'Member').toString()),subtitle:Text((chat['last_message'] as Map?)?['body']?.toString()??tr('ابدأ المحادثة','Start chatting'),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted)),trailing:const Icon(Icons.chevron_right,color:_gold),onTap:()=>openConversation(chat));}),
-    section(tr('أعضاء جدد','Discover members')),
-    if(people.isEmpty&&!loading)Padding(padding:const EdgeInsets.all(30),child:Text(tr('لا يوجد أعضاء آخرون بعد.','No other members yet.'),textAlign:TextAlign.center,style:const TextStyle(color:_muted))),
-    ...people.map((p)=>ListTile(leading:avatar(p['avatar_url'] as String?),title:Text((p['display_name']??'Member').toString()),subtitle:Text('ID: '+(p['user_code']??'').toString(),style:const TextStyle(color:_muted)),trailing:const Icon(Icons.chat_bubble_outline,color:_gold),onTap:()=>startChat(p)))
-  ]);
-  Widget me(String account)=>ListView(children:[
-    header(tr('ملفي الشخصي','My profile'),tr('حسابك وإعداداتك','Your account and settings')),
-    Container(margin:const EdgeInsets.all(18),padding:const EdgeInsets.all(18),decoration:box(),child:Column(children:[
-      ClipRRect(borderRadius:BorderRadius.circular(16),child:profile?['cover_url']!=null?Image.network(profile!['cover_url'],height:92,width:double.infinity,fit:BoxFit.cover):Container(height:56,width:double.infinity,decoration:const BoxDecoration(gradient:LinearGradient(colors:[Color(0xFF55418D),Color(0xFF222B4A)])))),
-      const SizedBox(height:10),avatar(profile?['avatar_url'] as String?,size:82),const SizedBox(height:10),
-      Text(account,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
-      Text('ID: '+(profile?['user_code']??'').toString(),style:const TextStyle(color:_gold)),
-      const SizedBox(height:8),
-      Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-        InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FollowListsScreen(english:en,initialFollowers:true))),child:Padding(padding:const EdgeInsets.all(7),child:Text('$followers ${tr('متابع','followers')}',style:const TextStyle(color:_gold,fontWeight:FontWeight.bold)))),
-        const SizedBox(width:10),
-        InkWell(onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>FollowListsScreen(english:en,initialFollowers:false))),child:Padding(padding:const EdgeInsets.all(7),child:Text('$followingCount ${tr('أتابع','following')}',style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))))
-      ]),
-      if((profile?['bio']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:6),child:Text(profile!['bio'].toString(),textAlign:TextAlign.center)),
-      const SizedBox(height:8),Row(mainAxisAlignment:MainAxisAlignment.center,children:[Chip(label:Text('VIP ${progress['vip_level']??1}')),const SizedBox(width:6),Chip(label:Text('Support Lv.${progress['support_level']??1}'))])
-    ])),
-    actionTile(Icons.edit,tr('تعديل الملف الشخصي','Edit profile'),tr('الصورة الشخصية والاسم والسيرة الذاتية','Profile photo, name and bio'),()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>EditProfileScreen(english:en)));await loadAll();}),
-    Padding(padding:const EdgeInsets.fromLTRB(18,2,18,14),child:GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:3,mainAxisSpacing:10,crossAxisSpacing:10,childAspectRatio:1.02,children:[
-      profileShortcut(Icons.workspace_premium,'VIP',()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en)))),
-      profileShortcut(Icons.favorite_rounded,tr('الدعم','Support'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en,showSupport:true)))),
-      profileShortcut(Icons.inventory_2_rounded,tr('ممتلكاتي','Assets'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AssetsScreen(english:en)))),
-      profileShortcut(Icons.storefront_rounded,tr('المتجر','Store'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AssetsScreen(english:en)))),
-      profileShortcut(Icons.meeting_room_rounded,tr('رومي','My room'),()=>setState(()=>tab=2)),
-      profileShortcut(Icons.notifications_active_outlined,tr('الإشعارات','Alerts'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en)))),
-    ])),
-    Container(margin:const EdgeInsets.fromLTRB(18,0,18,12),padding:const EdgeInsets.all(16),decoration:box(),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Row(children:[const Icon(Icons.workspace_premium,color:_gold),const SizedBox(width:8),Text('VIP ${progress['vip_level']??1}',style:const TextStyle(fontWeight:FontWeight.bold)),const Spacer(),Text('${progress['vip_points']??0} pts',style:const TextStyle(color:_gold,fontSize:11))]),
-      const SizedBox(height:8),LinearProgressIndicator(value:((progress['vip_points']??0) as num).toDouble()%10000/10000,color:_gold,backgroundColor:_muted.withOpacity(.2)),
-      const SizedBox(height:12),
-      Row(children:[const Icon(Icons.favorite,color:Colors.pinkAccent),const SizedBox(width:8),Text(tr('مستوى الدعم','Support level')+' ${progress['support_level']??1}',style:const TextStyle(fontWeight:FontWeight.bold)),const Spacer(),Text('${progress['support_points']??0} 💎',style:const TextStyle(color:_gold,fontSize:11))])
-    ])),
-    actionTile(Icons.workspace_premium,'VIP',tr('اشتراك شهري 4.99 دولار ومستويات VIP','Monthly \$4.99 subscription and VIP levels'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en)))),
-    actionTile(Icons.favorite,tr('مستوى الدعم','Support level'),tr('مستويات من 1 إلى 100 حسب الهدايا المرسلة','Levels 1–100 based on gifts sent'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en,showSupport:true)))),
+  Widget me(String account)=>ProfileScreen(
+    english:en,accountName:account,profile:profile??const <String,dynamic>{},
+    progress:progress,followers:followers,following:followingCount,role:role,
+    onEdit:()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>EditProfileScreen(english:en)));if(mounted)await loadAll();},
+    onAssets:()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>AssetsScreen(english:en)));if(mounted)await loadAll();},
+    onSupport:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en,showSupport:true))),
+    onVip:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:en))),
+    onNotifications:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en))),
+    onSettings:()async{final lang=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>SettingsScreen(english:en)));if(lang!=null&&mounted){setState(()=>en=lang);await loadAll();}},
+    onAdmin:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminScreen(english:en,role:role))),
+  );
 
-    actionTile(Icons.inventory_2,tr('ممتلكاتي','My Assets'),tr('الهدايا والأرصدة وسجل العمليات','Gifts, balance and transactions'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AssetsScreen(english:en)))),
-    actionTile(Icons.account_balance_wallet,tr('الشحن','Top Up'),tr('شحن رصيد العملات','Top up coins'),()=>notice(tr('الشحن المالي يحتاج ربط بوابة دفع.','Top-up requires a payment provider.'))),
-    actionTile(Icons.settings,tr('الإعدادات','Settings'),tr('الوضع الداكن والفاتح واللغة','Dark/light mode and language'),()async{final lang=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>SettingsScreen(english:en)));if(lang!=null&&mounted)setState(()=>en=lang);}),
-    
-    actionTile(Icons.card_giftcard,tr('دعوة الأصدقاء','Invite Friends'),tr('شارك ألفريدو مع أصدقائك','Share Alfredo with friends'),()=>notice(tr('ميزة الدعوات قيد التجهيز.','Invites are being built.'))),
-    if(role=='support'||role=='admin'||role=='super_admin') actionTile(Icons.admin_panel_settings,tr('لوحة الإدارة','Admin panel'),tr('إدارة الأعضاء والبلاغات والصلاحيات','Manage members, reports and roles'),()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminScreen(english:en,role:role)))),
-  ]);
-  Widget section(String s)=>Padding(padding:const EdgeInsets.all(18),child:Text(s,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17)));
-  Widget avatar(String? url,{double size=52})=>ClipRRect(borderRadius:BorderRadius.circular(50),child:url!=null&&url.isNotEmpty?Image.network(url,width:size,height:size,fit:BoxFit.cover,errorBuilder:(_,__,___)=>CircleAvatar(radius:size/2,child:const Icon(Icons.person))):CircleAvatar(radius:size/2,backgroundColor:_purple.withOpacity(.2),child:const Icon(Icons.person,color:_gold)));
-  BoxDecoration box()=>BoxDecoration(color:Theme.of(context).brightness==Brightness.light?Colors.white:_panel,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).brightness==Brightness.light?const Color(0xFFE3DDF0):const Color(0xFF30334A)));
-  Widget profileShortcut(IconData icon,String label,VoidCallback tap)=>Material(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),child:InkWell(borderRadius:BorderRadius.circular(18),onTap:tap,child:Container(decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),border:Border.all(color:_purple.withOpacity(.20))),padding:const EdgeInsets.all(10),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Container(width:38,height:38,decoration:BoxDecoration(shape:BoxShape.circle,color:_purple.withOpacity(.16)),child:Icon(icon,color:_gold,size:21)),const SizedBox(height:8),Text(label,textAlign:TextAlign.center,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w600))]))));
-  Widget actionTile(IconData icon,String title,String sub,VoidCallback tap)=>Container(margin:const EdgeInsets.fromLTRB(18,0,18,10),decoration:box(),child:ListTile(leading:Icon(icon,color:_gold),title:Text(title),subtitle:Text(sub,style:const TextStyle(color:_muted,fontSize:11)),trailing:const Icon(Icons.chevron_right),onTap:tap));
+}
+
+class FriendsHubScreen extends StatefulWidget {
+  const FriendsHubScreen({super.key,required this.english,required this.initialTab,required this.conversations,required this.onOpenConversation,required this.onChanged});
+  final bool english;
+  final int initialTab;
+  final List<Map<String,dynamic>> conversations;
+  final Future<void> Function(Map<String,dynamic>) onOpenConversation;
+  final Future<void> Function() onChanged;
+  @override State<FriendsHubScreen> createState()=>_FriendsHubScreenState();
+}
+class _FriendsHubScreenState extends State<FriendsHubScreen>{
+  int tab=0;
+  bool loading=true;
+  List<Map<String,dynamic>> requests=[];
+  String tr(String a,String b)=>widget.english?b:a;
+  @override void initState(){super.initState();tab=widget.initialTab;load();}
+  Future<void> load()async{
+    setState(()=>loading=true);
+    try{final rows=await AppDataService.instance.fetchIncomingMessageRequests();if(mounted)setState(()=>requests=rows);}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+    finally{if(mounted)setState(()=>loading=false);}
+  }
+  Future<void> respond(Map<String,dynamic> request,bool accept)async{
+    try{
+      await AppDataService.instance.respondMessageRequest(request['id'].toString(),accept:accept);
+      await widget.onChanged();
+      await load();
+      if(accept){
+        final sender=request['sender'] as Map<String,dynamic>?;
+        final senderId=sender?['user_id']?.toString();
+        final chats=await AppDataService.instance.fetchConversations();
+        for(final chat in chats){
+          final person=chat['person'] as Map<String,dynamic>?;
+          if(person?['user_id']?.toString()==senderId){if(mounted)await widget.onOpenConversation(chat);break;}
+        }
+      }
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+  }
+  @override Widget build(BuildContext context)=>Directionality(
+    textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
+    child:Scaffold(
+      backgroundColor:const Color(0xFF090316),
+      appBar:AppBar(
+        backgroundColor:const Color(0xFF130629),
+        foregroundColor:Colors.white,
+        elevation:0,
+        title:Text(tr('الأعضاء والأصدقاء','Members & Friends'),style:const TextStyle(fontWeight:FontWeight.w900)),
+        actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AgencyCenterScreen(english:widget.english))),icon:const Icon(Icons.business_center_rounded,color:_gold),tooltip:tr('الوكالات','Agencies')),IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded,color:_gold))],
+      ),
+      body:Container(
+        decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF2E1065),Color(0xFF130629),Color(0xFF090316)],stops:[0,.42,1])),
+        child:Column(children:[
+          Padding(padding:const EdgeInsets.fromLTRB(14,14,14,12),child:Container(
+            padding:const EdgeInsets.all(5),
+            decoration:BoxDecoration(color:const Color(0xD9090316),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x887C3AED)),boxShadow:[BoxShadow(color:_purple.withOpacity(.18),blurRadius:16)]),
+            child:Row(children:[
+              Expanded(child:_friendsTab(tr('الطلبات','Requests')+' ${requests.length}',tab==0,()=>setState(()=>tab=0))),
+              Expanded(child:_friendsTab(tr('الأصدقاء','Friends')+' ${widget.conversations.length}',tab==1,()=>setState(()=>tab=1))),
+            ]),
+          )),
+          Expanded(child:loading
+            ?const Center(child:CircularProgressIndicator(color:_gold))
+            :tab==0
+              ?requests.isEmpty
+                ?Center(child:Text(tr('ما عندك طلبات حالياً.','No requests right now.'),style:const TextStyle(color:Colors.white70)))
+                :ListView.separated(
+                  padding:const EdgeInsets.fromLTRB(14,0,14,20),itemCount:requests.length,separatorBuilder:(_,__)=>const SizedBox(height:10),
+                  itemBuilder:(context,index){
+                    final r=requests[index];final p=r['sender'] as Map<String,dynamic>?;
+                    final avatarUrl=p?['avatar_url']?.toString();
+                    return Container(
+                      padding:const EdgeInsets.all(14),
+                      decoration:BoxDecoration(
+                        gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xE6291252),Color(0xF20D061B)]),
+                        borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0x887C3AED),width:1.1),
+                        boxShadow:[BoxShadow(color:_purple.withOpacity(.18),blurRadius:14)],
+                      ),
+                      child:Column(children:[
+                        Row(children:[
+                          Container(padding:const EdgeInsets.all(2),decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)])),child:CircleAvatar(radius:24,backgroundColor:const Color(0xFF170A2E),backgroundImage:avatarUrl!=null&&avatarUrl.isNotEmpty?NetworkImage(avatarUrl):null,child:avatarUrl==null||avatarUrl.isEmpty?const Icon(Icons.person,color:Colors.white):null)),
+                          const SizedBox(width:11),
+                          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                            Text((p?['display_name']??'Member').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:14)),
+                            Text('ID: ${p?['user_code']??''}',style:const TextStyle(color:Color(0xFFD8B4FE),fontSize:10)),
+                          ])),
+                          const Icon(Icons.person_add_alt_1_rounded,color:_gold),
+                        ]),
+                        if((r['message']??'').toString().trim().isNotEmpty)Padding(padding:const EdgeInsets.symmetric(vertical:12),child:Align(alignment:AlignmentDirectional.centerStart,child:Text(r['message'].toString(),style:const TextStyle(color:Colors.white70)))),
+                        Row(children:[
+                          Expanded(child:OutlinedButton(
+                            style:OutlinedButton.styleFrom(foregroundColor:const Color(0xFFD8B4FE),side:const BorderSide(color:_purple),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13))),
+                            onPressed:()=>respond(r,false),child:Text(tr('رفض','Decline')),
+                          )),
+                          const SizedBox(width:9),
+                          Expanded(child:FilledButton(
+                            style:FilledButton.styleFrom(backgroundColor:const Color(0xFFF59E0B),foregroundColor:const Color(0xFF24160A),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(13))),
+                            onPressed:()=>respond(r,true),child:Text(tr('قبول وفتح الخاص','Accept & chat'),style:const TextStyle(fontWeight:FontWeight.w900)),
+                          )),
+                        ]),
+                      ]),
+                    );
+                  },
+                )
+              :widget.conversations.isEmpty
+                ?Center(child:Text(tr('ما عندك محادثات بعد.','No conversations yet.'),style:const TextStyle(color:Colors.white70)))
+                :ListView.separated(
+                  padding:const EdgeInsets.fromLTRB(14,0,14,20),itemCount:widget.conversations.length,separatorBuilder:(_,__)=>const SizedBox(height:9),
+                  itemBuilder:(context,index){
+                    final chat=widget.conversations[index];final p=chat['person'] as Map<String,dynamic>?;
+                    final avatarUrl=p?['avatar_url']?.toString();
+                    return Material(color:Colors.transparent,child:InkWell(
+                      borderRadius:BorderRadius.circular(18),onTap:()=>widget.onOpenConversation(chat),
+                      child:Container(
+                        padding:const EdgeInsets.all(12),
+                        decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x777C3AED)),boxShadow:[BoxShadow(color:_purple.withOpacity(.12),blurRadius:12)]),
+                        child:Row(children:[
+                          Container(padding:const EdgeInsets.all(2),decoration:const BoxDecoration(shape:BoxShape.circle,gradient:LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)])),child:CircleAvatar(radius:23,backgroundColor:const Color(0xFF170A2E),backgroundImage:avatarUrl!=null&&avatarUrl.isNotEmpty?NetworkImage(avatarUrl):null,child:avatarUrl==null||avatarUrl.isEmpty?const Icon(Icons.person,color:Colors.white):null)),
+                          const SizedBox(width:11),
+                          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                            Text((p?['display_name']??'Member').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+                            const SizedBox(height:3),
+                            Text((chat['last_message'] as Map?)?['body']?.toString()??tr('ابدأ المحادثة','Start chatting'),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Color(0xFFB9A8D4),fontSize:11)),
+                          ])),
+                          const Icon(Icons.chevron_right_rounded,color:_gold),
+                        ]),
+                      ),
+                    ));
+                  },
+                ),
+          ),
+        ]),
+      ),
+    ),
+  );
+  Widget _friendsTab(String label,bool selected,VoidCallback onTap)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(14),child:AnimatedContainer(
+    duration:const Duration(milliseconds:180),padding:const EdgeInsets.symmetric(vertical:11,horizontal:8),
+    decoration:BoxDecoration(
+      gradient:selected?const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFFFFE79A),Color(0xFFF59E0B),Color(0xFFD97706)]):null,
+      color:selected?null:Colors.transparent,borderRadius:BorderRadius.circular(14),
+      boxShadow:selected?[BoxShadow(color:const Color(0xFFF59E0B).withOpacity(.22),blurRadius:12)]:const [],
+    ),
+    child:Text(label,textAlign:TextAlign.center,style:TextStyle(color:selected?const Color(0xFF24160A):Colors.white70,fontWeight:FontWeight.w900,fontSize:12)),
+  ));
+}
+
+class GamesHubScreen extends StatelessWidget {
+  const GamesHubScreen({super.key,required this.english});
+  final bool english;
+  @override Widget build(BuildContext context)=>Directionality(
+    textDirection:english?TextDirection.ltr:TextDirection.rtl,
+    child:Scaffold(
+      appBar:AppBar(title:Text(english?'Games':'الألعاب')),
+      body:ListView(padding:const EdgeInsets.all(16),children:[
+        Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF39205F),Color(0xFF17364D)])),child:Row(children:[
+          const Icon(Icons.sports_esports_rounded,color:_gold,size:40),const SizedBox(width:12),
+          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(english?'Play together':'العبوا سوا',style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900)),
+            Text(english?'Room games and social challenges':'ألعاب جماعية وتحديات داخل الرومات',style:const TextStyle(color:Colors.white70,fontSize:11)),
+          ])),
+        ])),
+        const SizedBox(height:16),
+        _gameCard(context,Icons.casino_rounded,english?'Dice room':'النرد',english?'A quick room dice game':'لعبة نرد سريعة داخل الروم'),
+        _gameCard(context,Icons.quiz_rounded,english?'Quick questions':'تحدي الأسئلة',english?'Fun questions for room members':'أسئلة خفيفة لأعضاء الروم'),
+        _gameCard(context,Icons.extension_rounded,english?'Party games':'ألعاب جماعية',english?'Social games for friends':'ألعاب اجتماعية للأصدقاء'),
+        const SizedBox(height:8),
+        Text(english?'Game modes will be enabled as each game is connected.':'راح نفعل الألعاب تباعاً بعد ربط كل لعبة بوظيفتها.',textAlign:TextAlign.center,style:TextStyle(color:Theme.of(context).colorScheme.onSurface.withOpacity(.55),fontSize:11)),
+      ]),
+    ),
+  );
+  Widget _gameCard(BuildContext context,IconData icon,String title,String subtitle)=>Container(
+    margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(14),
+    decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.45))),
+    child:Row(children:[
+      Container(width:44,height:44,decoration:BoxDecoration(shape:BoxShape.circle,color:Theme.of(context).colorScheme.primary.withOpacity(.14)),child:Icon(icon,color:_gold)),
+      const SizedBox(width:12),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(title,style:const TextStyle(fontWeight:FontWeight.bold)),
+        Text(subtitle,style:TextStyle(color:Theme.of(context).colorScheme.onSurface.withOpacity(.55),fontSize:10)),
+      ])),
+      Text(english?'Coming soon':'قريباً',style:const TextStyle(color:Color(0xFFFFB85C),fontSize:10,fontWeight:FontWeight.bold)),
+    ]),
+  );
+}
+
+class GlobalSearchScreen extends StatelessWidget {
+  const GlobalSearchScreen({super.key,required this.english,required this.rooms,required this.onOpenChat,required this.onOpenRoom});
+  final bool english;
+  final List<Map<String,dynamic>> rooms;
+  final Future<void> Function(Map<String,dynamic>) onOpenChat,onOpenRoom;
+  String tr(String a,String b)=>english?b:a;
+  @override Widget build(BuildContext context)=>Directionality(
+    textDirection:english?TextDirection.ltr:TextDirection.rtl,
+    child:DefaultTabController(length:2,child:Scaffold(
+      appBar:AppBar(
+        title:Text(tr('البحث','Search')),
+        bottom:TabBar(tabs:[
+          Tab(icon:const Icon(Icons.person_search_rounded),text:tr('الأعضاء بالـ ID','Members by ID')),
+          Tab(icon:const Icon(Icons.meeting_room_rounded),text:tr('الرومات','Rooms')),
+        ]),
+      ),
+      body:TabBarView(children:[
+        MemberSearchPanel(english:english,onOpenChat:onOpenChat),
+        _RoomSearchPanel(english:english,rooms:rooms,onOpenRoom:onOpenRoom),
+      ]),
+    )),
+  );
+}
+
+class _RoomSearchPanel extends StatefulWidget {
+  const _RoomSearchPanel({required this.english,required this.rooms,required this.onOpenRoom});
+  final bool english;
+  final List<Map<String,dynamic>> rooms;
+  final Future<void> Function(Map<String,dynamic>) onOpenRoom;
+  @override State<_RoomSearchPanel> createState()=>_RoomSearchPanelState();
+}
+class _RoomSearchPanelState extends State<_RoomSearchPanel>{
+  final controller=TextEditingController();
+  String query='';
+  String tr(String a,String b)=>widget.english?b:a;
+  @override void dispose(){controller.dispose();super.dispose();}
+  @override Widget build(BuildContext context){
+    final q=query.trim().toLowerCase();
+    final results=widget.rooms.where((r)=>q.isEmpty||
+      r['name'].toString().toLowerCase().contains(q)||
+      r['id'].toString().toLowerCase().contains(q)).toList();
+    return Column(children:[
+      Padding(padding:const EdgeInsets.all(14),child:TextField(
+        controller:controller,onChanged:(v)=>setState(()=>query=v),
+        decoration:InputDecoration(prefixIcon:const Icon(Icons.search_rounded),hintText:tr('اسم الروم أو ID الروم','Room name or room ID')),
+      )),
+      Expanded(child:results.isEmpty?Center(child:Text(tr('ما لقينا رومات مطابقة.','No matching rooms found.'))):ListView.separated(
+        padding:const EdgeInsets.fromLTRB(14,0,14,18),itemCount:results.length,separatorBuilder:(_,__)=>const SizedBox(height:8),
+        itemBuilder:(context,index){
+          final room=results[index];
+          final cover=room['cover_url']?.toString();
+          return Container(decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(16),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.4))),child:ListTile(
+            leading:ClipRRect(borderRadius:BorderRadius.circular(10),child:cover!=null&&cover.isNotEmpty?Image.network(cover,width:48,height:48,fit:BoxFit.cover):Container(width:48,height:48,color:_purple.withOpacity(.18),child:const Icon(Icons.graphic_eq_rounded,color:_gold))),
+            title:Text(room['name'].toString(),maxLines:1,overflow:TextOverflow.ellipsis),
+            subtitle:Text('ID: ${room['id']}',maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:9,color:_muted)),
+            trailing:IconButton(onPressed:()=>widget.onOpenRoom(room),icon:const Icon(Icons.arrow_forward_rounded,color:_gold)),
+          ));
+        },
+      )),
+    ]);
+  }
 }
 
 class MemberSearchPanel extends StatefulWidget {
@@ -250,7 +669,7 @@ class _MemberSearchPanelState extends State<MemberSearchPanel> {
     if(result!=null)Container(margin:const EdgeInsets.only(top:22),padding:const EdgeInsets.all(18),decoration:BoxDecoration(borderRadius:BorderRadius.circular(24),gradient:const LinearGradient(colors:[Color(0xFF49206D),Color(0xFF211039)]),border:Border.all(color:_purple.withOpacity(.45))),child:Column(children:[
       CircleAvatar(radius:43,backgroundColor:_purple.withOpacity(.25),backgroundImage:(result!['avatar_url'] as String?)?.isNotEmpty==true?NetworkImage(result!['avatar_url']):null,child:(result!['avatar_url'] as String?)?.isNotEmpty==true?null:const Icon(Icons.person,size:42,color:Colors.white)),
       const SizedBox(height:12),Text((result!['display_name']??'Member').toString(),style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),const SizedBox(height:4),
-      Text('ID: ${result!['user_code']}',textDirection:TextDirection.ltr,style:const TextStyle(color:Color(0xFFFFD36E))),
+      Text('ID: ${result!['user_code']}',textDirection:TextDirection.ltr,style:const TextStyle(color:_gold)),
       if((result!['bio']??'').toString().isNotEmpty)Padding(padding:const EdgeInsets.only(top:8),child:Text(result!['bio'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:_muted))),
       const SizedBox(height:12),
       Row(mainAxisAlignment:MainAxisAlignment.center,children:[const Icon(Icons.people_alt_outlined,color:_gold,size:17),const SizedBox(width:5),Text('$followerCount ${tr('متابع','followers')}',style:const TextStyle(color:_muted,fontSize:12))]),
@@ -277,8 +696,53 @@ class _ChatScreenState extends State<ChatScreen>{
     final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('حظر هذا العضو؟','Block this member?')),content:Text(tr('لن يتمكن أي منكما من بدء مراسلة جديدة.','Neither of you will be able to start a new chat.')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حظر','Block')))]));
     if(ok==true){try{await data.blockMember(widget.person['user_id'].toString());if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم حظر العضو.','Member blocked.'))));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
   }
-  Future<void> reportUser()async{final c=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('الإبلاغ عن العضو','Report member')),content:TextField(controller:c,maxLines:3,decoration:InputDecoration(hintText:tr('اكتب سبب البلاغ','Describe the issue'))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إرسال','Submit')))]));if(ok==true&&c.text.trim().length>=3){try{await Supabase.instance.client.from('user_reports').insert({'reporter_id':data.userId,'target_user_id':widget.person['user_id'],'reason':c.text.trim()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم إرسال البلاغ.','Report submitted.'))));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}c.dispose();}
-  Future<void> send()async{if(input.text.trim().isEmpty||sending)return;final text=input.text;input.clear();setState(()=>sending=true);try{await data.sendMessage(widget.conversationId,text);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>sending=false);}}
+  Future<void> reportUser()async{
+    final c=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      backgroundColor:_panel,title:Text(tr('الإبلاغ عن العضو','Report member')),
+      content:TextField(controller:c,maxLines:3,decoration:InputDecoration(hintText:tr('اكتب سبب البلاغ','Describe the issue'))),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إرسال','Submit')))],
+    ));
+    if(ok==true){
+      if(c.text.trim().length<3){
+        if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('اكتب سبباً واضحاً للبلاغ.','Please provide a clear report reason.'))));
+      }else{
+        try{
+          await Supabase.instance.client.from('user_reports').insert({'reporter_id':data.userId,'target_user_id':widget.person['user_id'],'reason':c.text.trim()});
+          if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم إرسال البلاغ.','Report submitted.'))));
+        }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+      }
+    }
+    c.dispose();
+  }
+  Future<void> send()async{
+    final text=input.text.trim();
+    if(text.isEmpty||sending)return;
+    input.clear();
+    setState(()=>sending=true);
+    try{
+      await data.sendMessage(widget.conversationId,text);
+    }catch(e){
+      if(mounted){
+        input.text=text;
+        input.selection=TextSelection.collapsed(offset:text.length);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر إرسال الرسالة. احتفظت بالنص حتى تعيد المحاولة.','Message failed to send. Your text has been restored so you can retry.'))));
+      }
+      debugPrint('Chat message send failed: $e');
+    }finally{if(mounted)setState(()=>sending=false);}
+  }
+  Future<void> respondAgencyInvitation(String invitationId,bool accept)async{
+    try{
+      await Supabase.instance.client.rpc('respond_agency_team_invitation',params:{
+        'p_invitation_id':invitationId,'p_accept':accept,
+      });
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(
+        accept?tr('تم قبول دعوة رتبة الوكالة.','Agency rank invitation accepted.'):tr('تم رفض الدعوة.','Invitation declined.')
+      )));
+    }catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));
+    }
+  }
   @override Widget build(BuildContext context){
     final uid=Supabase.instance.client.auth.currentUser!.id;
     return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text((widget.person['display_name']??'Member').toString()),actions:[IconButton(onPressed:blockUser,tooltip:tr('حظر','Block'),icon:const Icon(Icons.block,color:_gold)),IconButton(onPressed:reportUser,tooltip:tr('إبلاغ','Report'),icon:const Icon(Icons.flag_outlined,color:_gold))]),body:Column(children:[
@@ -287,7 +751,46 @@ class _ChatScreenState extends State<ChatScreen>{
         if(!snapshot.hasData)return const Center(child:CircularProgressIndicator());
         final messages=snapshot.data!;
         if(messages.isEmpty)return Center(child:Text(tr('ابدأ المحادثة برسالة لطيفة.','Start the conversation with a friendly message.'),style:const TextStyle(color:_muted)));
-        return ListView.builder(reverse:false,padding:const EdgeInsets.all(14),itemCount:messages.length,itemBuilder:(context,index){final m=messages[index];final mine=m['sender_id']==uid;return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(margin:const EdgeInsets.symmetric(vertical:4),padding:const EdgeInsets.all(12),constraints:const BoxConstraints(maxWidth:300),decoration:BoxDecoration(color:mine?_purple.withOpacity(.28):_panel,borderRadius:BorderRadius.circular(15)),child:Text(m['body']??'')));});
+        return ListView.builder(reverse:false,padding:const EdgeInsets.all(14),itemCount:messages.length,itemBuilder:(context,index){
+          final m=messages[index];
+          final mine=m['sender_id']==uid;
+          final metadata=m['metadata'] is Map?Map<String,dynamic>.from(m['metadata'] as Map):<String,dynamic>{};
+          final isAgencyInvite=m['message_type']=='agency_team_invitation';
+          final inviteStatus=(metadata['status']??'pending').toString();
+          final invitationId=metadata['agency_invitation_id']?.toString();
+          final invitedRole=(metadata['role']??'moderator').toString();
+          return Align(
+            alignment:mine?Alignment.centerRight:Alignment.centerLeft,
+            child:Container(
+              margin:const EdgeInsets.symmetric(vertical:4),
+              padding:const EdgeInsets.all(12),
+              constraints:const BoxConstraints(maxWidth:320),
+              decoration:BoxDecoration(color:mine?_purple.withOpacity(.28):_panel,borderRadius:BorderRadius.circular(15)),
+              child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
+                Text((m['body']??'').toString(),style:const TextStyle(color:Colors.white)),
+                if(isAgencyInvite)...[
+                  const SizedBox(height:8),
+                  Text(tr('الرتبة: ','Rank: ')+(invitedRole=='assistant'?tr('مساعد','Assistant'):tr('مشرف','Moderator')),
+                    style:const TextStyle(color:_gold,fontWeight:FontWeight.bold,fontSize:12)),
+                  if(inviteStatus=='pending'&&!mine&&invitationId!=null)
+                    Row(mainAxisSize:MainAxisSize.min,children:[
+                      TextButton(onPressed:()=>respondAgencyInvitation(invitationId,false),child:Text(tr('رفض','Decline'),style:const TextStyle(color:Colors.redAccent))),
+                      const SizedBox(width:6),
+                      FilledButton(onPressed:()=>respondAgencyInvitation(invitationId,true),style:FilledButton.styleFrom(backgroundColor:_purple),child:Text(tr('قبول الدعوة','Accept'))),
+                    ])
+                  else
+                    Text(
+                      inviteStatus=='accepted'?tr('تم قبول الدعوة','Invitation accepted'):
+                      inviteStatus=='rejected'?tr('تم رفض الدعوة','Invitation declined'):
+                      inviteStatus=='cancelled'?tr('تم إلغاء الدعوة','Invitation cancelled'):
+                      tr('بانتظار رد العضو','Awaiting member response'),
+                      style:const TextStyle(color:_muted,fontSize:11),
+                    ),
+                ],
+              ]),
+            ),
+          );
+        });
       })),
       SafeArea(top:false,child:Padding(padding:const EdgeInsets.all(12),child:Row(children:[Expanded(child:TextField(controller:input,minLines:1,maxLines:4,decoration:InputDecoration(hintText:tr('اكتب رسالة...','Write a message...'),filled:true,fillColor:_panel,border:OutlineInputBorder(borderRadius:BorderRadius.circular(18),borderSide:BorderSide.none)))),const SizedBox(width:8),IconButton.filled(onPressed:sending?null:send,icon:const Icon(Icons.send),style:IconButton.styleFrom(backgroundColor:_purple))])))
     ])));
@@ -300,33 +803,447 @@ class AdminScreen extends StatefulWidget{
  @override State<AdminScreen> createState()=>_AdminScreenState();
 }
 class _AdminScreenState extends State<AdminScreen>{
- List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],restrictions=[];bool loading=true;
+ List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[],auditLogs=[],appSettings=[],announcements=[],permissionRows=[],communityPosts=[],communityComments=[],agencyApplications=[],agencyAdReports=[];Map<String,dynamic> myPermissions={};int agencyAdPrice=100;bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
+ bool canPermission(String key)=>widget.role=='super_admin'||(widget.role=='admin'&&myPermissions[key]==true);
  @override void initState(){super.initState();load();}
  Future<void> load()async{
   setState(()=>loading=true);
   try{
    final db=Supabase.instance.client;
-   final rows=await db.rpc('admin_list_members');
-   final r=await db.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100);
-   final rs=await db.from('rooms').select('id,name,owner_id,status,mic_count').order('created_at',ascending:false).limit(100);
-   final gs=await db.from('gifts').select('id,name,coin_price,is_active').order('sort_order');
-   final bans=await db.from('user_restrictions').select('user_id,status,reason,expires_at');
-   if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);restrictions=List<Map<String,dynamic>>.from(bans);});
+   final permissionMap=Map<String,dynamic>.from(await db.rpc('get_my_admin_permissions') as Map);
+   final allowed=(String key)=>widget.role=='super_admin'||(widget.role=='admin'&&permissionMap[key]!=false);
+   final matrix=widget.role=='super_admin'?List<Map<String,dynamic>>.from(await db.rpc('admin_list_permission_assignments')):<Map<String,dynamic>>[];
+   final rows=(allowed('members_manage')||widget.role=='support')?await db.rpc('admin_list_members'):<Map<String,dynamic>>[];
+   final r=(allowed('reports_manage')||widget.role=='support')?await db.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
+   final rs=allowed('rooms_manage')?await db.from('rooms').select('id,room_code,name,description,owner_id,status,mic_count,is_public').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
+   final gs=allowed('gifts_manage')?await db.from('gifts').select('id,name,coin_price,is_active,is_seasonal,starts_at,ends_at,rarity,animation_key').order('sort_order'):<Map<String,dynamic>>[];
+   final si=allowed('store_manage')?await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price,is_active,sort_order,description,description_en,rarity,animation_key,is_limited,starts_at,ends_at,stock_limit,stock_sold,campaign_key').order('sort_order'):<Map<String,dynamic>>[];
+   final bans=(allowed('members_manage')||widget.role=='support')?await db.from('user_restrictions').select('user_id,status,reason,expires_at'):<Map<String,dynamic>>[];
+   final cr=allowed('payments_review')?await db.from('coin_payment_requests').select('id,user_id,package_code,price_usd,coin_amount,proof_path,transfer_reference,status,review_note,created_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
+   final pm=allowed('payments_review')?await db.from('coin_payment_methods').select('id,method_name,instructions,account_label,account_value,is_active,sort_order').order('sort_order'):<Map<String,dynamic>>[];
+   final al=allowed('audit_view')?await db.from('admin_audit_logs').select('id,actor_id,action_key,entity_type,entity_id,reason,created_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
+   final aps=allowed('app_settings_manage')?await db.from('app_settings').select('key,value,updated_at,updated_by').order('key'):<Map<String,dynamic>>[];
+   final ans=allowed('announcements_manage')?await db.from('admin_announcements').select('id,title,body,severity,is_published,starts_at,ends_at,created_at,updated_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
+   final cp=allowed('content_manage')?await db.from('posts').select('id,author_id,body,is_hidden,is_pinned,moderation_reason,created_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
+   final cc=allowed('content_manage')?await db.from('post_comments').select('id,post_id,author_id,body,is_hidden,moderation_reason,created_at').order('created_at',ascending:false).limit(150):<Map<String,dynamic>>[];
+   final aa=allowed('agencies_manage')?await db.from('agency_applications').select('id,applicant_id,agency_name,phone_e164,id_document_path,status,review_note,created_at').eq('status','pending').order('created_at',ascending:false):<Map<String,dynamic>>[];
+    final adPriceValue=allowed('agencies_manage')?await db.rpc('get_agency_ad_price'):100;
+    final loadedAgencyAdPrice=num.tryParse(adPriceValue.toString())?.toInt()??100;
+   final adr=allowed('agencies_manage')?List<Map<String,dynamic>>.from(await db.from('agency_ad_reports').select('id,ad_id,reporter_id,reason,status,created_at').order('created_at',ascending:false).limit(100)):<Map<String,dynamic>>[];
+    final adIds=adr.map((x)=>x['ad_id'].toString()).toSet().toList();
+    final adRows=adIds.isEmpty?<Map<String,dynamic>>[]:List<Map<String,dynamic>>.from(await db.from('agency_ads').select('id,body,advertiser_id,status,coins_charged').inFilter('id',adIds));
+    final adById={for(final ad in adRows)ad['id'].toString():ad};
+    final adPeopleIds=<String>{...adr.map((x)=>x['reporter_id'].toString()),...adRows.map((x)=>x['advertiser_id'].toString())}.where((x)=>x.isNotEmpty).toList();
+    Map<String,dynamic> adPeopleById={};
+    if(adPeopleIds.isNotEmpty){final people=await db.from('member_directory').select('user_id,display_name,user_code').inFilter('user_id',adPeopleIds);adPeopleById={for(final p in people)p['user_id'].toString():p};}
+    for(final report in adr){report['ad']=adById[report['ad_id'].toString()];report['reporter']=adPeopleById[report['reporter_id'].toString()];report['advertiser']=adPeopleById[report['ad']?['advertiser_id']?.toString()];}
+    final agencyIds=<String>{...aa.map((x)=>x['applicant_id'].toString())}.where((x)=>x.isNotEmpty).toList();
+   if(agencyIds.isNotEmpty){final people=await db.from('member_directory').select('user_id,display_name,user_code').inFilter('user_id',agencyIds);final byId={for(final p in people)p['user_id'].toString():p};for(final x in aa){x['applicant']=byId[x['applicant_id'].toString()];}}
+   final authorIds=<String>{...cp.map((x)=>x['author_id'].toString()),...cc.map((x)=>x['author_id'].toString())}.where((x)=>x.isNotEmpty).toList();
+   if(authorIds.isNotEmpty){final people=await db.from('member_directory').select('user_id,display_name,user_code').inFilter('user_id',authorIds);final byId={for(final p in people)p['user_id'].toString():p};for(final x in cp){x['author']=byId[x['author_id'].toString()];}for(final x in cc){x['author']=byId[x['author_id'].toString()];}}
+   if(mounted)setState((){myPermissions=permissionMap;permissionRows=matrix;members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);auditLogs=List<Map<String,dynamic>>.from(al);appSettings=List<Map<String,dynamic>>.from(aps);announcements=List<Map<String,dynamic>>.from(ans);communityPosts=List<Map<String,dynamic>>.from(cp);communityComments=List<Map<String,dynamic>>.from(cc);agencyApplications=List<Map<String,dynamic>>.from(aa);agencyAdPrice=loadedAgencyAdPrice;agencyAdReports=adr;});
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
   finally{if(mounted)setState(()=>loading=false);}
  }
+ Future<void> reviewAgencyApplication(Map<String,dynamic> row,bool approve)async{
+  final note=TextEditingController();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(approve?tr('الموافقة على الوكالة','Approve agency'):tr('رفض طلب الوكالة','Reject agency')),content:Column(mainAxisSize:MainAxisSize.min,children:[
+   Text((row['agency_name']??'').toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold)),
+   Text((row['phone_e164']??'').toString(),style:const TextStyle(color:_muted)),
+   TextField(controller:note,maxLength:500,maxLines:2,decoration:InputDecoration(labelText:approve?tr('ملاحظة (اختيارية)','Note (optional)'):tr('سبب الرفض (إلزامي)','Rejection reason (required)'))),
+  ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تأكيد','Confirm')))]));
+  if(ok==true){try{if(!approve&&note.text.trim().length<3)throw ArgumentError(tr('اكتب سبب الرفض.','Enter a rejection reason.'));await Supabase.instance.client.rpc('review_agency_application',params:{'p_application_id':row['id'],'p_approve':approve,'p_review_note':note.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  note.dispose();
+ }
+ Future<void> editAgencyAdPrice()async{
+   final controller=TextEditingController(text:agencyAdPrice.toString());
+   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    backgroundColor:_panel,
+    title:Text(tr('سعر إعلان الوكالة','Agency ad price')),
+    content:TextField(controller:controller,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('السعر بالعملات','Price in coins'))),
+    actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))],
+   ));
+   if(ok==true){
+    final amount=int.tryParse(controller.text.trim());
+    if(amount==null||amount<0||amount>100000000){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('أدخل سعراً صحيحاً.','Enter a valid price.'))));
+    }else{
+      try{await Supabase.instance.client.rpc('set_agency_ad_price',params:{'p_amount':amount});await load();}
+      catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+    }
+   }
+   controller.dispose();
+  }
+
+  Future<void> previewAgencyIdentity(Map<String,dynamic> row)async{
+  try{final url=await Supabase.instance.client.storage.from('agency-verification-docs').createSignedUrl(row['id_document_path'].toString(),300);if(!mounted)return;await showDialog(context:context,builder:(ctx)=>Dialog(backgroundColor:_panel,child:Padding(padding:const EdgeInsets.all(10),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(tr('وثيقة هوية مقدم الطلب','Applicant identity document'),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold)),const SizedBox(height:10),Image.network(url,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Text(tr('تعذر عرض الوثيقة.','Could not display document.'),style:const TextStyle(color:Colors.white))),TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close')))]))));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
+ Future<void> editAdminPermissions(String userId,String displayName)async{
+  final rows=permissionRows.where((r)=>r['user_id'].toString()==userId).toList();
+  final values=<String,bool>{for(final r in rows)r['permission_key'].toString():r['allowed']==true};
+  final reason=TextEditingController();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setD)=>AlertDialog(
+   backgroundColor:_panel,title:Text(tr('صلاحيات المشرف: ','Administrator permissions: ')+displayName),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    ...rows.map((r)=>CheckboxListTile(value:values[r['permission_key'].toString()]??true,activeColor:_gold,
+     title:Text(widget.english?(r['label_en']??r['permission_key']).toString():(r['label_ar']??r['permission_key']).toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
+     subtitle:Text(widget.english?(r['description_en']??'').toString():(r['description_ar']??'').toString(),style:const TextStyle(color:_muted,fontSize:11)),
+     onChanged:(v)=>setD(()=>values[r['permission_key'].toString()]=v??false))),
+    TextField(controller:reason,maxLength:300,maxLines:2,decoration:InputDecoration(labelText:tr('سبب تعديل الصلاحيات (إلزامي)','Reason for permission change (required)'))),
+   ])),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ الصلاحيات','Save permissions')))]
+  )));
+  if(ok==true){
+   if(reason.text.trim().length<3){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('اكتب سبباً واضحاً للتعديل.','Enter a clear reason for this change.'))));}
+   else{try{await Supabase.instance.client.rpc('admin_set_user_permissions',params:{'p_user_id':userId,'p_permissions':values,'p_reason':reason.text.trim()});await load();if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تحديث صلاحيات المشرف.','Administrator permissions updated.'))));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  }
+  reason.dispose();
+ }
+ Widget permissionManagementSection(){
+  if(widget.role!='super_admin')return const SizedBox.shrink();
+  final admins=<String,Map<String,dynamic>>{};
+  for(final row in permissionRows){admins[row['user_id'].toString()]={'user_id':row['user_id'].toString(),'display_name':row['display_name']??'Admin','user_code':row['user_code']??''};}
+  return Card(color:_panel,child:Padding(padding:const EdgeInsets.all(14),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+   Text(tr('مصفوفة صلاحيات المشرفين','Administrator permission matrix'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900,fontSize:16)),
+   const SizedBox(height:5),
+   Text(tr('فعّل أو عطّل كل صلاحية لكل مشرف. النظام يمنع المشرف من منح صلاحيات لنفسه.','Enable or disable each permission per administrator. Administrators cannot grant themselves permissions.'),style:const TextStyle(color:_muted,fontSize:11)),
+   const SizedBox(height:10),
+   if(admins.isEmpty)Text(tr('لا يوجد مشرفون إضافيون حالياً. عيّن رتبة مشرف لعضو أولاً.','No additional administrators yet. Assign an administrator role to a member first.'),style:const TextStyle(color:_muted)),
+   ...admins.values.map((a)=>ListTile(contentPadding:EdgeInsets.zero,
+    leading:const CircleAvatar(backgroundColor:Color(0xFF38215F),child:Icon(Icons.admin_panel_settings,color:_gold)),
+    title:Text(a['display_name'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
+    subtitle:Text('ID: '+a['user_code'].toString(),style:const TextStyle(color:_muted,fontSize:11)),
+    trailing:IconButton(icon:const Icon(Icons.tune_rounded,color:_gold),tooltip:tr('تعديل الصلاحيات','Edit permissions'),onPressed:()=>editAdminPermissions(a['user_id'].toString(),a['display_name'].toString())),
+   )),
+  ])));
+ }
+ Future<void> editPaymentMethod([Map<String,dynamic>? method])async{
+  final name=TextEditingController(text:method?['method_name']?.toString()??'');
+  final label=TextEditingController(text:method?['account_label']?.toString()??'');
+  final value=TextEditingController(text:method?['account_value']?.toString()??'');
+  final instructions=TextEditingController(text:method?['instructions']?.toString()??'');
+  var active=method?['is_active']==true;
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+   backgroundColor:_panel,title:Text(tr(method==null?'إضافة طريقة دفع':'تعديل طريقة الدفع',method==null?'Add payment method':'Edit payment method')),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    TextField(controller:name,decoration:InputDecoration(labelText:tr('اسم الطريقة','Method name'))),
+    TextField(controller:label,decoration:InputDecoration(labelText:tr('عنوان بيانات التحويل','Account label'))),
+    TextField(controller:value,decoration:InputDecoration(labelText:tr('رقم الحساب / المحفظة','Account / wallet number'))),
+    TextField(controller:instructions,maxLines:4,decoration:InputDecoration(labelText:tr('تعليمات التحويل','Transfer instructions'))),
+    SwitchListTile(value:active,onChanged:(v)=>setDialogState(()=>active=v),title:Text(tr('إظهار للمستخدمين','Show to users'))),
+   ])),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))],
+  )));
+  if(ok==true){
+   if(name.text.trim().length<2||value.text.trim().length<3||instructions.text.trim().length<5){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('أكمل اسم الطريقة وبيانات التحويل والتعليمات.','Complete the method name, transfer details and instructions.'))));
+   }else{
+    final Map<String,dynamic> payload={'method_name':name.text.trim(),'account_label':label.text.trim(),'account_value':value.text.trim(),'instructions':instructions.text.trim(),'is_active':active,'updated_at':DateTime.now().toUtc().toIso8601String()};
+    try{if(method==null){payload['sort_order']=paymentMethods.length+1;await Supabase.instance.client.from('coin_payment_methods').insert(payload);}else{await Supabase.instance.client.from('coin_payment_methods').update(payload).eq('id',method['id']);}await load();}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+   }
+  }
+  name.dispose();label.dispose();value.dispose();instructions.dispose();
+ }
+ Future<void> editAnnouncement([Map<String,dynamic>? announcement])async{
+  final title=TextEditingController(text:(announcement?['title']??'').toString());
+  final body=TextEditingController(text:(announcement?['body']??'').toString());
+  var severity=(announcement?['severity']??'info').toString();
+  var published=announcement?['is_published']==true;
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setD)=>AlertDialog(
+   backgroundColor:_panel,title:Text(tr(announcement==null?'نشر إعلان إداري':'تعديل الإعلان الإداري',announcement==null?'Publish admin announcement':'Edit admin announcement')),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    TextField(controller:title,maxLength:120,decoration:InputDecoration(labelText:tr('عنوان الإعلان','Announcement title'))),
+    TextField(controller:body,maxLength:1800,minLines:3,maxLines:7,decoration:InputDecoration(labelText:tr('نص الإعلان','Announcement message'))),
+    DropdownButtonFormField<String>(value:severity,decoration:InputDecoration(labelText:tr('أهمية الإعلان','Announcement priority')),items:[
+     DropdownMenuItem(value:'info',child:Text(tr('عادي','Normal'))),
+     DropdownMenuItem(value:'important',child:Text(tr('مهم','Important'))),
+     DropdownMenuItem(value:'urgent',child:Text(tr('عاجل','Urgent'))),
+    ],onChanged:(v)=>setD(()=>severity=v??'info')),
+    SwitchListTile(value:published,onChanged:(v)=>setD(()=>published=v),title:Text(tr('نشر الإعلان للمستخدمين','Publish to users'))),
+   ])),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))]
+  )));
+  if(ok==true){
+   if(title.text.trim().length<2||body.text.trim().length<2){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('أدخل عنوان الإعلان ونصه.','Enter an announcement title and message.'))));
+   }else{
+    try{
+     final db=Supabase.instance.client;
+     final payload=<String,dynamic>{'title':title.text.trim(),'body':body.text.trim(),'severity':severity,'is_published':published,'updated_at':DateTime.now().toUtc().toIso8601String()};
+     if(announcement==null){payload['created_by']=db.auth.currentUser!.id;payload['starts_at']=DateTime.now().toUtc().toIso8601String();await db.from('admin_announcements').insert(payload);}
+     else{await db.from('admin_announcements').update(payload).eq('id',announcement['id']);}
+     await load();
+     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(published?tr('تم حفظ الإعلان ونشره.','Announcement saved and published.'):tr('تم حفظ الإعلان كمسودة.','Announcement saved as draft.'))));
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+   }
+  }
+  title.dispose();body.dispose();
+ }
+ Future<void> deleteAnnouncement(Map<String,dynamic> announcement)async{
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('حذف الإعلان؟','Delete announcement?')),content:Text((announcement['title']??'').toString()),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:Colors.red),child:Text(tr('حذف','Delete')))]));
+  if(ok==true){try{await Supabase.instance.client.from('admin_announcements').delete().eq('id',announcement['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+ }
+ Future<void> previewCoinProof(Map<String,dynamic> request)async{
+  try{
+   final url=await Supabase.instance.client.storage.from('coin-payment-proofs').createSignedUrl(request['proof_path'].toString(),300);
+   if(!mounted)return;
+   await showDialog<void>(context:context,builder:(ctx)=>Dialog(backgroundColor:_panel,child:Padding(padding:const EdgeInsets.all(12),child:Column(mainAxisSize:MainAxisSize.min,children:[
+    Text(tr('إثبات الدفع','Payment proof'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),
+    const SizedBox(height:10),InteractiveViewer(child:Image.network(url,errorBuilder:(_,__,___)=>Text(tr('تعذر عرض الصورة.','Could not display image.'),style:const TextStyle(color:Colors.white70)))),
+    TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close'))),
+   ]))));
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
+ Future<void> reviewCoinRequest(Map<String,dynamic> request,bool approve)async{
+  String note='';
+  if(!approve){
+   final controller=TextEditingController();
+   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('رفض طلب الشحن','Reject top-up request')),content:TextField(controller:controller,maxLines:3,decoration:InputDecoration(labelText:tr('سبب الرفض (إلزامي)','Rejection reason (required)'))),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تأكيد الرفض','Confirm rejection')))]));
+   if(ok!=true||controller.text.trim().length<3){controller.dispose();return;}note=controller.text.trim();controller.dispose();
+  }else{
+   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تأكيد إضافة العملات','Confirm coin credit')),content:Text(tr('سيتم إضافة ','This will credit ')+request['coin_amount'].toString()+tr(' عملة إلى محفظة العضو.',' coins to the member wallet.')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('رجوع','Back'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('موافقة وإضافة','Approve and credit')))]));
+   if(ok!=true)return;
+  }
+  try{await Supabase.instance.client.rpc('review_coin_payment_request',params:{'p_request_id':request['id'],'p_approve':approve,'p_review_note':note});await load();if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(approve?tr('تمت الموافقة وإضافة العملات.','Approved and coins credited.'):tr('تم رفض الطلب.','Request rejected.'))));}
+  catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
  Future<void> changeRole(Map<String,dynamic> m,String role)async{try{await Supabase.instance.client.rpc('set_member_role',params:{'p_user_id':m['user_id'],'p_role':role});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
  Future<void> changeReport(Map<String,dynamic> r,String status)async{try{await Supabase.instance.client.from('user_reports').update({'status':status,'resolved_at':status=='resolved'||status=='dismissed'?DateTime.now().toUtc().toIso8601String():null}).eq('id',r['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
- Future<void> changeRoom(Map<String,dynamic> room,String status)async{try{await Supabase.instance.client.from('rooms').update({'status':status}).eq('id',room['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
- Future<void> deleteRoom(Map<String,dynamic> room)async{try{await Supabase.instance.client.from('rooms').delete().eq('id',room['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
- Future<void> addGift()async{
-  final n=TextEditingController(),p=TextEditingController();
-  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('إضافة هدية','Add gift')),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:n,decoration:InputDecoration(labelText:tr('اسم الهدية','Gift name'))),TextField(controller:p,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('السعر بالعملات','Price in coins')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إضافة','Add')))]));
-  if(ok==true){try{await Supabase.instance.client.from('gifts').insert({'name':n.text.trim(),'coin_price':int.parse(p.text),'sort_order':gifts.length+1,'is_active':true});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
-  n.dispose();p.dispose();
+ Future<void> moderateCommunityContent(String type,Map<String,dynamic> item,String action)async{
+  final reason=TextEditingController();
+  final isDelete=action=='delete';
+  final title=type=='post'?tr('المنشور','Post'):tr('التعليق','Comment');
+  final actionLabel=action=='hide'?tr('إخفاء','Hide'):action=='restore'?tr('إظهار','Restore'):action=='pin'?tr('تثبيت','Pin'):action=='unpin'?tr('إلغاء التثبيت','Unpin'):tr('حذف نهائي','Delete permanently');
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+   backgroundColor:_panel,title:Text('$actionLabel $title'),
+   content:Column(mainAxisSize:MainAxisSize.min,children:[
+    Text(tr('اكتب سبب الإجراء حتى يُسجّل في سجل الإدارة.','Enter a reason so this action is recorded in the admin audit log.'),style:const TextStyle(color:_muted,fontSize:12)),
+    const SizedBox(height:10),
+    TextField(controller:reason,maxLength:300,maxLines:3,decoration:InputDecoration(labelText:tr('السبب (إلزامي)','Reason (required)'))),
+   ]),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(style:isDelete?FilledButton.styleFrom(backgroundColor:Colors.redAccent):null,onPressed:()=>Navigator.pop(ctx,true),child:Text(actionLabel))]
+  ));
+  if(ok==true){
+   if(reason.text.trim().length<3){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('اكتب سبباً من 3 أحرف على الأقل.','Enter a reason with at least 3 characters.'))));}
+   else{try{await Supabase.instance.client.rpc('admin_moderate_community_content',params:{'p_content_type':type,'p_content_id':item['id'],'p_action':action,'p_reason':reason.text.trim()});await load();if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تنفيذ إجراء الإشراف.','Moderation action completed.'))));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  }
+  reason.dispose();
  }
- Future<void> toggleGift(Map<String,dynamic> g)async{await Supabase.instance.client.from('gifts').update({'is_active':!(g['is_active']==true)}).eq('id',g['id']);await load();}
+ Future<void> editRoom(Map<String,dynamic> room)async{
+  final code=TextEditingController(text:(room['room_code']??'').toString()),name=TextEditingController(text:(room['name']??'').toString()),desc=TextEditingController(text:(room['description']??'').toString()),reason=TextEditingController();
+  var status=(room['status']??'open').toString(),mics=(room['mic_count'] as num?)?.toInt()??8,isPublic=room['is_public']!=false;
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setD)=>AlertDialog(backgroundColor:_panel,title:Text(tr('إدارة تفاصيل الغرفة','Manage room details')),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    TextField(controller:code,decoration:InputDecoration(labelText:tr('معرّف الغرفة الظاهر','Public room code'),hintText:'R-ABC12345')),
+    TextField(controller:name,decoration:InputDecoration(labelText:tr('اسم الغرفة','Room name'))),
+    TextField(controller:desc,maxLength:300,maxLines:3,decoration:InputDecoration(labelText:tr('الوصف','Description'))),
+    DropdownButtonFormField<String>(value:status,decoration:InputDecoration(labelText:tr('الحالة','Status')),items:[DropdownMenuItem(value:'open',child:Text(tr('مفتوحة','Open'))),DropdownMenuItem(value:'closed',child:Text(tr('مغلقة','Closed'))),DropdownMenuItem(value:'suspended',child:Text(tr('معلقة','Suspended')))],onChanged:(v)=>setD(()=>status=v??'open')),
+    DropdownButtonFormField<int>(value:mics,decoration:InputDecoration(labelText:tr('عدد المايكات','Mic count')),items:List.generate(30,(i)=>DropdownMenuItem(value:i+1,child:Text('${i+1}'))),onChanged:(v)=>setD(()=>mics=v??8)),
+    SwitchListTile(value:isPublic,onChanged:(v)=>setD(()=>isPublic=v),title:Text(tr('غرفة عامة','Public room'))),
+    TextField(controller:reason,maxLength:300,maxLines:2,decoration:InputDecoration(labelText:tr('سبب التعديل (إلزامي)','Reason (required)'))),
+   ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ التغييرات','Save changes')))])));
+  if(ok==true){if(reason.text.trim().length<3||!RegExp(r'^R-[A-Za-z0-9]{6,12}$').hasMatch(code.text.trim())||name.text.trim().length<2){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تحقق من المعرّف والاسم وسبب التعديل.','Check the room code, name and reason.'))));}
+   else{try{await Supabase.instance.client.rpc('admin_update_room',params:{'p_room_id':room['id'],'p_room_code':code.text.trim().toUpperCase(),'p_name':name.text.trim(),'p_description':desc.text,'p_status':status,'p_mic_count':mics,'p_is_public':isPublic,'p_reason':reason.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}}
+  code.dispose();name.dispose();desc.dispose();reason.dispose();
+ }
+ Future<void> changeRoom(Map<String,dynamic> room,String status)async{final copy=Map<String,dynamic>.from(room);copy['status']=status;await editRoom(copy);}
+ Future<void> editAppSetting(Map<String,dynamic>? setting,String key)async{
+  final current=setting?['value'];final controller=TextEditingController(text:current is String?current:current==null?'':current.toString());final reason=TextEditingController();
+  final isBoolean=key=='maintenance_mode';var boolValue=current==true;
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setD)=>AlertDialog(backgroundColor:_panel,title:Text(tr('إعداد التطبيق: ','App setting: ')+key),content:Column(mainAxisSize:MainAxisSize.min,children:[
+   if(isBoolean)SwitchListTile(value:boolValue,onChanged:(v)=>setD(()=>boolValue=v),title:Text(tr('وضع الصيانة','Maintenance mode')))else TextField(controller:controller,maxLines:key=='public_announcements'?4:1,decoration:InputDecoration(labelText:key=='minimum_version'?tr('أقل إصدار مسموح','Minimum version'):tr('الإعلان العام','Public announcement'))),
+   TextField(controller:reason,maxLines:2,maxLength:300,decoration:InputDecoration(labelText:tr('سبب التغيير (إلزامي)','Reason (required)'))),
+  ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))])));
+  if(ok==true){if(reason.text.trim().length<3||(!isBoolean&&controller.text.trim().isEmpty)){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('اكتب القيمة وسبب التغيير.','Enter a value and reason.'))));}
+   else{try{final dynamic value=isBoolean?boolValue:controller.text.trim();await Supabase.instance.client.rpc('admin_set_app_setting',params:{'p_key':key,'p_value':value,'p_reason':reason.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}}
+  controller.dispose();reason.dispose();
+ }
+ Future<void> deleteRoom(Map<String,dynamic> room)async{
+  final reason=TextEditingController();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+   backgroundColor:_panel,title:Text(tr('حذف الغرفة؟','Delete room?')),
+   content:Column(mainAxisSize:MainAxisSize.min,children:[
+    Text(tr('سيتم حذف الغرفة وعناصرها المرتبطة وفق قواعد قاعدة البيانات. لا يمكن التراجع.','The room and related records will be deleted according to database rules. This cannot be undone.')+'\n'+(room['name']??'').toString()),
+    TextField(controller:reason,maxLength:300,maxLines:2,decoration:InputDecoration(labelText:tr('سبب الحذف (إلزامي)','Deletion reason (required)'))),
+   ]),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:Colors.red),child:Text(tr('حذف','Delete')))],
+  ));
+  if(ok==true){
+   if(reason.text.trim().length<3){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('اكتب سبب الحذف.','Enter a deletion reason.'))));}
+   else{try{await Supabase.instance.client.rpc('admin_delete_room',params:{'p_room_id':room['id'],'p_reason':reason.text.trim()});await load();}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  }
+  reason.dispose();
+ }
+ Future<void> addGift()async{
+  final n=TextEditingController(),p=TextEditingController(),starts=TextEditingController(),ends=TextEditingController(),animation=TextEditingController();
+  var seasonal=false;
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+   backgroundColor:_panel,title:Text(tr('إضافة هدية','Add gift')),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    TextField(controller:n,decoration:InputDecoration(labelText:tr('اسم الهدية','Gift name'))),
+    TextField(controller:p,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('السعر بالعملات','Price in coins'))),
+    SwitchListTile(value:seasonal,onChanged:(v)=>setDialogState(()=>seasonal=v),title:Text(tr('هدية موسمية','Seasonal gift'))),
+    TextField(controller:animation,decoration:InputDecoration(labelText:tr('مفتاح الحركة (اختياري)','Animation key (optional)'))),
+    TextField(controller:starts,decoration:InputDecoration(labelText:tr('بداية العرض ISO (اختياري)','Campaign start ISO (optional)'))),
+    TextField(controller:ends,decoration:InputDecoration(labelText:tr('نهاية العرض ISO (اختياري)','Campaign end ISO (optional)'))),
+   ])),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('إضافة','Add')))],
+  )));
+  if(ok==true){
+   final name=n.text.trim();
+   final price=int.tryParse(p.text.trim());
+   final startRaw=starts.text.trim(),endRaw=ends.text.trim();
+   final startAt=startRaw.isEmpty?null:DateTime.tryParse(startRaw),endAt=endRaw.isEmpty?null:DateTime.tryParse(endRaw);
+   final invalid=startRaw.isNotEmpty&&startAt==null||endRaw.isNotEmpty&&endAt==null||startAt!=null&&endAt!=null&&!endAt.isAfter(startAt);
+   if(name.length<2||price==null||price<=0||invalid){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تحقق من الاسم والسعر وتواريخ العرض.','Check the name, price and campaign dates.'))));
+   }else{
+    try{await Supabase.instance.client.from('gifts').insert({
+     'name':name,'coin_price':price,'sort_order':gifts.length+1,'is_active':true,
+     'is_seasonal':seasonal,'animation_key':animation.text.trim(),
+     'starts_at':startAt?.toUtc().toIso8601String(),'ends_at':endAt?.toUtc().toIso8601String(),
+    });await load();}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+   }
+  }
+  n.dispose();p.dispose();starts.dispose();ends.dispose();animation.dispose();
+ }
+ Future<void> editGift(Map<String,dynamic> gift)async{
+  final price=TextEditingController(text:gift['coin_price']?.toString()??'');
+  final starts=TextEditingController(text:gift['starts_at']?.toString()??'');
+  final ends=TextEditingController(text:gift['ends_at']?.toString()??'');
+  final animation=TextEditingController(text:gift['animation_key']?.toString()??'');
+  var active=gift['is_active']==true,seasonal=gift['is_seasonal']==true;
+  var rarity=(gift['rarity']??'common').toString();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+   backgroundColor:_panel,title:Text(tr('إعداد الهدية','Gift settings')),
+   content:Column(mainAxisSize:MainAxisSize.min,children:[
+    Text((gift['name']??'').toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
+    TextField(controller:price,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('السعر بالعملات','Price in coins'))),
+    DropdownButtonFormField<String>(value:rarity,decoration:InputDecoration(labelText:tr('الندرة','Rarity')),items:const [
+     DropdownMenuItem(value:'common',child:Text('Common')),DropdownMenuItem(value:'rare',child:Text('Rare')),
+     DropdownMenuItem(value:'epic',child:Text('Epic')),DropdownMenuItem(value:'legendary',child:Text('Legendary')),
+     DropdownMenuItem(value:'mythic',child:Text('Mythic')),
+    ],onChanged:(v)=>setDialogState(()=>rarity=v??'common')),
+    SwitchListTile(value:seasonal,onChanged:(v)=>setDialogState(()=>seasonal=v),title:Text(tr('هدية موسمية','Seasonal gift'))),
+    TextField(controller:animation,decoration:InputDecoration(labelText:tr('مفتاح الحركة','Animation key'))),
+    TextField(controller:starts,decoration:InputDecoration(labelText:tr('بداية العرض ISO (اختياري)','Campaign start ISO (optional)'))),
+    TextField(controller:ends,decoration:InputDecoration(labelText:tr('نهاية العرض ISO (اختياري)','Campaign end ISO (optional)'))),
+    SwitchListTile(value:active,onChanged:(v)=>setDialogState(()=>active=v),title:Text(tr('إتاحة الهدية','Enable gift'))),
+   ]),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))],
+  )));
+  if(ok==true){
+   final amount=int.tryParse(price.text.trim());
+   final startRaw=starts.text.trim(),endRaw=ends.text.trim();
+   final startAt=startRaw.isEmpty?null:DateTime.tryParse(startRaw),endAt=endRaw.isEmpty?null:DateTime.tryParse(endRaw);
+   final invalid=startRaw.isNotEmpty&&startAt==null||endRaw.isNotEmpty&&endAt==null||startAt!=null&&endAt!=null&&!endAt.isAfter(startAt);
+   if(amount==null||amount<=0||invalid){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تحقق من السعر وتواريخ العرض.','Check the price and campaign dates.'))));
+   }else{
+    try{await Supabase.instance.client.from('gifts').update({
+     'coin_price':amount,'is_active':active,'is_seasonal':seasonal,'rarity':rarity,
+     'starts_at':startAt?.toUtc().toIso8601String(),'ends_at':endAt?.toUtc().toIso8601String(),
+     'animation_key':animation.text.trim()
+    }).eq('id',gift['id']);await load();}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+   }
+  }
+  price.dispose();starts.dispose();ends.dispose();animation.dispose();
+ }
+ Future<void> toggleGift(Map<String,dynamic> g)async{
+  try{await Supabase.instance.client.from('gifts').update({'is_active':!(g['is_active']==true)}).eq('id',g['id']);await load();}
+  catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
+ Future<void> editStoreItem(Map<String,dynamic> item)async{
+  final price=TextEditingController(text:item['coin_price']?.toString()??'');
+  final stock=TextEditingController(text:item['stock_limit']?.toString()??'');
+  final starts=TextEditingController(text:item['starts_at']?.toString()??'');
+  final ends=TextEditingController(text:item['ends_at']?.toString()??'');
+  var active=item['is_active']==true, limited=item['is_limited']==true;
+  var rarity=(item['rarity']??'common').toString();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+   backgroundColor:_panel,title:Text(tr('تسعير عنصر المتجر','Set store item price')),
+   content:Column(mainAxisSize:MainAxisSize.min,children:[
+    Text(widget.english?(item['name_en']??item['name']).toString():item['name'].toString(),style:const TextStyle(fontWeight:FontWeight.bold)),
+    TextField(controller:price,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('السعر بالعملات','Price in coins'),hintText:tr('اتركه فارغاً لإيقاف البيع','Leave blank to keep unavailable'))),
+    DropdownButtonFormField<String>(value:rarity,decoration:InputDecoration(labelText:tr('درجة الندرة','Rarity')),items:const [
+     DropdownMenuItem(value:'common',child:Text('Common')),DropdownMenuItem(value:'rare',child:Text('Rare')),
+     DropdownMenuItem(value:'epic',child:Text('Epic')),DropdownMenuItem(value:'legendary',child:Text('Legendary')),
+     DropdownMenuItem(value:'mythic',child:Text('Mythic')),
+    ],onChanged:(v)=>setDialogState(()=>rarity=v??'common')),
+    SwitchListTile(value:limited,onChanged:(v)=>setDialogState(()=>limited=v),title:Text(tr('عنصر محدود / موسمي','Limited / seasonal item'))),
+    TextField(controller:stock,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('حد المخزون (اختياري)','Stock limit (optional)'),hintText:tr('فارغ = غير محدود','Blank = unlimited'))),
+    TextField(controller:starts,decoration:InputDecoration(labelText:tr('بداية العرض ISO (اختياري)','Campaign start ISO (optional)'),hintText:'2026-12-20T00:00:00Z')),
+    TextField(controller:ends,decoration:InputDecoration(labelText:tr('نهاية العرض ISO (اختياري)','Campaign end ISO (optional)'),hintText:'2027-01-01T00:00:00Z')),
+    SwitchListTile(value:active,onChanged:(v)=>setDialogState(()=>active=v),title:Text(tr('إتاحة العنصر للبيع','Make item available'))),
+   ]),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))],
+  )));
+  if(ok==true){
+   final raw=price.text.trim();final parsed=raw.isEmpty?null:int.tryParse(raw);
+   final stockRaw=stock.text.trim();final stockLimit=stockRaw.isEmpty?null:int.tryParse(stockRaw);
+   final stockSold=(item['stock_sold'] as num?)?.toInt()??0;
+   final startRaw=starts.text.trim(),endRaw=ends.text.trim();
+   final startAt=startRaw.isEmpty?null:DateTime.tryParse(startRaw),endAt=endRaw.isEmpty?null:DateTime.tryParse(endRaw);
+   final invalidWindow=startRaw.isNotEmpty&&startAt==null||endRaw.isNotEmpty&&endAt==null||startAt!=null&&endAt!=null&&!endAt.isAfter(startAt);
+   if(raw.isNotEmpty&&(parsed==null||parsed<=0)||active&&(parsed==null||parsed<=0)||stockRaw.isNotEmpty&&(stockLimit==null||stockLimit<stockSold)||invalidWindow){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('السعر لازم يكون أكبر من صفر قبل تفعيل العنصر.','A price greater than zero is required before activation.'))));
+   }else{
+    try{await Supabase.instance.client.from('store_items').update({
+     'coin_price':parsed,'is_active':active,'rarity':rarity,'is_limited':limited,
+     'stock_limit':stockLimit,'starts_at':startAt?.toUtc().toIso8601String(),
+     'ends_at':endAt?.toUtc().toIso8601String(),'updated_at':DateTime.now().toUtc().toIso8601String()
+    }).eq('id',item['id']);await load();}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+   }
+  }
+  price.dispose();stock.dispose();starts.dispose();ends.dispose();
+ }
+ Future<void> changeMemberCode(Map<String,dynamic> member)async{
+  final code=TextEditingController(text:(member['user_code']??'').toString());
+  final reason=TextEditingController();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+   backgroundColor:_panel,title:Text(tr('تغيير ID العضو','Change member ID')),
+   content:Column(mainAxisSize:MainAxisSize.min,children:[
+    TextField(controller:code,maxLength:8,keyboardType:TextInputType.number,textDirection:TextDirection.ltr,decoration:InputDecoration(labelText:tr('المعرّف الجديد (8 أرقام)','New ID (8 digits)'))),
+    TextField(controller:reason,maxLines:2,maxLength:300,decoration:InputDecoration(labelText:tr('سبب التغيير (إلزامي)','Reason (required)'))),
+   ]),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ ID','Save ID')))],
+  ));
+  if(ok==true){
+   if(code.text.trim().length!=8||int.tryParse(code.text.trim())==null||reason.text.trim().length<3){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('الـ ID لازم يكون 8 أرقام، واكتب سبب التغيير.','ID must contain 8 digits and a reason is required.'))));
+   }else{
+    try{
+     await Supabase.instance.client.rpc('admin_change_member_code',params:{'p_user_id':member['user_id'],'p_new_code':code.text.trim(),'p_reason':reason.text.trim()});
+     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تغيير ID العضو وتسجيل العملية.','Member ID changed and action logged.'))));
+     await load();
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+   }
+  }
+  code.dispose();reason.dispose();
+ }
+
+ Future<void> editMemberDisplayName(Map<String,dynamic> member)async{
+  final name=TextEditingController(text:(member['display_name']??'').toString()),reason=TextEditingController();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تعديل اسم العضو','Edit member display name')),content:Column(mainAxisSize:MainAxisSize.min,children:[
+   TextField(controller:name,maxLength:40,decoration:InputDecoration(labelText:tr('الاسم الظاهر','Display name'))),
+   TextField(controller:reason,maxLength:300,maxLines:2,decoration:InputDecoration(labelText:tr('سبب التعديل (إلزامي)','Reason (required)'))),
+  ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))]));
+  if(ok==true){if(name.text.trim().length<2||reason.text.trim().length<3){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('الاسم والسبب مطلوبان.','Name and reason are required.'))));}
+   else{try{await Supabase.instance.client.rpc('admin_update_member_profile',params:{'p_user_id':member['user_id'],'p_display_name':name.text.trim(),'p_reason':reason.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}}
+  name.dispose();reason.dispose();
+ }
+
+Future<void> grantVip(Map<String,dynamic> member)async{
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تفعيل VIP لمدة 30 يوماً','Grant 30-day VIP')),content:Text(tr('سيتم تمديد اشتراك VIP للعضو 30 يوماً. لا توجد عملية دفع حقيقية حالياً.','This grants or extends the member VIP subscription by 30 days. No real payment is processed.')),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تفعيل','Activate')))]));
+  if(ok==true){try{await Supabase.instance.client.rpc('admin_activate_vip_subscription',params:{'p_user_id':member['user_id']});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تفعيل VIP لمدة 30 يوماً.','VIP activated for 30 days.'))));await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+ }
+
  bool isBanned(Map<String,dynamic> m)=>restrictions.any((r)=>r['user_id']==m['user_id']&&r['status']=='banned'&&(r['expires_at']==null||DateTime.tryParse(r['expires_at'].toString())?.isAfter(DateTime.now().toUtc())==true));
  Future<void> toggleBan(Map<String,dynamic> m)async{
   final banned=isBanned(m);String reason='';
@@ -335,8 +1252,19 @@ class _AdminScreenState extends State<AdminScreen>{
  }
  Future<void> adjustWallet(Map<String,dynamic> m,int sign)async{
   final amount=TextEditingController(),reason=TextEditingController();
-  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('تعديل رصيد العضو','Adjust member balance')),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:amount,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('المبلغ','Amount'))),TextField(controller:reason,maxLength:300,decoration:InputDecoration(labelText:tr('سبب العملية','Reason')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تأكيد','Confirm')))]));
-  if(ok==true){try{await Supabase.instance.client.rpc('admin_adjust_wallet',params:{'p_user_id':m['user_id'],'p_amount_delta':sign*int.parse(amount.text),'p_reason':reason.text.trim()});if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تعديل الرصيد.','Balance updated.'))));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(sign>0?tr('إضافة رصيد مجاني','Grant free wallet credit'):tr('خصم من الرصيد','Debit wallet')),content:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:amount,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('المبلغ بالعملات','Amount in coins'))),TextField(controller:reason,maxLength:300,decoration:InputDecoration(labelText:tr('سبب العملية','Reason')))]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تأكيد','Confirm')))]));
+  if(ok==true){try{
+    final value=int.tryParse(amount.text.trim());
+    if(value==null||value<=0)throw ArgumentError(tr('أدخل مبلغاً صحيحاً أكبر من صفر.','Enter a valid amount greater than zero.'));
+    if(reason.text.trim().length<3)throw ArgumentError(tr('اكتب سبب العملية.','Enter a reason for this operation.'));
+    if(sign>0){
+      await Supabase.instance.client.rpc('admin_grant_wallet_credit',params:{'p_user_id':m['user_id'],'p_amount':value,'p_reason':reason.text.trim()});
+    }else{
+      await Supabase.instance.client.rpc('admin_adjust_wallet',params:{'p_user_id':m['user_id'],'p_amount_delta':-value,'p_reason':reason.text.trim()});
+    }
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(sign>0?tr('تمت إضافة الرصيد واحتساب نقاط VIP.','Credit added and VIP points updated.'):tr('تم خصم الرصيد.','Wallet debited.'))));
+    await load();
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
   amount.dispose();reason.dispose();
  }
  @override
@@ -366,21 +1294,43 @@ class _AdminScreenState extends State<AdminScreen>{
                         style: const TextStyle(color: _gold, fontWeight: FontWeight.bold)),
                   ),
                   const SizedBox(height: 16),
-                  Text(tr('إدارة الأعضاء', 'Member management'),
+                  if(widget.role=='super_admin') Container(
+                    padding:const EdgeInsets.all(14),
+                    decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(16),border:Border.all(color:_gold.withOpacity(.45))),
+                    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                     Text(tr('ملخص مركز الإدارة','Control center overview'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900,fontSize:16)),
+                     const SizedBox(height:12),
+                     Wrap(spacing:8,runSpacing:8,children:[
+                      _adminMetric(tr('الأعضاء','Members'),members.length,Icons.people_alt_rounded),
+                      _adminMetric(tr('الغرف','Rooms'),rooms.length,Icons.graphic_eq_rounded),
+                      _adminMetric(tr('البلاغات','Reports'),reports.length,Icons.flag_rounded),
+                      _adminMetric(tr('طلبات الشحن','Top-ups'),coinRequests.where((x)=>x['status']=='pending').length,Icons.account_balance_wallet_rounded),
+                     ]),
+                    ]),
+                  ),
+                  if(widget.role=='super_admin') permissionManagementSection(),
+                  const SizedBox(height:16),
+                  if(canPermission('members_manage')||widget.role=='support') Text(tr('إدارة الأعضاء', 'Member management'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  ...members.map((m) => Card(
+                  if(canPermission('members_manage')||widget.role=='support') ...members.map((m) => Card(
                         color: _panel,
                         child: ListTile(
                           title: Text((m['display_name'] ?? 'Member').toString()),
                           subtitle: Text('ID: ' + (m['user_code'] ?? '').toString() + ' • ' + (m['role'] ?? 'member').toString(),
                               style: const TextStyle(color: _muted)),
-                          trailing: canManage
+                          trailing: canManage && (canPermission('members_manage')||canPermission('role_management'))
                               ? PopupMenuButton<String>(
                                   onSelected: (v) {
-                                    if (v == 'credit') {
+                                    if (v == 'change_code') {
+                                      changeMemberCode(m);
+                                    } else if(v=='edit_name'){
+                                      editMemberDisplayName(m);
+                                    } else if (v == 'credit') {
                                       adjustWallet(m, 1);
                                     } else if (v == 'debit') {
                                       adjustWallet(m, -1);
+                                    } else if (v == 'vip') {
+                                      grantVip(m);
                                     } else if (v == 'ban' || v == 'unban') {
                                       toggleBan(m);
                                     } else {
@@ -388,15 +1338,19 @@ class _AdminScreenState extends State<AdminScreen>{
                                     }
                                   },
                                   itemBuilder: (_) => <PopupMenuEntry<String>>[
-                                    PopupMenuItem(value: 'member', child: Text(tr('عضو', 'Member'))),
-                                    PopupMenuItem(value: 'support', child: Text(tr('دعم فني', 'Support'))),
-                                    if (widget.role == 'super_admin')
+                                    if (canPermission('members_manage')) PopupMenuItem(value: 'change_code', child: Text(tr('تغيير ID العضو','Change member ID'))),
+                                    if (widget.role == 'super_admin') PopupMenuItem(value: 'edit_name', child: Text(tr('تعديل اسم العضو','Edit display name'))),
+                                    if(canPermission('role_management')) PopupMenuItem(value: 'member', child: Text(tr('عضو', 'Member'))),
+                                    if(canPermission('role_management')) PopupMenuItem(value: 'support', child: Text(tr('دعم فني', 'Support'))),
+                                    if (canPermission('role_management'))
                                       const PopupMenuItem(value: 'admin', child: Text('Admin')),
                                     if (widget.role == 'super_admin')
                                       PopupMenuItem(value: 'credit', child: Text(tr('إضافة رصيد', 'Credit wallet'))),
                                     if (widget.role == 'super_admin')
                                       PopupMenuItem(value: 'debit', child: Text(tr('خصم رصيد', 'Debit wallet'))),
-                                    PopupMenuItem(
+                                    if (widget.role == 'super_admin')
+                                      PopupMenuItem(value: 'vip', child: Text(tr('تفعيل VIP لمدة 30 يوماً', 'Grant VIP for 30 days'))),
+                                    if(canPermission('members_manage')) PopupMenuItem(
                                       value: isBanned(m) ? 'unban' : 'ban',
                                       child: Text(isBanned(m) ? tr('إلغاء الحظر', 'Unban') : tr('حظر العضو', 'Ban member')),
                                     ),
@@ -406,16 +1360,16 @@ class _AdminScreenState extends State<AdminScreen>{
                         ),
                       )),
                   const SizedBox(height: 18),
-                  Text(tr('إدارة الرومات', 'Room management'),
+                  if(canPermission('rooms_manage')) Text(tr('إدارة الرومات', 'Room management'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  ...rooms.map((r) => Card(
+                  if(canPermission('rooms_manage')) ...rooms.map((r) => Card(
                         color: _panel,
                         child: ListTile(
                           title: Text((r['name'] ?? '').toString()),
-                          subtitle: Text((r['status'] ?? '').toString() + ' • ' + (r['mic_count'] ?? 8).toString() + ' mics',
+                          subtitle: Text((r['room_code']??'').toString()+' • '+(r['status'] ?? '').toString() + ' • ' + (r['mic_count'] ?? 8).toString() + ' mics',
                               style: const TextStyle(color: _muted)),
                           trailing: canManage
-                              ? PopupMenuButton<String>(
+                              ? Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:()=>editRoom(r),icon:const Icon(Icons.edit,color:_gold)),PopupMenuButton<String>(
                                   onSelected: (v) {
                                     if (v == 'delete') {
                                       deleteRoom(r);
@@ -429,32 +1383,139 @@ class _AdminScreenState extends State<AdminScreen>{
                                     PopupMenuItem(value: 'suspended', child: Text(tr('تعليق الغرفة', 'Suspend room'))),
                                     PopupMenuItem(value: 'delete', child: Text(tr('حذف الغرفة', 'Delete room'))),
                                   ],
-                                )
+                                )])
                               : null,
                         ),
                       )),
                   const SizedBox(height: 18),
                   Text(tr('كتالوج الهدايا', 'Gift catalog'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  ...gifts.map((g) => Card(
+                  if(canPermission('gifts_manage')) ...gifts.map((g) => Card(
                         color: _panel,
-                        child: SwitchListTile(
-                          value: g['is_active'] == true,
-                          onChanged: canManage ? (_) => toggleGift(g) : null,
+                        child: ListTile(
                           title: Text((g['name'] ?? '').toString()),
-                          subtitle: Text((g['coin_price'] ?? 0).toString() + ' coins',
-                              style: const TextStyle(color: _muted)),
+                          subtitle: Text((g['coin_price'] ?? 0).toString() + ' coins' +
+                            (g['is_seasonal']==true ? ' • '+tr('موسمية','Seasonal') : '') +
+                            ' • '+(g['rarity']??'common').toString(),
+                            style: const TextStyle(color: _muted)),
+                          trailing: canManage ? Row(mainAxisSize:MainAxisSize.min,children:[
+                           IconButton(icon:const Icon(Icons.edit,color:_gold),onPressed:()=>editGift(g)),
+                           Switch(value:g['is_active']==true,onChanged:(_)=>toggleGift(g)),
+                          ]) : null,
                         ),
                       )),
                   const SizedBox(height: 18),
-                  Text(tr('البلاغات', 'Reports'),
+                  if(canPermission('store_manage')) Text(tr('عناصر المتجر','Store items'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  if (reports.isEmpty)
+                  if(canPermission('store_manage')) ...storeItems.map((item) => Card(
+                    color: _panel,
+                    child: ListTile(
+                      title: Text(widget.english?(item['name_en']??item['name']).toString():(item['name']??'').toString()),
+                      subtitle: Text((item['category'] ?? '').toString() + ' • ' +
+                        (item['coin_price'] == null ? tr('السعر غير محدد','Price not set') : item['coin_price'].toString() + ' coins') +
+                        (item['is_active'] == true ? ' • ' + tr('متاح','Active') : ' • ' + tr('متوقف','Inactive')) +
+                        ' • ' + (item['rarity']??'common').toString() +
+                        (item['is_limited']==true ? ' • ' + tr('محدود','Limited') : '') +
+                        (item['stock_limit']!=null ? ' • ' + tr('المخزون ','Stock ')+(item['stock_sold']??0).toString()+'/'+item['stock_limit'].toString() : ''),
+                        style: const TextStyle(color: _muted)),
+                      trailing: canManage ? IconButton(icon: const Icon(Icons.edit,color:_gold),onPressed:()=>editStoreItem(item)) : null,
+                    ),
+                  )),
+                  const SizedBox(height: 18),
+                  if(canPermission('payments_review')) Text(tr('طرق الدفع لشحن العملات','Coin payment methods'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canPermission('payments_review')) Align(alignment:AlignmentDirectional.centerStart,child:FilledButton.icon(onPressed:()=>editPaymentMethod(),icon:const Icon(Icons.add),label:Text(tr('إضافة طريقة دفع','Add payment method')))),
+                  if(canPermission('payments_review')) ...paymentMethods.map((m)=>Card(color:_panel,child:ListTile(
+                   title:Text((m['method_name']??'').toString()),
+                   subtitle:Text((m['account_label']??'').toString()+' • '+(m['account_value']??'').toString()+' • '+(m['is_active']==true?tr('فعالة','Active'):tr('متوقفة','Inactive')),style:const TextStyle(color:_muted)),
+                   trailing:canManage?IconButton(icon:const Icon(Icons.edit,color:_gold),onPressed:()=>editPaymentMethod(m)):null,
+                  ))),
+                  const SizedBox(height:18),
+                  if(canPermission('payments_review')) Text(tr('طلبات شحن العملات','Coin top-up requests'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canPermission('payments_review')&&coinRequests.isEmpty)Padding(padding:const EdgeInsets.all(12),child:Text(tr('لا توجد طلبات شحن.','No coin top-up requests.'))),
+                  if(canPermission('payments_review')) ...coinRequests.map((r)=>Card(color:_panel,child:Padding(padding:const EdgeInsets.all(10),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                   Text('${r['coin_amount']} 💎 • \$${(r['price_usd'] as num).toStringAsFixed(2)} • ${r['package_code']}',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+                   Text('UID: ${r['user_id']} • ${r['status']}',style:const TextStyle(color:_muted,fontSize:10)),
+                   if((r['transfer_reference']??'').toString().isNotEmpty)Text(tr('رقم الحوالة: ','Transfer ref: ')+(r['transfer_reference']).toString(),style:const TextStyle(color:_muted,fontSize:11)),
+                   Row(children:[
+                    TextButton.icon(onPressed:()=>previewCoinProof(r),icon:const Icon(Icons.image_search,color:_gold),label:Text(tr('عرض الإثبات','View proof'))),
+                    const Spacer(),
+                    if(canManage&&r['status']=='pending')IconButton(onPressed:()=>reviewCoinRequest(r,false),icon:const Icon(Icons.close,color:Colors.redAccent),tooltip:tr('رفض','Reject')),
+                    if(canManage&&r['status']=='pending')IconButton(onPressed:()=>reviewCoinRequest(r,true),icon:const Icon(Icons.check_circle,color:Colors.greenAccent),tooltip:tr('موافقة وإضافة العملات','Approve and credit')),
+                   ]),
+                   if((r['review_note']??'').toString().isNotEmpty)Text((r['review_note']).toString(),style:const TextStyle(color:_muted,fontSize:11)),
+                  ])))),
+                  const SizedBox(height:18),
+
+                  if(canPermission('agencies_manage')) Card(color:_panel,child:ListTile(
+                    leading:const Icon(Icons.campaign_rounded,color:_gold),
+                    title:Text(tr('سعر إعلان الوكالة','Agency ad price')),
+                    subtitle:Text(agencyAdPrice.toString()+' coins',style:const TextStyle(color:_muted)),
+                    trailing:IconButton(icon:const Icon(Icons.edit,color:_gold),onPressed:editAgencyAdPrice),
+                   )),
+                   if(canPermission('agencies_manage')) Text(tr('طلبات فتح الوكالات','Agency applications'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canPermission('agencies_manage')&&agencyApplications.isEmpty) Padding(padding:const EdgeInsets.all(8),child:Text(tr('لا توجد طلبات وكالة معلقة.','No pending agency applications.'),style:const TextStyle(color:_muted))),
+                  if(canPermission('agencies_manage')) ...agencyApplications.map((a)=>Card(color:_panel,child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                   Text((a['agency_name']??'').toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900,fontSize:15)),
+                   Text('${(a['applicant'] as Map?)?['display_name']??'Member'} • ID ${(a['applicant'] as Map?)?['user_code']??''}',style:const TextStyle(color:_muted,fontSize:11)),
+                   Text((a['phone_e164']??'').toString(),style:const TextStyle(color:_muted)),
+                   Row(children:[
+                    TextButton.icon(onPressed:()=>previewAgencyIdentity(a),icon:const Icon(Icons.badge_outlined,color:_gold),label:Text(tr('عرض الهوية','View ID'))),
+                    const Spacer(),
+                    IconButton(onPressed:()=>reviewAgencyApplication(a,false),icon:const Icon(Icons.close,color:Colors.redAccent)),
+                    IconButton(onPressed:()=>reviewAgencyApplication(a,true),icon:const Icon(Icons.check_circle,color:Colors.greenAccent)),
+                   ])
+                  ])))),
+                  const SizedBox(height:18),
+                  if(canPermission('content_manage')) Text(tr('إدارة محتوى المجتمع','Community content moderation'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canPermission('content_manage')) Padding(padding:const EdgeInsets.only(top:5,bottom:8),child:Text(tr('إخفاء أو إظهار المنشورات والتعليقات، تثبيت المنشورات المهمة، أو حذف المحتوى المخالف.','Hide or restore posts and comments, pin important posts, or remove violating content.'),style:const TextStyle(color:_muted,fontSize:11))),
+                  if(canPermission('content_manage')) Text(tr('المنشورات','Posts'),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold)),
+                  if(canPermission('content_manage')&&communityPosts.isEmpty) Padding(padding:const EdgeInsets.all(8),child:Text(tr('لا توجد منشورات.','No posts.'),style:const TextStyle(color:_muted))),
+                  if(canPermission('content_manage')) ...communityPosts.map((p)=>Card(color:_panel,child:ListTile(
+                   leading:Icon(p['is_hidden']==true?Icons.visibility_off_rounded:Icons.article_outlined,color:p['is_hidden']==true?Colors.redAccent:_gold),
+                   title:Text((p['body']??'').toString().isEmpty?tr('منشور بصورة','Media post'):(p['body']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
+                   subtitle:Text('${(p['author'] as Map?)?['display_name']??'Member'} • ${(p['is_hidden']==true?tr('مخفي','Hidden'):tr('ظاهر','Visible'))}${p['is_pinned']==true?' • '+tr('مثبّت','Pinned'):''}',style:const TextStyle(color:_muted,fontSize:11)),
+                   trailing:PopupMenuButton<String>(onSelected:(v)=>moderateCommunityContent('post',p,v),itemBuilder:(_)=>[
+                    PopupMenuItem(value:p['is_hidden']==true?'restore':'hide',child:Text(p['is_hidden']==true?tr('إظهار المنشور','Restore post'):tr('إخفاء المنشور','Hide post'))),
+                    PopupMenuItem(value:p['is_pinned']==true?'unpin':'pin',child:Text(p['is_pinned']==true?tr('إلغاء التثبيت','Unpin post'):tr('تثبيت المنشور','Pin post'))),
+                    PopupMenuItem(value:'delete',child:Text(tr('حذف نهائي','Delete permanently'))),
+                   ]),
+                  ))),
+                  if(canPermission('content_manage')) Text(tr('التعليقات','Comments'),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold)),
+                  if(canPermission('content_manage')&&communityComments.isEmpty) Padding(padding:const EdgeInsets.all(8),child:Text(tr('لا توجد تعليقات.','No comments.'),style:const TextStyle(color:_muted))),
+                  if(canPermission('content_manage')) ...communityComments.map((c)=>Card(color:_panel,child:ListTile(
+                   leading:Icon(c['is_hidden']==true?Icons.visibility_off_rounded:Icons.comment_outlined,color:c['is_hidden']==true?Colors.redAccent:_gold),
+                   title:Text((c['body']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis),
+                   subtitle:Text('${(c['author'] as Map?)?['display_name']??'Member'} • ${(c['is_hidden']==true?tr('مخفي','Hidden'):tr('ظاهر','Visible'))}',style:const TextStyle(color:_muted,fontSize:11)),
+                   trailing:PopupMenuButton<String>(onSelected:(v)=>moderateCommunityContent('comment',c,v),itemBuilder:(_)=>[
+                    PopupMenuItem(value:c['is_hidden']==true?'restore':'hide',child:Text(c['is_hidden']==true?tr('إظهار التعليق','Restore comment'):tr('إخفاء التعليق','Hide comment'))),
+                    PopupMenuItem(value:'delete',child:Text(tr('حذف نهائي','Delete permanently'))),
+                   ]),
+                  ))),
+                  const SizedBox(height:18),
+                  if(canPermission('announcements_manage')) Text(tr('الإعلانات الإدارية','Administrative announcements'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canPermission('announcements_manage')) Align(alignment:AlignmentDirectional.centerStart,child:FilledButton.icon(onPressed:()=>editAnnouncement(),icon:const Icon(Icons.campaign_rounded),label:Text(tr('إنشاء إعلان جديد','Create announcement')))),
+                  if(canPermission('announcements_manage')&&announcements.isEmpty) Padding(padding:const EdgeInsets.all(10),child:Text(tr('لا توجد إعلانات إدارية بعد.','No admin announcements yet.'))),
+                  if(canPermission('announcements_manage')) ...announcements.map((a)=>Card(color:_panel,child:ListTile(
+                   leading:Icon(a['severity']=='urgent'?Icons.priority_high_rounded:a['severity']=='important'?Icons.campaign_rounded:Icons.info_outline_rounded,color:a['severity']=='urgent'?Colors.redAccent:_gold),
+                   title:Text((a['title']??'').toString(),maxLines:1,overflow:TextOverflow.ellipsis),
+                   subtitle:Text((a['is_published']==true?tr('منشور','Published'):tr('مسودة / متوقف','Draft / paused'))+' • '+(a['severity']??'info').toString(),style:const TextStyle(color:_muted)),
+                   trailing:PopupMenuButton<String>(onSelected:(v){if(v=='edit')editAnnouncement(a);else if(v=='delete')deleteAnnouncement(a);else{final payload={'is_published':v=='publish','updated_at':DateTime.now().toUtc().toIso8601String()};Supabase.instance.client.from('admin_announcements').update(payload).eq('id',a['id']).then((_)=>load()).catchError((e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));});}},itemBuilder:(_)=>[PopupMenuItem(value:'edit',child:Text(tr('تعديل','Edit'))),PopupMenuItem(value:a['is_published']==true?'pause':'publish',child:Text(a['is_published']==true?tr('إيقاف النشر','Unpublish'):tr('نشر','Publish'))),PopupMenuItem(value:'delete',child:Text(tr('حذف','Delete')))]),
+                  ))),
+                  const SizedBox(height:18),
+                  if(canPermission('app_settings_manage')) Text(tr('إعدادات التطبيق العامة','Global app settings'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canPermission('app_settings_manage')) ...['maintenance_mode','minimum_version','public_announcements'].map((key){final found=appSettings.where((x)=>x['key']==key).toList();final val=found.isEmpty?null:found.first;return Card(color:_panel,child:ListTile(title:Text(key),subtitle:Text(val==null?tr('غير مضبوط','Not configured'):val['value'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted)),trailing:IconButton(icon:const Icon(Icons.edit,color:_gold),onPressed:()=>editAppSetting(val,key))));}),
+                  if(canPermission('audit_view')) Text(tr('سجل العمليات الإدارية','Administrative audit log'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canPermission('audit_view')&&auditLogs.isEmpty) Padding(padding:const EdgeInsets.all(12),child:Text(tr('لا توجد عمليات مسجلة بعد.','No recorded actions yet.'))),
+                  if(canPermission('audit_view')) ...auditLogs.map((a)=>Card(color:_panel,child:ListTile(leading:const Icon(Icons.history_rounded,color:_gold),title:Text((a['action_key']??'').toString(),style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text('${a['entity_type']} • ${a['entity_id']??''}\n${a['reason']??''}\n${a['created_at']??''}',style:const TextStyle(color:_muted,fontSize:10)),isThreeLine:true))),
+                  const SizedBox(height:18),
+                  if(canPermission('reports_manage')||widget.role=='support') Text(tr('البلاغات', 'Reports'),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  if ((canPermission('reports_manage')||widget.role=='support')&&reports.isEmpty)
                     Padding(
                       padding: const EdgeInsets.all(16),
                       child: Text(tr('لا توجد بلاغات.', 'No reports.')),
                     ),
-                  ...reports.map((r) => Card(
+                  if(canPermission('reports_manage')||widget.role=='support') ...reports.map((r) => Card(
                         color: _panel,
                         child: ListTile(
                           title: Text((r['reason'] ?? '').toString()),
@@ -475,159 +1536,637 @@ class _AdminScreenState extends State<AdminScreen>{
     );
   }
 
+  Widget _adminMetric(String label,int value,IconData icon)=>Container(
+   width:MediaQuery.of(context).size.width>600?145:((MediaQuery.of(context).size.width-72)/2),
+   padding:const EdgeInsets.all(11),
+   decoration:BoxDecoration(color:_bg,borderRadius:BorderRadius.circular(13),border:Border.all(color:_gold.withOpacity(.2))),
+   child:Row(children:[Icon(icon,color:_gold,size:19),const SizedBox(width:8),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+    Text(value.toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:18)),
+    Text(label,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted,fontSize:10)),
+   ]))]),
+  );
 }
 class NotificationsScreen extends StatefulWidget{
  const NotificationsScreen({super.key,required this.english});final bool english;
  @override State<NotificationsScreen> createState()=>_NotificationsScreenState();
 }
 class _NotificationsScreenState extends State<NotificationsScreen>{
- List<Map<String,dynamic>> rows=[];bool loading=true;
+ List<Map<String,dynamic>> rows=[];bool loading=true;final Set<String> _updating= <String>{};int _loadGeneration=0;
  String tr(String a,String b)=>widget.english?b:a;
  @override void initState(){super.initState();load();}
- Future<void> load()async{try{final uid=Supabase.instance.client.auth.currentUser!.id;final r=await Supabase.instance.client.from('notifications').select('id,title,body,notification_type,is_read,created_at').eq('user_id',uid).order('created_at',ascending:false).limit(100);if(mounted)setState(()=>rows=List<Map<String,dynamic>>.from(r));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
- Future<void> markRead(Map<String,dynamic> n)async{await Supabase.instance.client.from('notifications').update({'is_read':true}).eq('id',n['id']);await load();}
- @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text(tr('الإشعارات','Notifications')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):rows.isEmpty?Center(child:Text(tr('لا توجد إشعارات حالياً.','No notifications yet.'))):ListView(children:rows.map((n)=>ListTile(leading:Icon(n['notification_type']=='gift'?Icons.card_giftcard:Icons.notifications,color:n['is_read']==true?_muted:_gold),title:Text((n['title']??'').toString()),subtitle:Text((n['body']??'').toString(),style:const TextStyle(color:_muted)),onTap:()=>markRead(n))).toList())));
-}
-
-class EditProfileScreen extends StatefulWidget{
- const EditProfileScreen({super.key,required this.english});final bool english;
- @override State<EditProfileScreen> createState()=>_EditProfileScreenState();
-}
-class _EditProfileScreenState extends State<EditProfileScreen>{
- final name=TextEditingController(),bio=TextEditingController();bool loading=true,saving=false;String? avatarUrl,coverUrl;
- String tr(String a,String b)=>widget.english?b:a;
- @override void initState(){super.initState();load();}
- Future<void> load()async{try{final uid=Supabase.instance.client.auth.currentUser!.id;final p=await Supabase.instance.client.from('profiles').select('display_name,bio,avatar_url,cover_url').eq('id',uid).single();name.text=p['display_name']??'';bio.text=p['bio']??'';avatarUrl=p['avatar_url']?.toString();coverUrl=p['cover_url']?.toString();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
- Future<void> pickAvatar()async{final source=await showModalBottomSheet<ImageSource>(context:context,builder:(ctx)=>SafeArea(child:Wrap(children:[ListTile(leading:const Icon(Icons.photo_library_outlined),title:Text(tr('اختيار من المعرض','Choose from gallery')),onTap:()=>Navigator.pop(ctx,ImageSource.gallery)),ListTile(leading:const Icon(Icons.photo_camera_outlined),title:Text(tr('التقاط صورة بالكاميرا','Take a photo')),onTap:()=>Navigator.pop(ctx,ImageSource.camera))])));if(source==null)return;final image=await ImagePicker().pickImage(source:source,imageQuality:88,maxWidth:1200);if(image==null)return;try{final uid=Supabase.instance.client.auth.currentUser!.id;final path='$uid/avatar-${DateTime.now().millisecondsSinceEpoch}.jpg';await Supabase.instance.client.storage.from('avatars').upload(path,File(image.path),fileOptions:const FileOptions(upsert:true));final url=Supabase.instance.client.storage.from('avatars').getPublicUrl(path);await Supabase.instance.client.from('profiles').update({'avatar_url':url}).eq('id',uid);if(mounted)setState(()=>avatarUrl=url);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
- Future<void> pickCover()async{
-  final image=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:88,maxWidth:1800);
-  if(image==null)return;
-  try{final uid=Supabase.instance.client.auth.currentUser!.id;final path=uid+'/cover-'+DateTime.now().millisecondsSinceEpoch.toString()+'.jpg';await Supabase.instance.client.storage.from('profile-covers').upload(path,File(image.path),fileOptions:const FileOptions(upsert:true));final url=Supabase.instance.client.storage.from('profile-covers').getPublicUrl(path);await Supabase.instance.client.from('profiles').update({'cover_url':url}).eq('id',uid);if(mounted)setState(()=>coverUrl=url);}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ Future<void> load()async{
+  final generation=++_loadGeneration;
+  if(mounted)setState(()=>loading=true);
+  try{
+   final user=Supabase.instance.client.auth.currentUser;
+   if(user==null)throw StateError('No active session');
+   final r=await Supabase.instance.client.from('notifications').select('id,title,body,notification_type,is_read,created_at').eq('user_id',user.id).order('created_at',ascending:false).limit(100);
+   if(mounted&&generation==_loadGeneration)setState(()=>rows=List<Map<String,dynamic>>.from(r));
+  }catch(e){
+   if(mounted&&generation==_loadGeneration)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر تحميل الإشعارات. تحقق من الاتصال وحاول مجدداً.','Could not load notifications. Check your connection and try again.'))));
+   debugPrint('Notifications load failed: $e');
+  }finally{if(mounted&&generation==_loadGeneration)setState(()=>loading=false);}
  }
- Future<void> save()async{if(name.text.trim().length<2)return;setState(()=>saving=true);try{final uid=Supabase.instance.client.auth.currentUser!.id;await Supabase.instance.client.from('profiles').update({'display_name':name.text.trim(),'bio':bio.text.trim()}).eq('id',uid);if(mounted){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم حفظ الملف الشخصي.','Profile saved.'))));Navigator.pop(context);}}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>saving=false);}}
- @override void dispose(){name.dispose();bio.dispose();super.dispose();}
- @override
- Widget build(BuildContext context) {
-  return Directionality(
-   textDirection: widget.english ? TextDirection.ltr : TextDirection.rtl,
-   child: Scaffold(
-    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-    appBar: AppBar(
-     backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-     title: Text(tr('تعديل الملف الشخصي', 'Edit profile')),
-    ),
-    body: loading
-     ? const Center(child: CircularProgressIndicator())
-     : ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-         Stack(
-          children: [
-           ClipRRect(
-            borderRadius: BorderRadius.circular(18),
-            child: coverUrl != null && coverUrl!.isNotEmpty
-             ? Image.network(
-                coverUrl!,
-                height: 150,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(
-                 height: 150,
-                 width: double.infinity,
-                 color: Theme.of(context).colorScheme.surface,
-                 alignment: Alignment.center,
-                 child: const Icon(Icons.image_not_supported_outlined),
-                ),
-               )
-             : Container(
-                height: 150,
-                width: double.infinity,
-                decoration: const BoxDecoration(
-                 borderRadius: BorderRadius.all(Radius.circular(18)),
-                 gradient: LinearGradient(
-                  colors: [Color(0xFF55217B), Color(0xFF15151D)],
-                 ),
-                ),
-                alignment: Alignment.center,
-                child: const Icon(Icons.image_outlined, size: 42, color: Colors.white70),
-               ),
-           ),
-           Positioned(
-            bottom: 8,
-            left: 8,
-            child: FilledButton.tonalIcon(
-             onPressed: pickCover,
-             icon: const Icon(Icons.wallpaper),
-             label: Text(tr('تغيير الغلاف', 'Change cover')),
-            ),
-           ),
-          ],
-         ),
-         const SizedBox(height: 18),
-         Center(
-          child: Stack(
-           children: [
-            CircleAvatar(
-             radius: 52,
-             backgroundImage: avatarUrl != null ? NetworkImage(avatarUrl!) : null,
-             child: avatarUrl == null ? const Icon(Icons.person, size: 48) : null,
-            ),
-            Positioned(
-             bottom: 0,
-             right: 0,
-             child: IconButton.filled(
-              onPressed: pickAvatar,
-              icon: const Icon(Icons.camera_alt),
-             ),
-            ),
-           ],
-          ),
-         ),
-         const SizedBox(height: 18),
-         TextField(
-          controller: name,
-          maxLength: 40,
-          decoration: InputDecoration(labelText: tr('الاسم الظاهر', 'Display name')),
-         ),
-         const SizedBox(height: 14),
-         TextField(
-          controller: bio,
-          maxLength: 300,
-          maxLines: 5,
-          decoration: InputDecoration(labelText: tr('السيرة الذاتية', 'Bio')),
-         ),
-         const SizedBox(height: 20),
-         FilledButton(
-          onPressed: saving ? null : save,
-          child: saving
-           ? const CircularProgressIndicator()
-           : Text(tr('حفظ التغييرات', 'Save changes')),
-         ),
-        ],
-       ),
+ Future<void> markRead(Map<String,dynamic> n)async{
+  final id=n['id']?.toString();if(id==null||id.isEmpty||n['is_read']==true||!_updating.add(id))return;
+  try{
+   await Supabase.instance.client.from('notifications').update({'is_read':true}).eq('id',id);
+   if(mounted)setState(()=>n['is_read']=true);
+  }catch(e){
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر تحديث الإشعار. حاول مرة أخرى.','Could not update notification. Please try again.'))));
+   debugPrint('Mark notification read failed: $e');
+  }finally{_updating.remove(id);}
+ }
+ @override Widget build(BuildContext context)=>Directionality(
+  textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
+  child:Scaffold(
+   backgroundColor:const Color(0xFF090316),
+   appBar:AppBar(
+    backgroundColor:const Color(0xFF130629),foregroundColor:Colors.white,elevation:0,
+    title:Text(tr('الإشعارات','Notifications'),style:const TextStyle(fontWeight:FontWeight.w900)),
+    actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded,color:_gold))],
    ),
+   body:Container(
+    decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF2E1065),Color(0xFF130629),Color(0xFF090316)],stops:[0,.42,1])),
+    child:loading
+      ?const Center(child:CircularProgressIndicator(color:_gold))
+      :rows.isEmpty
+        ?Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
+          Container(width:76,height:76,decoration:BoxDecoration(shape:BoxShape.circle,color:_purple.withOpacity(.16),border:Border.all(color:const Color(0x887C3AED)),boxShadow:[BoxShadow(color:_purple.withOpacity(.2),blurRadius:20)]),child:const Icon(Icons.notifications_none_rounded,size:36,color:_gold)),
+          const SizedBox(height:12),
+          Text(tr('لا توجد إشعارات حالياً.','No notifications yet.'),style:const TextStyle(color:Colors.white70)),
+        ]))
+        :ListView.separated(
+          padding:const EdgeInsets.fromLTRB(14,14,14,24),itemCount:rows.length,separatorBuilder:(_,__)=>const SizedBox(height:9),
+          itemBuilder:(context,index){
+           final n=rows[index];final read=n['is_read']==true;final type=n['notification_type']?.toString();
+           final icon=type=='gift'?Icons.card_giftcard_rounded:type=='follow'?Icons.person_add_alt_1_rounded:type=='message'?Icons.mark_chat_unread_rounded:Icons.notifications_active_rounded;
+           final created=DateTime.tryParse(n['created_at']?.toString()??'')?.toLocal();
+           final stamp=created==null?'': '${created.year}/${created.month.toString().padLeft(2,'0')}/${created.day.toString().padLeft(2,'0')}  ${created.hour.toString().padLeft(2,'0')}:${created.minute.toString().padLeft(2,'0')}';
+           return Material(color:Colors.transparent,child:InkWell(
+            borderRadius:BorderRadius.circular(18),onTap:()=>markRead(n),
+            child:Container(
+             padding:const EdgeInsets.all(13),
+             decoration:BoxDecoration(
+              gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:read?[const Color(0xD9170A2E),const Color(0xF20D061B)]:[const Color(0xF02B1252),const Color(0xF20D061B)]),
+              borderRadius:BorderRadius.circular(18),
+              border:Border.all(color:read?const Color(0x557C3AED):const Color(0xB8C084FC),width:read?1:1.2),
+              boxShadow:[BoxShadow(color:_purple.withOpacity(read ? 0.10 : 0.20),blurRadius:14)],
+             ),
+             child:Row(children:[
+              Container(width:46,height:46,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)]),boxShadow:[BoxShadow(color:const Color(0xFFF59E0B).withOpacity(.18),blurRadius:12)]),child:Icon(icon,color:const Color(0xFF24160A),size:22)),
+              const SizedBox(width:12),
+              Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+               Row(children:[
+                Expanded(child:Text((n['title']??'').toString(),style:TextStyle(color:Colors.white,fontSize:13,fontWeight:read?FontWeight.w600:FontWeight.w900))),
+                if(!read)Container(width:7,height:7,decoration:const BoxDecoration(shape:BoxShape.circle,color:_gold)),
+               ]),
+               const SizedBox(height:4),
+               Text((n['body']??'').toString(),style:const TextStyle(color:Color(0xFFC8B9DF),fontSize:11),maxLines:3,overflow:TextOverflow.ellipsis),
+               if(stamp.isNotEmpty)Padding(padding:const EdgeInsets.only(top:5),child:Text(stamp,style:const TextStyle(color:Color(0xFF9B86BC),fontSize:9))),
+              ])),
+             ]),
+            ),
+           ));
+          },
+         ),
+   ),
+  ),
+ );
+}
+
+class EditProfileScreen extends StatefulWidget {
+  const EditProfileScreen({super.key, required this.english});
+  final bool english;
+  @override
+  State<EditProfileScreen> createState() => _EditProfileScreenState();
+}
+
+class _EditProfileScreenState extends State<EditProfileScreen> {
+  final name = TextEditingController();
+  final bio = TextEditingController();
+  bool loading = true, saving = false, uploadingAvatar = false, uploadingCover = false;
+  String? avatarUrl, coverUrl;
+
+  String tr(String ar, String en) => widget.english ? en : ar;
+  void notice(String message) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw StateError('No active session');
+      final row = await Supabase.instance.client.from('profiles')
+        .select('display_name,bio,avatar_url,cover_url').eq('id', user.id).single();
+      if (!mounted) return;
+      name.text = (row['display_name'] ?? '').toString();
+      bio.text = (row['bio'] ?? '').toString();
+      setState(() {
+        avatarUrl = row['avatar_url']?.toString();
+        coverUrl = row['cover_url']?.toString();
+      });
+    } catch (e) {
+      debugPrint('Profile editor load failed: $e');
+      notice(tr('تعذر تحميل بيانات الملف الشخصي. حاول تحديث الصفحة.','Could not load profile details. Please try again.'));
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> pickAvatar() async {
+    if (uploadingAvatar || saving) return;
+    setState(() => uploadingAvatar = true);
+    try {
+      final source = await showModalBottomSheet<ImageSource>(
+        context: context,
+        builder: (ctx) => SafeArea(child: Wrap(children: [
+          ListTile(leading: const Icon(Icons.photo_library_outlined),
+            title: Text(tr('اختيار من المعرض','Choose from gallery')),
+            onTap: () => Navigator.pop(ctx, ImageSource.gallery)),
+          ListTile(leading: const Icon(Icons.photo_camera_outlined),
+            title: Text(tr('التقاط صورة بالكاميرا','Take a photo')),
+            onTap: () => Navigator.pop(ctx, ImageSource.camera)),
+        ])),
+      );
+      if (source == null || !mounted) return;
+      final image = await ImagePicker().pickImage(source: source, imageQuality: 88, maxWidth: 1200);
+      if (image == null || !mounted) return;
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw StateError('No active session');
+      final path = user.id + '/avatar-' + DateTime.now().millisecondsSinceEpoch.toString() + '.jpg';
+      await Supabase.instance.client.storage.from('avatars')
+        .upload(path, File(image.path), fileOptions: const FileOptions(upsert: true));
+      final url = Supabase.instance.client.storage.from('avatars').getPublicUrl(path);
+      await Supabase.instance.client.from('profiles').update({'avatar_url': url}).eq('id', user.id);
+      if (mounted) {
+        setState(() => avatarUrl = url);
+        notice(tr('تم تحديث الصورة الشخصية.','Profile photo updated.'));
+      }
+    } catch (e) {
+      debugPrint('Avatar upload failed: $e');
+      notice(tr('تعذر رفع الصورة. تحقق من الاتصال وحاول مرة ثانية.','Could not upload the photo. Check your connection and try again.'));
+    } finally {
+      if (mounted) setState(() => uploadingAvatar = false);
+    }
+  }
+
+  Future<void> pickCover() async {
+    if (uploadingCover || saving) return;
+    setState(() => uploadingCover = true);
+    try {
+      final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 1800);
+      if (image == null || !mounted) return;
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw StateError('No active session');
+      final path = user.id + '/cover-' + DateTime.now().millisecondsSinceEpoch.toString() + '.jpg';
+      await Supabase.instance.client.storage.from('covers')
+        .upload(path, File(image.path), fileOptions: const FileOptions(upsert: true));
+      final url = Supabase.instance.client.storage.from('covers').getPublicUrl(path);
+      await Supabase.instance.client.from('profiles').update({'cover_url': url}).eq('id', user.id);
+      if (mounted) {
+        setState(() => coverUrl = url);
+        notice(tr('تم تحديث غلاف الملف الشخصي.','Profile cover updated.'));
+      }
+    } catch (e) {
+      debugPrint('Cover upload failed: $e');
+      notice(tr('تعذر رفع الغلاف. تحقق من الاتصال وحاول مرة ثانية.','Could not upload the cover. Check your connection and try again.'));
+    } finally {
+      if (mounted) setState(() => uploadingCover = false);
+    }
+  }
+
+  Future<void> save() async {
+    final displayName = name.text.trim();
+    if (displayName.length < 2 || displayName.length > 40) {
+      notice(tr('الاسم لازم يكون بين حرفين و40 حرفاً.','Name must be between 2 and 40 characters.'));
+      return;
+    }
+    if (bio.text.trim().length > 300 || saving || uploadingAvatar || uploadingCover) return;
+    setState(() => saving = true);
+    try {
+      final user = Supabase.instance.client.auth.currentUser;
+      if (user == null) throw StateError('No active session');
+      await Supabase.instance.client.from('profiles').update({
+        'display_name': displayName,
+        'bio': bio.text.trim(),
+      }).eq('id', user.id);
+      if (mounted) {
+        notice(tr('تم حفظ الملف الشخصي.','Profile saved.'));
+        Navigator.pop(context, true);
+      }
+    } catch (e) {
+      debugPrint('Profile save failed: $e');
+      notice(tr('تعذر حفظ التغييرات. حاول مرة أخرى.','Could not save your changes. Please try again.'));
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    name.dispose();
+    bio.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Directionality(
+    textDirection: widget.english ? TextDirection.ltr : TextDirection.rtl,
+    child: Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(title: Text(tr('تعديل الملف الشخصي','Edit profile'))),
+      body: loading
+        ? const Center(child: CircularProgressIndicator())
+        : ListView(padding: const EdgeInsets.all(18), children: [
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: _gold.withOpacity(.55)),
+              boxShadow: [BoxShadow(color: _purple.withOpacity(.12), blurRadius: 18)],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(21),
+              child: Stack(children: [
+                SizedBox(
+                  height: 158, width: double.infinity,
+                  child: coverUrl != null && coverUrl!.isNotEmpty
+                    ? Image.network(coverUrl!, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => _coverPlaceholder())
+                    : _coverPlaceholder(),
+                ),
+                PositionedDirectional(end: 10, bottom: 10,
+                  child: FilledButton.tonalIcon(
+                    onPressed: uploadingCover || saving ? null : pickCover,
+                    icon: uploadingCover
+                      ? const SizedBox(width: 16,height: 16,child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.wallpaper_rounded),
+                    label: Text(tr('تغيير الغلاف','Change cover')),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 20),
+          Center(child: Stack(children: [
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: _gold, width: 2),
+                boxShadow: [BoxShadow(color: _purple.withOpacity(.22), blurRadius: 18)]),
+              child: CircleAvatar(
+                radius: 52,
+                backgroundColor: _panel,
+                backgroundImage: avatarUrl != null && avatarUrl!.isNotEmpty ? NetworkImage(avatarUrl!) : null,
+                onBackgroundImageError: (_, __) {},
+                child: avatarUrl == null || avatarUrl!.isEmpty
+                  ? const Icon(Icons.person_rounded, size: 48, color: _gold) : null,
+              ),
+            ),
+            Positioned(bottom: 0, right: 0, child: IconButton.filled(
+              onPressed: uploadingAvatar || saving ? null : pickAvatar,
+              icon: uploadingAvatar
+                ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.camera_alt_rounded),
+            )),
+          ])),
+          const SizedBox(height: 22),
+          TextField(controller: name, maxLength: 40, textInputAction: TextInputAction.next,
+            decoration: InputDecoration(labelText: tr('الاسم الظاهر','Display name'), prefixIcon: const Icon(Icons.badge_outlined))),
+          const SizedBox(height: 14),
+          TextField(controller: bio, maxLength: 300, maxLines: 4,
+            decoration: InputDecoration(labelText: tr('السيرة الذاتية','Bio'), alignLabelWithHint: true, prefixIcon: const Icon(Icons.notes_rounded))),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: saving || uploadingAvatar || uploadingCover ? null : save,
+            icon: saving ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2))
+              : const Icon(Icons.save_rounded),
+            label: Text(tr('حفظ التغييرات','Save changes')),
+          ),
+        ]),
+    ),
   );
- }
 
+  Widget _coverPlaceholder() => Container(
+    decoration: const BoxDecoration(gradient: LinearGradient(
+      begin: Alignment.topLeft, end: Alignment.bottomRight,
+      colors: [Color(0xFF55217B), Color(0xFF15151D)],
+    )),
+    alignment: Alignment.center,
+    child: const Icon(Icons.image_outlined, size: 42, color: Colors.white70),
+  );
 }
 
-class AssetsScreen extends StatefulWidget{
- const AssetsScreen({super.key,required this.english});final bool english;
- @override State<AssetsScreen> createState()=>_AssetsScreenState();
+class AssetsScreen extends StatefulWidget {
+  const AssetsScreen({super.key, required this.english});
+  final bool english;
+  @override State<AssetsScreen> createState() => _AssetsScreenState();
 }
-class _AssetsScreenState extends State<AssetsScreen>{
- bool loading=true;int balance=0;List<Map<String,dynamic>> transactions=[],gifts=[];
- String tr(String a,String b)=>widget.english?b:a;
- @override void initState(){super.initState();load();}
- Future<void> load()async{try{final uid=Supabase.instance.client.auth.currentUser!.id;final w=await Supabase.instance.client.from('wallet_accounts').select('balance').eq('user_id',uid).maybeSingle();final t=await Supabase.instance.client.from('wallet_transactions').select('amount,transaction_type,description,created_at').eq('user_id',uid).order('created_at',ascending:false).limit(50);final g=await Supabase.instance.client.from('gifts').select('name,coin_price').eq('is_active',true).order('sort_order');if(mounted)setState((){balance=(w?['balance'] as num?)?.toInt()??0;transactions=List<Map<String,dynamic>>.from(t);gifts=List<Map<String,dynamic>>.from(g);});}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
- @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:Theme.of(context).scaffoldBackgroundColor,appBar:AppBar(backgroundColor:Theme.of(context).scaffoldBackgroundColor,title:Text(tr('ممتلكاتي','My Assets')),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
-  Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xFF60458F),Color(0xFF202A49)])),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr('رصيد العملات','Coin balance')),const SizedBox(height:8),Text(balance.toString(),style:const TextStyle(fontSize:32,fontWeight:FontWeight.w900,color:_gold)),const SizedBox(height:12),FilledButton.icon(onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('الشحن سيُفعّل بعد ربط بوابة الدفع.','Top-up will be enabled after payment provider setup.')))),icon:const Icon(Icons.add_card),label:Text(tr('شحن الرصيد','Top up')))])),
-  const SizedBox(height:20),Text(tr('الهدايا المتاحة','Available gifts'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-  ...gifts.map((g)=>ListTile(leading:const Icon(Icons.card_giftcard,color:_gold),title:Text(g['name'].toString()),trailing:Text(g['coin_price'].toString()+' coins',style:const TextStyle(color:_gold)))),
-  const SizedBox(height:20),Text(tr('سجل العمليات','Transaction history'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
-  if(transactions.isEmpty)Padding(padding:const EdgeInsets.all(18),child:Text(tr('لا توجد عمليات حتى الآن.','No transactions yet.'),style:const TextStyle(color:_muted))),
-  ...transactions.map((t)=>ListTile(leading:Icon((t['amount'] as num)>0?Icons.south_west:Icons.north_east,color:(t['amount'] as num)>0?Colors.greenAccent:Colors.orangeAccent),title:Text((t['description']??t['transaction_type']).toString()),trailing:Row(mainAxisSize:MainAxisSize.min,children:[Text((t['amount'] as num)>0?'+':''),Text((t['amount']??0).toString(),style:const TextStyle(color:_gold))])))
- ])));
+
+class _AssetsScreenState extends State<AssetsScreen> {
+  bool loading = true, applying = false, walletUnavailable = false;
+  int balance = 0, vipLevel = 1;
+  String selected = 'frames';
+  String profileFrame = 'default', roomBackground = 'aurora', micFrame = 'default';
+  String? ownedRoomId, avatarUrl;
+  Set<String> ownedAssetCodes = <String>{};
+  List<Map<String,dynamic>> transactions = [], gifts = [];
+  String tr(String a, String b) => widget.english ? b : a;
+
+  static const _categories = <Map<String,String>>[
+    {'id':'frames','ar':'إطارات الصور','en':'Avatar frames'},
+    {'id':'badges','ar':'الشارات والمستويات','en':'Badges & levels'},
+    {'id':'rooms','ar':'زخارف الغرف','en':'Room themes'},
+    {'id':'posts','ar':'خلفيات المنشورات','en':'Post backgrounds'},
+    {'id':'gifts','ar':'الهدايا','en':'Gifts'},
+  ];
+
+  static const List<Map<String,dynamic>> _visualAssets = [
+    {'id':'royal_gold','category':'frames','name':'الإطار الملكي','en':'Royal Gold','desc':'إطار ذهبي حول صورتك الشخصية','enDesc':'A royal gold frame around your profile photo','applyType':'profile_frame','applyValue':'gold','icon':Icons.workspace_premium_rounded,'colors':[Color(0xFFFFE7A3),Color(0xFF8A5415),Color(0xFFFFD978)]},
+    {'id':'amethyst','category':'frames','name':'إطار الجمشت','en':'Amethyst Frame','desc':'إطار بنفسجي مرصّع','enDesc':'A jeweled amethyst profile ring','applyType':'profile_frame','applyValue':'purple','icon':Icons.diamond_rounded,'colors':[Color(0xFFD8B8FF),Color(0xFF54258A),Color(0xFF9D6BDB)]},
+    {'id':'ice_blue','category':'frames','name':'إطار الجليد','en':'Ice Blue','desc':'إطار فضي بلمعة زرقاء','enDesc':'Silver frame with an icy blue shine','applyType':'profile_frame','applyValue':'diamond','icon':Icons.ac_unit_rounded,'colors':[Color(0xFFE5F6FF),Color(0xFF286A9B),Color(0xFF8AD8FF)]},
+    {'id':'vip_crown','category':'badges','name':'شارة التاج','en':'Crown Badge','desc':'تظهر الشارة وفق مستوى VIP الفعلي لحسابك','enDesc':'Your badge reflects your real VIP level','icon':Icons.workspace_premium_rounded,'colors':[Color(0xFFFFE7A3),Color(0xFF9A6419),Color(0xFFFFD978)]},
+    {'id':'diamond_vip','category':'badges','name':'شارة الألماس','en':'Diamond VIP','desc':'شارة مستويات VIP، وليست تفعيل شراء','enDesc':'VIP level insignia, not a purchasable activation','icon':Icons.diamond_rounded,'colors':[Color(0xFFE8F5FF),Color(0xFF426A9C),Color(0xFF9CE5FF)]},
+    {'id':'aurora','category':'rooms','name':'الشفق القطبي','en':'Aurora','desc':'خلفية هادئة متدرجة للغرفة','enDesc':'A calm aurora room background','applyType':'room_background','applyValue':'aurora','icon':Icons.wb_twilight_rounded,'colors':[Color(0xFF247B83),Color(0xFF172A53),Color(0xFF31134B)]},
+    {'id':'mountains','category':'rooms','name':'الجبال','en':'Mountains','desc':'مشهد جبلي هادئ','enDesc':'A calm mountain landscape','applyType':'room_background','applyValue':'mountains','icon':Icons.landscape_rounded,'colors':[Color(0xFF78909C),Color(0xFF31434E),Color(0xFF18232C)]},
+    {'id':'night_sky','category':'rooms','name':'سماء الليل','en':'Night Sky','desc':'سماء ليلية عميقة','enDesc':'A deep night sky','applyType':'room_background','applyValue':'night_sky','icon':Icons.nights_stay_rounded,'colors':[Color(0xFF40527B),Color(0xFF17213D),Color(0xFF090F20)]},
+    {'id':'ocean','category':'rooms','name':'المحيط','en':'Ocean','desc':'درجات زرقاء بحرية','enDesc':'Ocean blue tones','applyType':'room_background','applyValue':'ocean','icon':Icons.waves_rounded,'colors':[Color(0xFF36A6C7),Color(0xFF14516D),Color(0xFF09263D)]},
+    {'id':'forest','category':'rooms','name':'الغابة','en':'Forest','desc':'خلفية خضراء طبيعية','enDesc':'A natural forest background','applyType':'room_background','applyValue':'forest','icon':Icons.forest_rounded,'colors':[Color(0xFF5E8B65),Color(0xFF244B39),Color(0xFF102B25)]},
+    {'id':'desert','category':'rooms','name':'الصحراء','en':'Desert','desc':'ألوان رملية دافئة','enDesc':'Warm desert colors','applyType':'room_background','applyValue':'desert','icon':Icons.wb_sunny_rounded,'colors':[Color(0xFFD4A66B),Color(0xFF80502D),Color(0xFF39251C)]},
+    {'id':'city','category':'rooms','name':'المدينة','en':'City','desc':'أضواء المدينة ليلاً','enDesc':'City lights at night','applyType':'room_background','applyValue':'city','icon':Icons.location_city_rounded,'colors':[Color(0xFF7E79A7),Color(0xFF34304D),Color(0xFF151322)]},
+    {'id':'purple','category':'rooms','name':'ليلة بنفسجية','en':'Purple Night','desc':'خلفية ملكية بنفسجية','enDesc':'A royal purple backdrop','applyType':'room_background','applyValue':'purple','icon':Icons.nightlight_round,'colors':[Color(0xFF7139A6),Color(0xFF1A0C32),Color(0xFF090316)]},
+    {'id':'lake','category':'rooms','name':'البحيرة','en':'Lake','desc':'انعكاسات مائية هادئة','enDesc':'Quiet water reflections','applyType':'room_background','applyValue':'lake','icon':Icons.water_rounded,'colors':[Color(0xFF7DA9A8),Color(0xFF355B66),Color(0xFF172E3C)]},
+    {'id':'galaxy','category':'rooms','name':'المجرة','en':'Galaxy','desc':'مشهد فضائي عميق','enDesc':'A deep galaxy scene','applyType':'room_background','applyValue':'galaxy','icon':Icons.auto_awesome_rounded,'colors':[Color(0xFF7753B8),Color(0xFF2C1D5C),Color(0xFF0D0A24)]},
+    {'id':'mic_gold','category':'rooms','name':'إطار مايك ذهبي','en':'Gold Mic Frame','desc':'إطار ذهبي لمقاعد المايك في غرفتك','enDesc':'Gold microphone-seat frame for your room','applyType':'mic_frame','applyValue':'gold','icon':Icons.mic_rounded,'colors':[Color(0xFFFFE7A3),Color(0xFF8A5415),Color(0xFFFFD978)]},
+    {'id':'mic_purple','category':'rooms','name':'إطار مايك بنفسجي','en':'Purple Mic Frame','desc':'إطار بنفسجي لمقاعد المايك في غرفتك','enDesc':'Purple microphone-seat frame for your room','applyType':'mic_frame','applyValue':'purple','icon':Icons.mic_rounded,'colors':[Color(0xFFD8B8FF),Color(0xFF54258A),Color(0xFF9D6BDB)]},
+    {'id':'mic_diamond','category':'rooms','name':'إطار مايك ألماسي','en':'Diamond Mic Frame','desc':'إطار ألماسي لمقاعد المايك في غرفتك','enDesc':'Diamond microphone-seat frame for your room','applyType':'mic_frame','applyValue':'diamond','icon':Icons.diamond_rounded,'colors':[Color(0xFFE5F6FF),Color(0xFF286A9B),Color(0xFF8AD8FF)]},
+    {'id':'gold_post','category':'posts','name':'لمسة ذهبية','en':'Golden Touch','desc':'خلفية ذهبية أنيقة لمنشورك القادم','enDesc':'An elegant gold background for your next post','applyType':'post_background','applyValue':'gold_post','icon':Icons.auto_awesome_rounded,'colors':[Color(0xFF8B672A),Color(0xFF2D1B27),Color(0xFF100B1C)]},
+    {'id':'purple_post','category':'posts','name':'ليلكي','en':'Lilac','desc':'خلفية بنفسجية ناعمة لمنشورك القادم','enDesc':'A soft lilac background for your next post','applyType':'post_background','applyValue':'purple_post','icon':Icons.palette_rounded,'colors':[Color(0xFF9867C5),Color(0xFF42245F),Color(0xFF160D26)]},
+  ];
+
+  @override void initState() { super.initState(); load(); }
+
+  Future<void> load() async {
+    if (mounted) setState(() => loading = true);
+    final db = Supabase.instance.client;
+    final uid = db.auth.currentUser?.id;
+    var nextBalance = 0, nextVip = 1;
+    var nextFrame = 'default', nextBackground = 'aurora', nextMicFrame = 'default';
+    String? nextRoomId, nextAvatarUrl;
+    var nextWalletUnavailable = false;
+    var nextTransactions = <Map<String,dynamic>>[];
+    var nextGifts = <Map<String,dynamic>>[];
+    var nextOwnedAssetCodes = <String>{};
+    if (uid != null) {
+      try {
+        final p = await db.from('profiles').select('profile_frame,vip_level,avatar_url').eq('id', uid).single();
+        nextFrame = (p['profile_frame'] ?? 'default').toString();
+        nextVip = (p['vip_level'] as num?)?.toInt() ?? 1;
+        nextAvatarUrl = p['avatar_url']?.toString();
+      } catch (e) { debugPrint('Asset profile load: $e'); }
+      try {
+        final room = await db.from('rooms').select('id,background_key,mic_frame').eq('owner_id', uid).maybeSingle();
+        if (room != null) {
+          nextRoomId = room['id']?.toString();
+          nextBackground = (room['background_key'] ?? 'aurora').toString();
+          nextMicFrame = (room['mic_frame'] ?? 'default').toString();
+        }
+      } catch (e) { debugPrint('Asset room load: $e'); }
+      try {
+        final w = await db.from('wallet_accounts').select('balance').eq('user_id', uid).maybeSingle();
+        nextBalance = (w?['balance'] as num?)?.toInt() ?? 0;
+      } catch (e) { nextWalletUnavailable = true; debugPrint('Asset wallet load: $e'); }
+      try {
+        final rows = await db.from('wallet_transactions').select('amount,transaction_type,description,created_at').eq('user_id', uid).order('created_at', ascending: false).limit(30);
+        nextTransactions = List<Map<String,dynamic>>.from(rows);
+      } catch (e) { debugPrint('Asset transactions load: $e'); }
+      try {
+        final inventoryRows = await db.from('user_inventory').select('item_id').eq('user_id', uid);
+        final itemIds = List<Map<String,dynamic>>.from(inventoryRows).map((row)=>row['item_id'].toString()).toList();
+        if (itemIds.isNotEmpty) {
+          final items = await db.from('store_items').select('item_code').inFilter('id', itemIds);
+          nextOwnedAssetCodes = List<Map<String,dynamic>>.from(items).map((row)=>row['item_code'].toString()).toSet();
+        }
+      } catch (e) { debugPrint('Asset inventory load: $e'); }
+
+    }
+    try {
+      final rows = await db.from('gifts').select('id,name,coin_price,image_url').eq('is_active', true).order('sort_order');
+      nextGifts = List<Map<String,dynamic>>.from(rows);
+    } catch (e) { debugPrint('Asset gifts load: $e'); }
+    if (!mounted) return;
+    setState(() {
+      balance = nextBalance; vipLevel = nextVip; profileFrame = nextFrame;
+      roomBackground = nextBackground; micFrame = nextMicFrame; ownedRoomId = nextRoomId; avatarUrl = nextAvatarUrl;
+      walletUnavailable = nextWalletUnavailable; transactions = nextTransactions; gifts = nextGifts; ownedAssetCodes = nextOwnedAssetCodes;
+      loading = false;
+    });
+  }
+
+  List<Map<String,dynamic>> get visibleAssets {
+    if (selected == 'gifts') {
+      return gifts.map((g) => <String,dynamic>{
+        'id':g['id'], 'category':'gifts', 'name':g['name'], 'en':g['name'],
+        'desc':tr('هدية من كتالوج Alfredo','Gift from the Alfredo catalog'),
+        'enDesc':'Gift from the Alfredo catalog', 'icon':Icons.card_giftcard_rounded, 'imageUrl':g['image_url'],
+        'colors':[const Color(0xFFFFD978),const Color(0xFF7A3F8C),const Color(0xFF32105F)],
+        'price':g['coin_price'],
+      }).toList();
+    }
+    return _visualAssets.where((a) => a['category'] == selected).toList();
+  }
+
+  bool isOwned(Map<String,dynamic> asset) => ownedAssetCodes.contains(asset['id']?.toString());
+  bool isActive(Map<String,dynamic> asset) {
+    final type = asset['applyType']?.toString(), value = asset['applyValue']?.toString();
+    if (type == 'profile_frame') return profileFrame == value;
+    if (type == 'room_background') return roomBackground == value;
+    if (type == 'mic_frame') return micFrame == value;
+    return false;
+  }
+
+  Future<void> applyAsset(Map<String,dynamic> asset, BuildContext sheetContext) async {
+    final type = asset['applyType']?.toString();
+    final value = asset['applyValue']?.toString();
+    if (type == null || value == null) return;
+    if (!isOwned(asset) && !isActive(asset)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('هذا العنصر غير مملوك. اشتره من المتجر أولاً.','You do not own this item yet. Purchase it from the store first.'))));
+      return;
+    }
+    if (type == 'post_background') {
+      Navigator.pop(sheetContext);
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => CreatePostScreen(english: widget.english, initialBackground: value)));
+      return;
+    }
+    if ((type == 'room_background' || type == 'mic_frame') && ownedRoomId == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('لازم تكون مالك غرفة حتى تطبق هذا العنصر.','You need to own a room to apply this item.'))));
+      return;
+    }
+    if (applying) return;
+    setState(() => applying = true);
+    try {
+      final db = Supabase.instance.client;
+      final uid = db.auth.currentUser!.id;
+      if (type == 'profile_frame') {
+        await db.from('profiles').update({'profile_frame': value}).eq('id', uid);
+        if (mounted) setState(() => profileFrame = value);
+      } else if (type == 'room_background') {
+        await db.from('rooms').update({'background_key': value}).eq('id', ownedRoomId!).eq('owner_id', uid);
+        if (mounted) setState(() => roomBackground = value);
+      } else if (type == 'mic_frame') {
+        await db.from('rooms').update({'mic_frame': value}).eq('id', ownedRoomId!).eq('owner_id', uid);
+        if (mounted) setState(() => micFrame = value);
+      }
+      if (sheetContext.mounted) Navigator.pop(sheetContext);
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('تم تطبيق العنصر وحفظه.','Item applied and saved.'))));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('تعذر تطبيق العنصر: ', 'Could not apply item: ') + e.toString())));
+    } finally {
+      if (mounted) setState(() => applying = false);
+    }
+  }
+
+  void previewAsset(Map<String,dynamic> asset) {
+    final colors = (asset['colors'] as List).cast<Color>();
+    final type = asset['applyType']?.toString();
+    final canApply = type != null && (isOwned(asset) || isActive(asset)) && (type == 'profile_frame' || type == 'post_background' || ownedRoomId != null);
+    showModalBottomSheet<void>(
+      context: context, backgroundColor: Colors.transparent,
+      builder: (ctx) => Directionality(
+        textDirection: widget.english ? TextDirection.ltr : TextDirection.rtl,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20,20,20,26),
+          decoration: const BoxDecoration(color: Color(0xFF170A2E), borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(width:46,height:4,decoration:BoxDecoration(color:Colors.white24,borderRadius:BorderRadius.circular(8))),
+            const SizedBox(height:18),
+            Container(width:116,height:116,decoration:BoxDecoration(
+              shape:BoxShape.circle,gradient:LinearGradient(colors:colors,begin:Alignment.topLeft,end:Alignment.bottomRight),
+              border:Border.all(color:_gold,width:2),boxShadow:[BoxShadow(color:colors.first.withOpacity(.35),blurRadius:24)],
+            ),child:asset['imageUrl']!=null&&asset['imageUrl'].toString().isNotEmpty
+              ?ClipOval(child:Image.network(asset['imageUrl'].toString(),fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(asset['icon'] as IconData,color:Colors.white,size:52)))
+              :asset['category']=='frames'
+                ?RoyalAvatarFrame(size:92,showCrown:false,accent:colors.first,child:CircleAvatar(backgroundColor:const Color(0xFF34204A),backgroundImage:avatarUrl!=null&&avatarUrl!.isNotEmpty?NetworkImage(avatarUrl!):null,child:avatarUrl==null||avatarUrl!.isEmpty?const Icon(Icons.person,color:Colors.white,size:38):null))
+                :Icon(asset['icon'] as IconData,color:Colors.white,size:52)),
+            const SizedBox(height:15),
+            Text(widget.english ? asset['en'].toString() : asset['name'].toString(),style:const TextStyle(color:_gold,fontSize:19,fontWeight:FontWeight.w900)),
+            const SizedBox(height:7),
+            Text(widget.english ? asset['enDesc'].toString() : asset['desc'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70)),
+            if(asset['price']!=null) Padding(padding:const EdgeInsets.only(top:10),child:Text(asset['price'].toString()+' '+tr('عملة','coins'),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold))),
+            if(asset['category']=='badges') Padding(padding:const EdgeInsets.only(top:10),child:Text('VIP ' + vipLevel.toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900))),
+            if(type!=null && !isOwned(asset) && !isActive(asset)) Padding(padding:const EdgeInsets.only(top:10),child:Text(tr('هذا العنصر غير مملوك. اشتره من المتجر أولاً.','This item is not owned. Purchase it from the store first.'),style:const TextStyle(color:Colors.orangeAccent,fontSize:11))),
+            if(type=='room_background' && ownedRoomId==null) Padding(padding:const EdgeInsets.only(top:10),child:Text(tr('تحتاج إلى امتلاك غرفة لتطبيق الخلفية.','You need to own a room to apply this background.'),style:const TextStyle(color:Colors.white54,fontSize:11))),
+            const SizedBox(height:16),
+            if (canApply) SizedBox(width:double.infinity,child:FilledButton.icon(
+              onPressed: applying ? null : () => applyAsset(asset, ctx),
+              icon: Icon(isActive(asset)?Icons.check_circle:Icons.auto_awesome_rounded),
+              label: Text(isActive(asset)?tr('مُطبق حالياً','Currently applied'):type=='post_background'?tr('استخدمها بمنشور','Use in a post'):tr('تطبيق وحفظ','Apply and save')),
+              style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24123B)),
+            )),
+            if (!canApply) Text(tr('هذه معاينة فقط. الشارات تعتمد على مستوى VIP الحقيقي، والهدايا تُرسل من داخل الغرفة.','Preview only. Badges follow your real VIP level, and gifts are sent from inside a room.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white54,fontSize:11,height:1.5)),
+            const SizedBox(height:8),
+            OutlinedButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق المعاينة','Close preview'))),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget assetCard(Map<String,dynamic> asset) {
+    final colors = (asset['colors'] as List).cast<Color>();
+    final active = isActive(asset);
+    return InkWell(
+      onTap:()=>previewAsset(asset),borderRadius:BorderRadius.circular(18),
+      child:Container(
+        padding:const EdgeInsets.all(11),
+        decoration:BoxDecoration(color:const Color(0xFF1A0D2D),borderRadius:BorderRadius.circular(18),border:Border.all(color:active?_gold:_gold.withOpacity(.22),width:active?1.7:1)),
+        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Expanded(child:Container(width:double.infinity,decoration:BoxDecoration(
+            borderRadius:BorderRadius.circular(13),gradient:LinearGradient(colors:colors,begin:Alignment.topLeft,end:Alignment.bottomRight),
+          ),child:Stack(children:[
+            PositionedDirectional(top:8,end:8,child:Icon(active?Icons.check_circle:Icons.auto_awesome_rounded,color:Colors.white.withOpacity(.8),size:17)),
+            Center(child:asset['imageUrl']!=null&&asset['imageUrl'].toString().isNotEmpty
+              ?ClipRRect(borderRadius:BorderRadius.circular(13),child:Image.network(asset['imageUrl'].toString(),width:double.infinity,height:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>Icon(asset['icon'] as IconData,color:Colors.white,size:37)))
+              :asset['category']=='frames'
+                ?RoyalAvatarFrame(size:58,showCrown:false,accent:colors.first,child:CircleAvatar(backgroundColor:const Color(0xFF34204A),backgroundImage:avatarUrl!=null&&avatarUrl!.isNotEmpty?NetworkImage(avatarUrl!):null,child:avatarUrl==null||avatarUrl!.isEmpty?const Icon(Icons.person,color:Colors.white,size:25):null))
+                :Icon(asset['icon'] as IconData,color:Colors.white,size:37)),
+          ]))),
+          const SizedBox(height:9),
+          Text(widget.english?asset['en'].toString():asset['name'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:11)),
+          const SizedBox(height:4),
+          Row(children:[
+            Expanded(child:Text(active?tr('مُطبق','Applied'):asset['price']!=null?asset['price'].toString()+' 💎':asset['applyType']!=null?(isOwned(asset)?tr('مملوك','Owned'):tr('مغلق','Locked')):tr('معاينة','Preview'),style:TextStyle(color:active?_gold:isOwned(asset)?Colors.greenAccent:Colors.white70,fontSize:10,fontWeight:FontWeight.bold))),
+            const Icon(Icons.visibility_outlined,color:_gold,size:15),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  @override Widget build(BuildContext context) => Directionality(
+    textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
+    child:Scaffold(
+      backgroundColor:const Color(0xFF090316),
+      appBar:AppBar(backgroundColor:const Color(0xFF170A2E),title:Text(tr('مكتبة ممتلكاتي','My Asset Library')),actions:[IconButton(onPressed:loading?null:load,icon:const Icon(Icons.refresh_rounded))]),
+      body:loading?const Center(child:CircularProgressIndicator(color:_gold)):ListView(padding:const EdgeInsets.all(16),children:[
+        Container(
+          padding:const EdgeInsets.all(18),
+          decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF60458F),Color(0xFF202A49),Color(0xFF170A2E)]),border:Border.all(color:_gold.withOpacity(.45))),
+          child:Row(children:[
+            const Icon(Icons.diamond_rounded,color:_gold,size:34),const SizedBox(width:12),
+            Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(tr('رصيد العملات','Coin balance'),style:const TextStyle(color:Colors.white70,fontSize:11)),
+              const SizedBox(height:4),Text(walletUnavailable?tr('غير متاح حالياً','Unavailable'):balance.toString(),style:const TextStyle(fontSize:28,fontWeight:FontWeight.w900,color:_gold)),
+            ])),
+            FilledButton.icon(
+              onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('الرصيد يضيفه الأدمن حالياً. الدفع الحقيقي مؤجل.','The admin currently grants wallet credit. Real payments are deferred.')))),
+              icon:const Icon(Icons.add_card_rounded,size:17),label:Text(tr('شحن','Top up')),
+              style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24123B)),
+            ),
+          ]),
+        ),
+        const SizedBox(height:20),
+        Text(tr('استكشف مكتبة Alfredo','Explore the Alfredo library'),style:const TextStyle(color:_gold,fontSize:17,fontWeight:FontWeight.w900)),
+        const SizedBox(height:5),
+        Text(tr('طبّق إطار ملفك، وخلفية غرفتك وإطار المايك، أو اختر خلفية لمنشورك القادم.','Apply your profile frame, room background and mic frame, or choose a background for your next post.'),style:const TextStyle(color:Colors.white60,fontSize:11,height:1.5)),
+        const SizedBox(height:14),
+        SizedBox(height:40,child:ListView(scrollDirection:Axis.horizontal,children:_categories.map((cat)=>Padding(
+          padding:const EdgeInsetsDirectional.only(end:7),
+          child:ChoiceChip(
+            label:Text(widget.english?cat['en']!:cat['ar']!),selected:selected==cat['id'],
+            onSelected:(_)=>setState(()=>selected=cat['id']!),
+            selectedColor:_gold,backgroundColor:const Color(0xFF24123B),
+            labelStyle:TextStyle(color:selected==cat['id']?const Color(0xFF24123B):Colors.white70,fontSize:10,fontWeight:FontWeight.bold),
+            side:BorderSide(color:selected==cat['id']?_gold:Colors.white24),
+          ),
+        )).toList())),
+        const SizedBox(height:13),
+        if(visibleAssets.isEmpty)Padding(padding:const EdgeInsets.all(24),child:Center(child:Text(tr('ماكو عناصر بهذا القسم حالياً.','No items in this category yet.'),style:const TextStyle(color:Colors.white60))))
+        else GridView.builder(
+          shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:visibleAssets.length,
+          gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:2,mainAxisSpacing:11,crossAxisSpacing:11,childAspectRatio:.88),
+          itemBuilder:(context,index)=>assetCard(visibleAssets[index]),
+        ),
+        const SizedBox(height:22),
+        Text(tr('سجل العمليات','Transaction history'),style:const TextStyle(color:_gold,fontSize:17,fontWeight:FontWeight.w900)),
+        if(transactions.isEmpty)Padding(padding:const EdgeInsets.all(16),child:Text(tr('لا توجد عمليات مسجلة حالياً.','No transactions recorded yet.'),style:const TextStyle(color:Colors.white54)))
+        else ...transactions.map((t){
+          final amount=(t['amount'] as num?)??0;
+          return ListTile(
+            contentPadding:EdgeInsets.zero,
+            leading:Icon(amount>0?Icons.south_west_rounded:Icons.north_east_rounded,color:amount>0?Colors.greenAccent:AlfredoTokens.errorDark),
+            title:Text((t['description']??t['transaction_type']??'').toString(),style:const TextStyle(color:Colors.white,fontSize:12)),
+            trailing:Text((amount>0?'+':'')+amount.toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold)),
+          );
+        }),
+      ]),
+    ),
+  );
 }
 
 class SettingsScreen extends StatefulWidget{
@@ -643,6 +2182,439 @@ class _SettingsScreenState extends State<SettingsScreen>{
  @override Widget build(BuildContext context)=>Directionality(textDirection:english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:Text(tr('الإعدادات','Settings'))),body:ListView(padding:const EdgeInsets.all(18),children:[Text(tr('المظهر','Appearance'),style:const TextStyle(fontWeight:FontWeight.bold)),RadioListTile<String>(value:'dark',groupValue:theme,title:Text(tr('الوضع الداكن','Dark mode')),onChanged:(v){setState(()=>theme=v!);appThemeMode.value=theme=='light'?ThemeMode.light:theme=='system'?ThemeMode.system:ThemeMode.dark;}),RadioListTile<String>(value:'light',groupValue:theme,title:Text(tr('الوضع الفاتح','Light mode')),onChanged:(v){setState(()=>theme=v!);appThemeMode.value=theme=='light'?ThemeMode.light:theme=='system'?ThemeMode.system:ThemeMode.dark;}),RadioListTile<String>(value:'system',groupValue:theme,title:Text(tr('حسب الجهاز','System default')),onChanged:(v){setState(()=>theme=v!);appThemeMode.value=theme=='light'?ThemeMode.light:theme=='system'?ThemeMode.system:ThemeMode.dark;}),const Divider(),Text(tr('اللغة','Language'),style:const TextStyle(fontWeight:FontWeight.bold)),SwitchListTile(value:english,onChanged:(v)=>setState(()=>english=v),title:Text(english?'English':'العربية')),const Divider(),Text(tr('الخصوصية والإشعارات','Privacy and notifications'),style:const TextStyle(fontWeight:FontWeight.bold)),SwitchListTile(value:notifications,onChanged:(v)=>setState(()=>notifications=v),title:Text(tr('الإشعارات','Notifications'))),SwitchListTile(value:sounds,onChanged:(v)=>setState(()=>sounds=v),title:Text(tr('المؤثرات الصوتية','Sound effects'))),SwitchListTile(value:showOnline,onChanged:(v)=>setState(()=>showOnline=v),title:Text(tr('إظهار حالة الاتصال','Show online status'))),SwitchListTile(value:privateProfile,onChanged:(v)=>setState(()=>privateProfile=v),title:Text(tr('حساب خاص','Private profile'))),FilledButton(onPressed:saving?null:save,child:Text(tr('حفظ الإعدادات','Save settings')))])));
 }
 
+class StoreScreen extends StatefulWidget {
+ const StoreScreen({super.key,required this.english});
+ final bool english;
+ @override State<StoreScreen> createState()=>_StoreScreenState();
+}
+class _StoreScreenState extends State<StoreScreen>{
+ List<Map<String,dynamic>> gifts=[],storeItems=[],coinPackages=[],paymentMethods=[],paymentRequests=[];
+ bool loading=true,buying=false,walletUnavailable=false,submittingPayment=false;
+ int walletBalance=0;
+ Set<String> ownedItemIds=<String>{};
+ Map<String,String> equippedSlots=<String,String>{};
+ String query='';
+ String category='all';
+ String tr(String a,String b)=>widget.english?b:a;
+ static const _storeCategories=<Map<String,String>>[
+  {'id':'all','ar':'الكل','en':'All'},
+  {'id':'profile_frame','ar':'إطارات الصور','en':'Profile frames'},
+  {'id':'room_background','ar':'خلفيات الغرف','en':'Room backgrounds'},
+  {'id':'mic_frame','ar':'إطارات المايك','en':'Mic frames'},
+  {'id':'post_background','ar':'خلفيات المنشورات','en':'Post backgrounds'},
+  {'id':'animated_profile_frame','ar':'إطارات متحركة','en':'Animated frames'},
+  {'id':'entrance_effect','ar':'الدخوليات الأسطورية','en':'Legendary entrances'},
+  {'id':'animated_name','ar':'الأسماء المتحركة','en':'Animated names'},
+  {'id':'identity_card','ar':'بطاقات الهوية','en':'Identity cards'},
+  {'id':'animated_room_background','ar':'خلفيات رومات متحركة','en':'Animated room themes'},
+  {'id':'achievement_badge','ar':'شارات الإنجاز','en':'Achievement badges'},
+  {'id':'mic_effect','ar':'مؤثرات المايك','en':'Mic effects'},
+  {'id':'seasonal_item','ar':'الموسميات المحدودة','en':'Seasonal limited items'},
+  {'id':'royal_bundle','ar':'المجموعات الملكية','en':'Royal bundles'},
+  {'id':'seasonal_gift','ar':'الهدايا الموسمية','en':'Seasonal gifts'},
+ ];
+ String itemName(Map<String,dynamic> item){final englishName=(item['name_en']??'').toString().trim();return widget.english&&englishName.isNotEmpty?englishName:item['name'].toString();}
+
+ @override void initState(){super.initState();load();}
+ Future<void> load()async{
+  if(mounted)setState(()=>loading=true);
+  final db=Supabase.instance.client;
+  try{
+   final rows=await db.from('gifts').select('id,name,coin_price,is_active,sort_order,is_seasonal,starts_at,ends_at,rarity,animation_key').eq('is_active',true).order('sort_order');
+   if(mounted)setState(()=>gifts=List<Map<String,dynamic>>.from(rows));
+  }catch(e){
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر تحميل كتالوج الهدايا.','Could not load the gift catalog.'))));
+  }
+  try{
+   final rows=await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price,description,description_en,rarity,animation_key,is_limited,starts_at,ends_at,stock_limit,stock_sold,campaign_key').eq('is_active',true).order('sort_order');
+   final available=List<Map<String,dynamic>>.from(rows).where((x)=>(x['coin_price'] as num?)!=null&&((x['coin_price'] as num).toInt()>0)).toList();
+   if(mounted)setState(()=>storeItems=available);
+  }catch(e){debugPrint('Store items load: $e');}
+  try{
+   final packages=await db.from('coin_packages').select('id,package_code,price_usd,coin_amount,sort_order').eq('is_active',true).order('sort_order');
+   final methods=await db.from('coin_payment_methods').select('id,method_name,instructions,account_label,account_value').eq('is_active',true).order('sort_order');
+   final uid=db.auth.currentUser?.id;
+   final requests=uid==null?[]:await db.from('coin_payment_requests').select('id,package_code,price_usd,coin_amount,status,review_note,created_at').eq('user_id',uid).order('created_at',ascending:false).limit(20);
+   if(mounted)setState((){
+    coinPackages=List<Map<String,dynamic>>.from(packages);
+    paymentMethods=List<Map<String,dynamic>>.from(methods);
+    paymentRequests=List<Map<String,dynamic>>.from(requests);
+   });
+  }catch(e){debugPrint('Coin top-up catalog load: $e');}
+  try{
+   final uid=db.auth.currentUser?.id;
+   if(uid!=null){
+    final wallet=await db.from('wallet_accounts').select('balance').eq('user_id',uid).maybeSingle();
+    final inventory=await db.from('user_inventory').select('item_id').eq('user_id',uid);
+    if(mounted)setState((){
+     walletBalance=(wallet?['balance'] as num?)?.toInt()??0;
+     walletUnavailable=false;
+     ownedItemIds=List<Map<String,dynamic>>.from(inventory).map((x)=>x['item_id'].toString()).toSet();
+    });
+    final loadout=await db.from('user_cosmetic_loadout').select('slot,item_id').eq('user_id',uid);
+    if(mounted)setState(()=>equippedSlots={for(final row in List<Map<String,dynamic>>.from(loadout)) row['slot'].toString():row['item_id'].toString()});
+    final ownedIds=List<Map<String,dynamic>>.from(inventory).map((x)=>x['item_id'].toString()).toList();
+    if(ownedIds.isNotEmpty){
+     final ownedRows=await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price,description,description_en,rarity,animation_key,is_limited,starts_at,ends_at,stock_limit,stock_sold,campaign_key').inFilter('id',ownedIds);
+     if(mounted)setState((){
+      final merged=<String,Map<String,dynamic>>{for(final row in storeItems)row['id'].toString():row};
+      for(final row in List<Map<String,dynamic>>.from(ownedRows)){merged[row['id'].toString()]=row;}
+      storeItems=merged.values.toList();
+     });
+    }
+   }
+  }catch(e){walletUnavailable=true;debugPrint('Store wallet/inventory load: $e');}
+  if(mounted)setState(()=>loading=false);
+ }
+ List<Map<String,dynamic>> get visibleGifts=>gifts.where((g){
+  final now=DateTime.now().toUtc();
+  final start=DateTime.tryParse(g['starts_at']?.toString()??'');
+  final end=DateTime.tryParse(g['ends_at']?.toString()??'');
+  final inWindow=(start==null||!now.isBefore(start))&&(end==null||now.isBefore(end));
+  return inWindow&&g['name'].toString().toLowerCase().contains(query.trim().toLowerCase());
+ }).toList();
+ List<Map<String,dynamic>> get visibleStoreItems=>storeItems.where((x){
+  final now=DateTime.now().toUtc();
+  final start=DateTime.tryParse(x['starts_at']?.toString()??'');
+  final end=DateTime.tryParse(x['ends_at']?.toString()??'');
+  final inWindow=(start==null||!now.isBefore(start))&&(end==null||now.isBefore(end));
+  final owned=ownedItemIds.contains(x['id'].toString());
+  return (owned||inWindow)&&(category=='all'||x['category']==category)&&
+   (x['name'].toString().toLowerCase().contains(query.trim().toLowerCase())||(x['name_en']??'').toString().toLowerCase().contains(query.trim().toLowerCase()));
+ }).toList();
+ String? itemSlot(Map<String,dynamic> item)=>switch(item['category']){
+  'profile_frame'||'animated_profile_frame'=>'profile_frame',
+  'animated_name'=>'animated_name',
+  'identity_card'=>'identity_card',
+  'achievement_badge'=>'achievement_badge',
+  _=>null,
+ };
+ Future<void> equipItem(Map<String,dynamic> item)async{
+  final slot=itemSlot(item);if(slot==null)return;
+  try{
+   await Supabase.instance.client.rpc('equip_store_item',params:{'p_item_id':item['id'],'p_slot':slot});
+   if(mounted)setState(()=>equippedSlots[slot]=item['id'].toString());
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تفعيل العنصر.','Cosmetic equipped.'))));
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
+ Future<void> requestCoinPackage(Map<String,dynamic> package)async{
+  if(submittingPayment)return;
+  if(paymentMethods.isEmpty){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('طرق الدفع غير مضافة حالياً. راجع الإدارة لاحقاً.','Payment methods are not configured yet. Please check back later.'))));return;}
+  final reference=TextEditingController();
+  Map<String,dynamic> method=paymentMethods.first;
+  XFile? proof;
+  final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setDialogState)=>AlertDialog(
+   backgroundColor:const Color(0xFF1A0D2D),title:Text(tr('طلب شحن العملات','Coin top-up request'),style:const TextStyle(color:Colors.white)),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+    Text('${package['coin_amount']} ${tr('عملة','coins')}  •  \$${(package['price_usd'] as num).toStringAsFixed(2)}',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),
+    const SizedBox(height:12),
+    DropdownButtonFormField<String>(value:method['id'].toString(),decoration:InputDecoration(labelText:tr('طريقة الدفع','Payment method')),items:paymentMethods.map((m)=>DropdownMenuItem(value:m['id'].toString(),child:Text(m['method_name'].toString()))).toList(),onChanged:(v){if(v!=null)setDialogState(()=>method=paymentMethods.firstWhere((m)=>m['id'].toString()==v));}),
+    const SizedBox(height:10),
+    Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0xFF2A1744),borderRadius:BorderRadius.circular(12)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Text(method['account_label']?.toString()??'',style:const TextStyle(color:_gold,fontWeight:FontWeight.bold)),
+     SelectableText(method['account_value']?.toString()??'',style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+     const SizedBox(height:6),Text(method['instructions']?.toString()??'',style:const TextStyle(color:Colors.white70,height:1.45)),
+    ])),
+    const SizedBox(height:10),TextField(controller:reference,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:tr('رقم الحوالة (اختياري)','Transfer reference (optional)'))),
+    const SizedBox(height:10),
+    OutlinedButton.icon(onPressed:()async{final picked=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:85,maxWidth:1800);if(picked!=null)setDialogState(()=>proof=picked);},icon:const Icon(Icons.upload_file_rounded),label:Text(proof==null?tr('إرفاق صورة إثبات الدفع','Attach payment proof'):proof!.name)),
+    if(proof!=null)Text(tr('تم اختيار صورة الإثبات.','Proof image selected.'),style:const TextStyle(color:Colors.greenAccent,fontSize:11)),
+    const SizedBox(height:5),Text(tr('لا ترسل الطلب قبل إتمام التحويل وإرفاق الإثبات.','Submit only after completing the transfer and attaching proof.'),style:const TextStyle(color:Colors.white60,fontSize:10)),
+   ])),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:proof==null?null:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A)),child:Text(tr('إرسال للمراجعة','Submit for review')))],
+  )));
+  if(confirmed!=true||proof==null){reference.dispose();return;}
+  setState(()=>submittingPayment=true);
+  String? uploadedPath;
+  try{
+   final user=Supabase.instance.client.auth.currentUser;if(user==null)throw StateError('No active session');
+   final extension=proof!.name.toLowerCase().endsWith('.png')?'png':proof!.name.toLowerCase().endsWith('.webp')?'webp':'jpg';
+   final mime=extension=='png'?'image/png':extension=='webp'?'image/webp':'image/jpeg';
+   uploadedPath='${user.id}/coin-proof-${DateTime.now().microsecondsSinceEpoch}.$extension';
+   await Supabase.instance.client.storage.from('coin-payment-proofs').upload(uploadedPath,File(proof!.path),fileOptions:FileOptions(contentType:mime,upsert:false));
+   await Supabase.instance.client.rpc('submit_coin_payment_request',params:{'p_package_id':package['id'],'p_payment_method_id':method['id'],'p_proof_path':uploadedPath,'p_transfer_reference':reference.text.trim()});
+   await load();
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('وصل طلبك للإدارة. العملات تُضاف بعد الموافقة.','Your request was sent to admin. Coins are credited after approval.'))));
+  }catch(e){
+   if(uploadedPath!=null){try{await Supabase.instance.client.storage.from('coin-payment-proofs').remove([uploadedPath]);}catch(_){}}
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تعذر إرسال الطلب: ','Could not submit request: ')+e.toString())));
+  }
+  finally{reference.dispose();if(mounted)setState(()=>submittingPayment=false);}
+ }
+ Future<void> purchaseItem(Map<String,dynamic> item)async{
+  if(buying||ownedItemIds.contains(item['id'].toString()))return;
+  final price=(item['coin_price'] as num).toInt();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+   backgroundColor:const Color(0xFF1A0D2D),
+   title:Text(tr('تأكيد الشراء','Confirm purchase'),style:const TextStyle(color:Colors.white)),
+   content:Text(tr('شراء ','Buy ')+itemName(item)+'؟ '+price.toString()+' '+tr('عملة','coins'),style:const TextStyle(color:Colors.white70)),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A)),child:Text(tr('شراء','Buy')))],
+  ));
+  if(ok!=true)return;
+  setState(()=>buying=true);
+  try{
+   final advanced=<String>{'animated_profile_frame','entrance_effect','animated_name','identity_card','animated_room_background','achievement_badge','mic_effect','seasonal_item','royal_bundle','seasonal_gift'}.contains(item['category']);
+   await Supabase.instance.client.rpc(advanced?'purchase_advanced_store_item':'purchase_store_item',params:{'p_item_id':item['id']});
+   await load();
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم الشراء وإضافة العنصر إلى مكتبتك.','Purchase complete. The item is now in your library.'))));
+  }catch(e){
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString().contains('Insufficient balance')?tr('رصيدك غير كافٍ.','Insufficient balance.'):e.toString())));
+  }finally{if(mounted)setState(()=>buying=false);}
+ }
+ void previewStoreItem(Map<String,dynamic> item){
+  final category=item['category']?.toString()??'';
+  final icon=switch(category){
+   'animated_profile_frame'=>Icons.auto_awesome_rounded,
+   'entrance_effect'=>Icons.bolt_rounded,
+   'animated_name'=>Icons.text_fields_rounded,
+   'identity_card'=>Icons.badge_rounded,
+   'animated_room_background'=>Icons.motion_photos_on_rounded,
+   'achievement_badge'=>Icons.military_tech_rounded,
+   'mic_effect'||'mic_frame'=>Icons.mic_rounded,
+   'seasonal_item'||'seasonal_gift'=>Icons.redeem_rounded,
+   'royal_bundle'=>Icons.workspace_premium_rounded,
+   'profile_frame'=>Icons.account_circle_rounded,
+   'room_background'=>Icons.wallpaper_rounded,
+   _=>Icons.palette_rounded,
+  };
+  final owned=ownedItemIds.contains(item['id'].toString());
+  final slot=itemSlot(item);
+  showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:Colors.transparent,builder:(ctx)=>Directionality(
+   textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
+   child:Container(
+    padding:const EdgeInsets.fromLTRB(20,20,20,28),
+    decoration:const BoxDecoration(
+     gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF35105F),Color(0xFF170A2E),Color(0xFF090316)]),
+     borderRadius:BorderRadius.vertical(top:Radius.circular(28)),
+     border:Border(top:BorderSide(color:Color(0xFFC084FC),width:1.2)),
+    ),
+    child:Column(mainAxisSize:MainAxisSize.min,children:[
+     Container(width:48,height:4,decoration:BoxDecoration(color:const Color(0xFFB58CFF),borderRadius:BorderRadius.circular(8))),
+     const SizedBox(height:18),
+     Container(width:82,height:82,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)]),boxShadow:[BoxShadow(color:_gold.withOpacity(.24),blurRadius:20)]),child:Icon(icon,size:40,color:const Color(0xFF24160A))),
+     const SizedBox(height:12),
+     Text(itemName(item),style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900),textAlign:TextAlign.center),
+     const SizedBox(height:7),
+     Text((widget.english?item['description_en']:item['description'])?.toString()??'',style:const TextStyle(color:Colors.white70,height:1.5),textAlign:TextAlign.center),
+     const SizedBox(height:10),
+     Wrap(alignment:WrapAlignment.center,spacing:8,runSpacing:8,children:[
+      Chip(label:Text((item['rarity']??'common').toString()),backgroundColor:const Color(0xFF3A2057),labelStyle:const TextStyle(color:_gold)),
+      if(item['is_limited']==true)Chip(label:Text(tr('عنصر محدود','Limited item')),backgroundColor:const Color(0xFF3A2057),labelStyle:const TextStyle(color:_gold)),
+      if(item['stock_limit']!=null)Chip(label:Text(tr('المخزون ','Stock ')+(((item['stock_limit'] as num).toInt()-(item['stock_sold'] as num? ?? 0).toInt()).clamp(0,999999)).toString()),backgroundColor:const Color(0xFF3A2057),labelStyle:const TextStyle(color:_gold)),
+     ]),
+     if(slot==null&&<String>{'entrance_effect','room_background','animated_room_background','mic_frame','mic_effect'}.contains(category))
+      Padding(padding:const EdgeInsets.only(top:8),child:Text(tr('بعد الشراء، تقدر تختار هذا التأثير من إعدادات الروم.','After purchase, choose this effect from the room settings.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white60,fontSize:11))),
+     const SizedBox(height:8),
+     Text(item['coin_price'].toString()+' '+tr('عملة','coins'),style:const TextStyle(color:_gold,fontSize:17,fontWeight:FontWeight.w900)),
+     const SizedBox(height:16),
+     SizedBox(width:double.infinity,child:owned
+      ?(slot==null
+       ?OutlinedButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('مملوك بالفعل','Already owned')))
+       :FilledButton(onPressed:equippedSlots[slot]==item['id'].toString()?null:(){Navigator.pop(ctx);equipItem(item);},style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A)),child:Text(equippedSlots[slot]==item['id'].toString()?tr('مفعّل حالياً','Currently equipped'):tr('تفعيل العنصر','Equip item'))))
+      :FilledButton(onPressed:buying||walletUnavailable||walletBalance<(item['coin_price'] as num).toInt()?null:(){Navigator.pop(ctx);purchaseItem(item);},style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A)),child:Text(tr('شراء العنصر','Purchase item')))),
+     const SizedBox(height:8),
+     TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close'),style:const TextStyle(color:Colors.white70))),
+    ]),
+   ),
+  ));
+ }
+ void openGift(Map<String,dynamic> gift){
+  showModalBottomSheet<void>(context:context,backgroundColor:Colors.transparent,isScrollControlled:true,builder:(ctx)=>Directionality(
+   textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
+   child:Container(
+    padding:const EdgeInsets.fromLTRB(20,18,20,26),
+    decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF35105F),Color(0xFF170A2E),Color(0xFF090316)]),borderRadius:BorderRadius.vertical(top:Radius.circular(28)),border:Border(top:BorderSide(color:Color(0xFFC084FC),width:1.2))),
+    child:Column(mainAxisSize:MainAxisSize.min,children:[
+     Container(width:46,height:4,decoration:BoxDecoration(color:const Color(0xFFB58CFF),borderRadius:BorderRadius.circular(8))),
+     const SizedBox(height:18),
+     Container(width:76,height:76,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)]),boxShadow:[BoxShadow(color:_gold.withOpacity(.25),blurRadius:20)]),child:const Icon(Icons.card_giftcard_rounded,size:38,color:Color(0xFF24160A))),
+     const SizedBox(height:12),
+     Text(gift['name'].toString(),style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900)),
+     if(gift['is_seasonal']==true)Padding(padding:const EdgeInsets.only(top:7),child:Chip(label:Text(tr('هدية موسمية','Seasonal gift')),backgroundColor:const Color(0xFF3A2057),labelStyle:const TextStyle(color:_gold))),
+     const SizedBox(height:6),
+     Text('${gift['coin_price']} ${tr('عملة','coins')}',style:const TextStyle(color:_gold,fontWeight:FontWeight.w800)),
+     const SizedBox(height:12),
+     Text(tr('تقدر ترسل هذه الهدية إلى أحد أعضاء المجتمع من داخل الغرفة الصوتية.','You can send this gift to a community member from inside a voice room.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,height:1.5)),
+     const SizedBox(height:18),
+     SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>Navigator.pop(ctx),style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(14)),padding:const EdgeInsets.symmetric(vertical:14)),child:Text(tr('تمام','Got it'),style:const TextStyle(fontWeight:FontWeight.w900)))),
+    ]),
+   ),
+  ));
+ }
+ @override Widget build(BuildContext context){
+  final shown=visibleGifts;
+  return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
+   backgroundColor:const Color(0xFF090316),
+   appBar:AppBar(backgroundColor:const Color(0xFF130629),foregroundColor:Colors.white,elevation:0,title:Text(tr('متجر Alfredo','Alfredo Store'),style:const TextStyle(fontWeight:FontWeight.w900)),actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded,color:_gold))]),
+   body:Container(
+    decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF2E1065),Color(0xFF130629),Color(0xFF090316)],stops:[0,.42,1])),
+    child:RefreshIndicator(color:_gold,onRefresh:load,child:ListView(
+     padding:const EdgeInsets.fromLTRB(16,14,16,28),
+     children:[
+      Container(
+       padding:const EdgeInsets.all(18),
+       decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF54208B),Color(0xFF210B42),Color(0xFF10051F)]),borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0xB8C084FC)),boxShadow:[BoxShadow(color:_purple.withOpacity(.25),blurRadius:22)]),
+       child:Row(children:[
+        Container(width:62,height:62,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B)]),boxShadow:[BoxShadow(color:_gold.withOpacity(.3),blurRadius:16)]),child:const Icon(Icons.workspace_premium_rounded,size:34,color:Color(0xFF24160A))),
+        const SizedBox(width:13),
+        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+         Text(tr('ارتقِ بعالمك','Upgrade your world'),style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
+         const SizedBox(height:4),
+         Text(tr('مستويات VIP ومكافآت حصرية','VIP levels and exclusive rewards'),style:const TextStyle(color:Color(0xFFE9D5FF),fontSize:11)),
+         const SizedBox(height:10),
+         Align(alignment:AlignmentDirectional.centerStart,child:FilledButton(
+          onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>VipScreen(english:widget.english))),
+          style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A),padding:const EdgeInsets.symmetric(horizontal:17,vertical:9),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(12))),
+          child:Text(tr('استكشف VIP','Explore VIP'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:11)),
+         )),
+        ])),
+       ]),
+      ),
+      const SizedBox(height:22),
+      Container(
+       padding:const EdgeInsets.all(16),
+       decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFF32105F),Color(0xFF180A2D)]),borderRadius:BorderRadius.circular(20),border:Border.all(color:const Color(0x88C084FC))),
+       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[const Icon(Icons.account_balance_wallet_rounded,color:_gold),const SizedBox(width:8),Expanded(child:Text(tr('شحن رصيد العملات','Top up coin wallet'),style:const TextStyle(color:Colors.white,fontSize:16,fontWeight:FontWeight.w900)))]),
+        const SizedBox(height:5),Text(tr('اختر الباقة، حوّل المبلغ، وأرسل الإثبات. الإدارة تراجع الطلب وتضيف العملات بعد الموافقة.','Choose a package, transfer the amount, and submit proof. Admin reviews and credits coins after approval.'),style:const TextStyle(color:Colors.white70,fontSize:11,height:1.45)),
+        const SizedBox(height:12),
+        if(coinPackages.isEmpty)Text(tr('باقات الشحن غير متاحة حالياً.','Coin packages are not available right now.'),style:const TextStyle(color:Colors.white60,fontSize:11))
+        else Wrap(spacing:8,runSpacing:8,children:coinPackages.map((p)=>SizedBox(width:MediaQuery.of(context).size.width*.39,child:OutlinedButton(
+         onPressed:submittingPayment?null:()=>requestCoinPackage(p),
+         style:OutlinedButton.styleFrom(side:const BorderSide(color:_gold),foregroundColor:Colors.white,padding:const EdgeInsets.symmetric(vertical:10)),
+         child:Column(mainAxisSize:MainAxisSize.min,children:[
+          if(p['package_code']=='legend_1300k')Text(tr('أفضل قيمة','BEST VALUE'),style:const TextStyle(color:Colors.greenAccent,fontSize:8,fontWeight:FontWeight.w900)),
+          Text('${p['coin_amount']} 💎',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900,fontSize:12)),
+          Text('USD '+(p['price_usd'] as num).toStringAsFixed(2),style:const TextStyle(fontSize:10)),
+         ]),
+        ))).toList()),
+        if(submittingPayment)const Padding(padding:EdgeInsets.only(top:8),child:LinearProgressIndicator(color:_gold,backgroundColor:Colors.white12)),
+        if(paymentRequests.isNotEmpty)...[
+         const SizedBox(height:14),Text(tr('طلبات الشحن السابقة','Recent top-up requests'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+         ...paymentRequests.take(5).map((r)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,
+          leading:Icon(r['status']=='approved'?Icons.check_circle:r['status']=='rejected'?Icons.cancel_outlined:Icons.hourglass_top_rounded,color:r['status']=='approved'?Colors.greenAccent:r['status']=='rejected'?Colors.redAccent:_gold),
+          title:Text('${r['coin_amount']} 💎 • \$${(r['price_usd'] as num).toStringAsFixed(2)}',style:const TextStyle(color:Colors.white,fontSize:12,fontWeight:FontWeight.bold)),
+          subtitle:Text((r['status']=='approved'?tr('تمت الموافقة','Approved'):r['status']=='rejected'?tr('مرفوض: ','Rejected: ')+(r['review_note']??'').toString():tr('قيد مراجعة الإدارة','Pending admin review')),style:const TextStyle(color:Colors.white60,fontSize:10)),
+         )),
+        ],
+       ]),
+      ),
+      const SizedBox(height:22),
+      Row(children:[Expanded(child:Text(tr('كتالوج الهدايا','Gift catalog'),style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900))),Text('${gifts.length} ${tr('هدية متاحة','available gifts')}',style:const TextStyle(color:Color(0xFFD8B4FE),fontSize:10))]),
+      const SizedBox(height:12),
+      TextField(
+       onChanged:(v)=>setState(()=>query=v),
+       style:const TextStyle(color:Colors.white),
+       decoration:InputDecoration(
+        hintText:tr('ابحث عن هدية...','Search gifts...'),hintStyle:const TextStyle(color:Color(0xFFAA98C8)),
+        prefixIcon:const Icon(Icons.search_rounded,color:_gold),filled:true,fillColor:const Color(0xD9170A2E),
+        contentPadding:const EdgeInsets.symmetric(vertical:13),
+        enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:const BorderSide(color:Color(0x887C3AED))),
+        focusedBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(15),borderSide:const BorderSide(color:_gold,width:1.3)),
+       ),
+      ),
+      const SizedBox(height:14),
+      if(loading)const Padding(padding:EdgeInsets.all(30),child:Center(child:CircularProgressIndicator(color:_gold)))
+      else if(shown.isEmpty)Padding(padding:const EdgeInsets.all(28),child:Center(child:Text(tr('ماكو هدايا مطابقة حالياً.','No matching gifts found.'),style:const TextStyle(color:Colors.white70))))
+      else GridView.builder(
+       shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),itemCount:shown.length,
+       gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:3,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:.78),
+       itemBuilder:(context,index){
+        final g=shown[index];
+        return Material(color:Colors.transparent,child:InkWell(borderRadius:BorderRadius.circular(18),onTap:()=>openGift(g),child:Ink(
+         decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xE6291252),Color(0xF20D061B)]),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x887C3AED)),boxShadow:[BoxShadow(color:_purple.withOpacity(.16),blurRadius:13)]),
+         child:Padding(padding:const EdgeInsets.all(9),child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[
+          Container(width:48,height:48,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFFFFE79A),Color(0xFFF59E0B),Color(0xFFB7791F)]),boxShadow:[BoxShadow(color:_gold.withOpacity(.2),blurRadius:12)]),child:const Icon(Icons.card_giftcard_rounded,color:Color(0xFF24160A),size:24)),
+          const SizedBox(height:9),
+          Text(g['name'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.w800)),
+          if(g['is_seasonal']==true)Text(tr('موسمية','Seasonal'),style:const TextStyle(color:Color(0xFFD8B4FE),fontSize:8,fontWeight:FontWeight.w800)),
+          const SizedBox(height:5),
+          Text('${g['coin_price']} ${tr('عملة','coins')}',maxLines:1,style:const TextStyle(color:_gold,fontSize:9,fontWeight:FontWeight.w800)),
+          const SizedBox(height:7),
+          Text(tr('تفاصيل','Details'),style:const TextStyle(color:Color(0xFFD8B4FE),fontSize:9,fontWeight:FontWeight.w700)),
+         ])),
+        )));
+       },
+      ),
+      const SizedBox(height:20),
+      Row(children:[
+       Expanded(child:Text(tr('الإطارات والزخارف','Frames & room cosmetics'),style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900))),
+       Text(tr('رصيدك: ','Balance: ')+walletBalance.toString()+' 💎',style:const TextStyle(color:_gold,fontSize:11,fontWeight:FontWeight.w900)),
+      ]),
+      const SizedBox(height:10),
+      SizedBox(height:38,child:ListView(scrollDirection:Axis.horizontal,children:_storeCategories.map((cat)=>Padding(
+       padding:const EdgeInsetsDirectional.only(end:7),
+       child:ChoiceChip(
+        label:Text(widget.english?cat['en']!:cat['ar']!),
+        selected:category==cat['id'],
+        onSelected:(_)=>setState(()=>category=cat['id']!),
+        selectedColor:_gold,
+        backgroundColor:const Color(0xFF24123B),
+        side:BorderSide(color:category==cat['id']?_gold:Colors.white24),
+        labelStyle:TextStyle(color:category==cat['id']?const Color(0xFF24123B):Colors.white70,fontSize:10,fontWeight:FontWeight.bold),
+       ),
+      )).toList())),
+      const SizedBox(height:10),
+      if(walletUnavailable)
+       Padding(padding:const EdgeInsets.only(bottom:10),child:Text(tr('تعذر قراءة المحفظة. حدّث الصفحة قبل الشراء.','Wallet could not be read. Refresh before purchasing.'),style:const TextStyle(color:Colors.orangeAccent,fontSize:11)))
+      else if(visibleStoreItems.isEmpty)
+       Container(padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(15),border:Border.all(color:const Color(0x557C3AED))),child:Text(tr('العناصر تظهر هنا بعد أن تحدد الإدارة أسعارها وتفعّلها.','Items appear here after the admin sets prices and activates them.'),style:const TextStyle(color:Colors.white60,fontSize:11,height:1.5)))
+      else
+       ...visibleStoreItems.map((item){
+        final stockLimit=(item['stock_limit'] as num?)?.toInt();
+        final stockSold=(item['stock_sold'] as num?)?.toInt()??0;
+        final soldOut=stockLimit!=null&&stockSold>=stockLimit;
+        final icon=switch(item['category']){
+         'profile_frame'=>Icons.account_circle_rounded,
+         'room_background'=>Icons.wallpaper_rounded,
+         'mic_frame'||'mic_effect'=>Icons.mic_rounded,
+         'animated_profile_frame'=>Icons.auto_awesome_rounded,
+         'entrance_effect'=>Icons.bolt_rounded,
+         'animated_name'=>Icons.text_fields_rounded,
+         'identity_card'=>Icons.badge_rounded,
+         'animated_room_background'=>Icons.motion_photos_on_rounded,
+         'achievement_badge'=>Icons.military_tech_rounded,
+         'seasonal_item'=>Icons.calendar_month_rounded,
+         'seasonal_gift'=>Icons.redeem_rounded,
+         'royal_bundle'=>Icons.workspace_premium_rounded,
+         _=>Icons.palette_rounded,
+        };
+        return Card(
+         color:const Color(0xD9170A2E),
+         shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15),side:const BorderSide(color:Color(0x557C3AED))),
+         child:ListTile(
+          onTap:()=>previewStoreItem(item),
+          leading:Container(width:42,height:42,decoration:BoxDecoration(shape:BoxShape.circle,gradient:const LinearGradient(colors:[Color(0xFF54208B),Color(0xFF210B42)]),border:Border.all(color:_gold.withOpacity(.6))),child:Icon(icon,color:_gold)),
+          title:Text(itemName(item),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:12)),
+          subtitle:Text([
+            item['coin_price'].toString()+' '+tr('عملة','coins'),
+            ((widget.english?item['description_en']:item['description'])??'').toString(),
+            tr('الندرة: ','Rarity: ')+(item['rarity']??'common').toString(),
+            item['is_limited']==true?tr('عنصر محدود','Limited item'):'',
+            item['stock_limit']!=null?tr('المتبقي: ','Remaining: ')+(((item['stock_limit'] as num).toInt()-(item['stock_sold'] as num? ?? 0).toInt()).clamp(0,999999)).toString():'',
+          ].where((v)=>v.trim().isNotEmpty).join(' • '),maxLines:3,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_gold,fontSize:10,height:1.4)),
+          trailing:ownedItemIds.contains(item['id'].toString())
+           ?(itemSlot(item)==null
+             ?Text(tr('مملوك','Owned'),style:const TextStyle(color:Colors.greenAccent,fontWeight:FontWeight.w900,fontSize:11))
+             :TextButton(onPressed:equippedSlots[itemSlot(item)]==item['id'].toString()?null:()=>equipItem(item),child:Text(equippedSlots[itemSlot(item)]==item['id'].toString()?tr('مفعّل','Equipped'):tr('تفعيل','Equip'),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900,fontSize:11))))
+           :FilledButton(
+            onPressed:buying||walletUnavailable||soldOut||walletBalance<(item['coin_price'] as num).toInt()?null:()=>purchaseItem(item),
+            style:FilledButton.styleFrom(backgroundColor:_gold,foregroundColor:const Color(0xFF24160A),disabledBackgroundColor:Colors.white12,disabledForegroundColor:Colors.white54,padding:const EdgeInsets.symmetric(horizontal:14,vertical:8)),
+            child:Text(soldOut?tr('نفد المخزون','Sold out'):walletUnavailable?tr('غير متاح','Unavailable'):walletBalance<(item['coin_price'] as num).toInt()?tr('رصيد غير كافٍ','Low balance'):tr('شراء','Buy'),style:const TextStyle(fontWeight:FontWeight.w900,fontSize:11)),
+           ),
+         ),
+        );
+       }),
+      const SizedBox(height:16),
+      Container(padding:const EdgeInsets.all(13),decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(15),border:Border.all(color:const Color(0x557C3AED))),child:Row(children:[const Icon(Icons.info_outline_rounded,color:_gold,size:18),const SizedBox(width:9),Expanded(child:Text(tr('اشحن عبر طريقة الدفع التي تحددها الإدارة، وأرسل إثبات التحويل للمراجعة. تُضاف العملات بعد الموافقة. اشتراك VIP منفصل.','Use an admin-configured payment method and submit your transfer proof for review. Coins are credited after approval. VIP subscription is separate.'),style:const TextStyle(color:Colors.white60,fontSize:10,height:1.4)))])),
+     ],
+    )),
+   ),
+  ));
+ }
+
+}
+
 class VipScreen extends StatefulWidget{
  const VipScreen({super.key,required this.english,this.showSupport=false});
  final bool english,showSupport;
@@ -651,7 +2623,7 @@ class VipScreen extends StatefulWidget{
 class _VipScreenState extends State<VipScreen>{
  Map<String,dynamic> progress={};bool loading=true;int selected=1;
  String tr(String a,String b)=>widget.english?b:a;
- static const gold=Color(0xFFFFD36E),black=Color(0xFF080304);
+ static const gold=_gold,black=Color(0xFF090316);
  @override void initState(){super.initState();load();}
  Future<void> load()async{try{final p=await AppDataService.instance.fetchMyProgress();if(mounted)setState(() { progress=p; selected=((p['vip_level']??1) as num).toInt().clamp(1,10).toInt(); });}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}finally{if(mounted)setState(()=>loading=false);}}
  List<Map<String,dynamic>> rewards()=>[
@@ -672,7 +2644,8 @@ class _VipScreenState extends State<VipScreen>{
           begin: Alignment.topLeft, end: Alignment.bottomRight,
           colors: colors,
         ),
-        border: Border.all(color: colors.last, width: 1.4),
+        border: Border.all(color: const Color(0x99C084FC), width: 1.2),
+        boxShadow:[BoxShadow(color:_purple.withOpacity(.22),blurRadius:16)],
       ),
       child: Stack(children: [
         Positioned.fill(child: CustomPaint(
@@ -713,7 +2686,8 @@ class _VipScreenState extends State<VipScreen>{
           begin: Alignment.topLeft, end: Alignment.bottomRight,
           colors: colors,
         ),
-        border: Border.all(color: colors.last.withOpacity(.9), width: 1.5),
+        border: Border.all(color: const Color(0xB8C084FC), width: 1.35),
+        boxShadow:[BoxShadow(color:_purple.withOpacity(.26),blurRadius:24,spreadRadius:1)],
       ),
       child: Stack(children: [
         Positioned.fill(child: CustomPaint(
@@ -754,15 +2728,15 @@ class _VipScreenState extends State<VipScreen>{
     return palettes[level.clamp(1, 10).toInt() - 1];
   }
 
-  void preview(Map<String,dynamic> r,bool unlocked){showModalBottomSheet(context:context,backgroundColor:const Color(0xFF22060A),builder:(ctx)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(r['name'].toString(),style:const TextStyle(color:gold,fontSize:20,fontWeight:FontWeight.bold)),const SizedBox(height:14),SizedBox(width:190,child:art(r)),const SizedBox(height:12),Text(r['desc'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70)),Text(unlocked?tr('مفتوح ضمن مستواك','Unlocked at your level'):tr('يفتح عند SVIP '+selected.toString(),'Unlocks at SVIP '+selected.toString()),style:const TextStyle(color:gold)),TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close'),style:const TextStyle(color:gold)))]))));}
+  void preview(Map<String,dynamic> r,bool unlocked){showModalBottomSheet(context:context,backgroundColor:Colors.transparent,barrierColor:Colors.black.withOpacity(.72),shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(26))),builder:(ctx)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(r['name'].toString(),style:const TextStyle(color:gold,fontSize:20,fontWeight:FontWeight.bold)),const SizedBox(height:14),SizedBox(width:190,child:art(r)),const SizedBox(height:12),Text(r['desc'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70)),Text(unlocked?tr('مفتوح ضمن مستواك','Unlocked at your level'):tr('يفتح عند SVIP '+selected.toString(),'Unlocks at SVIP '+selected.toString()),style:const TextStyle(color:gold)),TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close'),style:const TextStyle(color:gold)))]))));}
  @override Widget build(BuildContext context){
  final current=((progress['vip_level']??1) as num).toInt().clamp(1,10),points=((progress['vip_points']??0) as num).toInt(),active=progress['vip_subscription_active']==true;
  if(widget.showSupport)return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:Text(tr('مستوى الدعم','Support level'))),body:ListView(children:[ListTile(title:Text('Level '+(progress['support_level']??1).toString())),...List.generate(100,(i)=>ListTile(leading:const Icon(Icons.diamond,color:gold),title:Text(tr('مستوى الدعم ','Support level ')+(i+1).toString()),subtitle:Text((i*2500).toString()+' 💎')))])));
- return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:black,appBar:AppBar(backgroundColor:const Color(0xFF1B0508),foregroundColor:gold,title:Text(tr('نادي VIP الملكي','Royal VIP Club'))),body:loading?const Center(child:CircularProgressIndicator(color:gold)):Stack(children:[const Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF4C0B11),Color(0xFF160407),black])))),ListView(padding:const EdgeInsets.all(16),children:[
+ return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:black,appBar:AppBar(backgroundColor:const Color(0xFF130629),foregroundColor:gold,title:Text(tr('نادي VIP الملكي','Royal VIP Club'))),body:loading?const Center(child:CircularProgressIndicator(color:gold)):Stack(children:[const Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF2E1065),Color(0xFF130629),black])))),ListView(padding:const EdgeInsets.all(16),children:[
  Center(child:Text('SVIP',style:TextStyle(color:gold,fontSize:28,fontWeight:FontWeight.w900,letterSpacing:3))),const SizedBox(height:12),
  levelArtwork(selected),
- SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,children:List.generate(10,(i){final n=10-i;return Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:ChoiceChip(label:Text('SVIP'+n.toString()),selected:selected==n,onSelected:(_)=>setState(()=>selected=n),selectedColor:gold,backgroundColor:const Color(0xFF3A080D),labelStyle:TextStyle(color:selected==n?black:Colors.white70),side:BorderSide(color:selected==n?gold:Colors.white24)));}))),
- const SizedBox(height:14),Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(colors:[Color(0xFF9B2820),Color(0xFF35070B)]),border:Border.all(color:gold)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SVIP '+selected.toString(),style:const TextStyle(color:Color(0xFFFFE8A6),fontSize:25,fontWeight:FontWeight.w900)),Text(selected<=current?tr('هذا المستوى مفتوح لحسابك','This level is unlocked'):tr('شاهد مكافآت المستوى القادم','Preview the next level rewards'),style:const TextStyle(color:Colors.white70)),const SizedBox(height:10),Text(tr('نقاطك: ','Your points: ')+points.toString(),style:const TextStyle(color:gold)),const SizedBox(height:6),LinearProgressIndicator(value:selected<=current?1:((points-(selected-1)*10000)/10000).clamp(0.0,1.0),color:gold,backgroundColor:Colors.white24),Text(tr('المطلوب: ','Required: ')+(selected*10000).toString()+tr(' نقطة',' points'),style:const TextStyle(color:Colors.white60,fontSize:11))])),
+ SizedBox(height:42,child:ListView(scrollDirection:Axis.horizontal,children:List.generate(10,(i){final n=10-i;return Padding(padding:const EdgeInsets.symmetric(horizontal:4),child:ChoiceChip(label:Text('SVIP'+n.toString()),selected:selected==n,onSelected:(_)=>setState(()=>selected=n),selectedColor:gold,backgroundColor:const Color(0xD9170A2E),labelStyle:TextStyle(color:selected==n?black:Colors.white70),side:BorderSide(color:selected==n?gold:Colors.white24)));}))),
+ const SizedBox(height:14),Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(borderRadius:BorderRadius.circular(20),gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF35105F),Color(0xFF170A2E),Color(0xFF090316)]),border:Border.all(color:gold)),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('SVIP '+selected.toString(),style:const TextStyle(color:Color(0xFFFFE8A6),fontSize:25,fontWeight:FontWeight.w900)),Text(selected<=current?tr('هذا المستوى مفتوح لحسابك','This level is unlocked'):tr('شاهد مكافآت المستوى القادم','Preview the next level rewards'),style:const TextStyle(color:Colors.white70)),const SizedBox(height:10),Text(tr('نقاطك: ','Your points: ')+points.toString(),style:const TextStyle(color:gold)),const SizedBox(height:6),LinearProgressIndicator(value:selected<=current?1:((points-(selected-1)*10000)/10000).clamp(0.0,1.0),color:gold,backgroundColor:Colors.white24),Text(tr('المطلوب: ','Required: ')+(selected*10000).toString()+tr(' نقطة',' points'),style:const TextStyle(color:Colors.white60,fontSize:11))])),
  const SizedBox(height:20),Row(children:[Expanded(child:Text(tr('المكافآت الحصرية','Exclusive rewards'),style:const TextStyle(color:Color(0xFFFFE8A6),fontSize:19,fontWeight:FontWeight.bold))),Text(tr('اضغط لمعاينة التصميم','Tap to preview'),style:const TextStyle(color:Colors.white54,fontSize:10))]),const SizedBox(height:10),
  GridView.count(shrinkWrap:true,physics:const NeverScrollableScrollPhysics(),crossAxisCount:2,crossAxisSpacing:10,mainAxisSpacing:10,childAspectRatio:.82,children:rewards().map((r){final unlocked=selected<=current;return InkWell(onTap:()=>preview(r,unlocked),child:Container(padding:const EdgeInsets.all(8),decoration:BoxDecoration(color:const Color(0xFF1B0609),borderRadius:BorderRadius.circular(15),border:Border.all(color:gold.withOpacity(.45))),child:Column(children:[Expanded(child:art(r)),const SizedBox(height:7),Text(r['name'].toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.bold)),Icon(unlocked?Icons.check_circle:Icons.lock_outline,color:unlocked?Colors.greenAccent:gold,size:15)])));}).toList()),
  const SizedBox(height:18),Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:const Color(0xFF1B0609),borderRadius:BorderRadius.circular(17),border:Border.all(color:gold)),child:Column(children:[Text(tr('اشتراك شهري 4.99 دولار','Monthly subscription \$4.99'),style:const TextStyle(color:gold,fontWeight:FontWeight.bold,fontSize:17)),Text(active?tr('اشتراكك فعال حالياً','Subscription active'):tr('اشترك لتفعيل امتيازات VIP','Subscribe to activate VIP'),style:const TextStyle(color:Colors.white70)),const SizedBox(height:8),FilledButton(onPressed:()=>ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('الدفع غير مفعّل بعد. لم يتم خصم أي مبلغ.','Payments are not enabled yet. No charge was made.')))),style:FilledButton.styleFrom(backgroundColor:gold,foregroundColor:black),child:Text(tr('اشتراك وتفعيل الامتيازات','Subscribe and activate benefits')))])),

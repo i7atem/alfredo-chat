@@ -8,14 +8,25 @@ class AppDataService {
   String get userId => _db.auth.currentUser!.id;
 
   Future<List<Map<String, dynamic>>> fetchRooms() async {
-    final rows = await _db.from('rooms').select('id,owner_id,name,description,mic_count,status,is_public,background_key,cover_url,is_locked,welcome_message,announcement,entrance_effect,mic_frame,created_at').or('status.eq.open,owner_id.eq.' + userId).order('created_at', ascending: false);
+    final rows = await _db.from('rooms').select('id,room_code,owner_id,name,description,category,mic_count,status,is_public,background_key,cover_url,is_locked,mic_locked,welcome_message,announcement,entrance_effect,mic_frame,created_at').or('status.eq.open,owner_id.eq.' + userId).order('created_at', ascending: false);
     final rooms = List<Map<String, dynamic>>.from(rows);
     if (rooms.isEmpty) return rooms;
     final ids = rooms.map((r) => r['id'] as String).toList();
-    final members = await _db.from('room_members').select('room_id,user_id,member_role,seat_number,is_muted,can_chat').inFilter('room_id', ids);
+    final members = await _db.from('room_members').select('room_id,user_id,member_role,staff_role,seat_number,is_muted,admin_muted,can_chat,joined_at').inFilter('room_id', ids);
     final userIds = <String>{...rooms.map((r) => r['owner_id'] as String), ...members.map((m) => m['user_id'] as String)}.toList();
     final people = await _db.from('member_directory').select('user_id,display_name,avatar_url,user_code,support_level,country_iso,bio').inFilter('user_id', userIds);
-    final byId = {for (final p in people) p['user_id'] as String: p};
+    final byId = <String, Map<String, dynamic>>{
+      for (final p in people) p['user_id'] as String: Map<String, dynamic>.from(p),
+    };
+    final profileRows = await _db.from('profiles').select('id,vip_level,profile_frame').inFilter('id', userIds);
+    for (final p in profileRows) {
+      final id = p['id'] as String;
+      byId[id] = {
+        ...?byId[id],
+        'vip_level': p['vip_level'] ?? 1,
+        'profile_frame': p['profile_frame'] ?? 'default',
+      };
+    }
     final grouped = <String, List<Map<String, dynamic>>>{};
     for (final member in members) {
       final id = member['room_id'] as String;
@@ -34,8 +45,10 @@ class AppDataService {
     return row == null ? null : Map<String, dynamic>.from(row);
   }
 
-  Future<void> createRoom({required String name, required String description, required int micCount}) async {
-    await _db.from('rooms').insert({'owner_id': userId, 'name': name.trim(), 'description': description.trim(), 'mic_count': micCount});
+  Future<void> createRoom({required String name, required String description, required int micCount, String category = 'chat'}) async {
+    const allowed = {'chat', 'music', 'games', 'social'};
+    if (!allowed.contains(category)) throw ArgumentError('Invalid room category.');
+    await _db.from('rooms').insert({'owner_id': userId, 'name': name.trim(), 'description': description.trim(), 'category': category, 'mic_count': micCount});
   }
 
   Future<void> updateRoomMicCount(String roomId, int count) async {
@@ -185,7 +198,7 @@ class AppDataService {
   Future<List<Map<String, dynamic>>> fetchPosts() async {
     final followed = await _db.from('user_follows').select('followed_id').eq('follower_id', userId);
     final authorIds = <String>{userId, ...followed.map((r) => r['followed_id'] as String)}.toList();
-    final rows = await _db.from('posts').select('id,author_id,body,media_url,is_pinned,created_at').inFilter('author_id', authorIds).order('is_pinned', ascending: false).order('created_at', ascending: false).limit(60);
+    final rows = await _db.from('posts').select('id,author_id,body,media_url,background_key,is_pinned,created_at').eq('is_hidden', false).inFilter('author_id', authorIds).order('is_pinned', ascending: false).order('created_at', ascending: false).limit(60);
     final posts = List<Map<String, dynamic>>.from(rows);
     if (posts.isEmpty) return posts;
     final ids = posts.map((p) => p['author_id'] as String).toSet().toList();
@@ -208,10 +221,17 @@ class AppDataService {
     return posts;
   }
 
-  Future<void> createPost(String body, {String? mediaUrl}) async {
+  Future<void> createPost(String body, {String? mediaUrl, String backgroundKey = 'none'}) async {
     final text = body.trim();
     if (text.isEmpty && (mediaUrl == null || mediaUrl.isEmpty)) return;
-    await _db.from('posts').insert({'author_id': userId, 'body': text, 'media_url': mediaUrl});
+    const allowedBackgrounds = {'none', 'gold_post', 'purple_post'};
+    if (!allowedBackgrounds.contains(backgroundKey)) throw ArgumentError('Invalid post background.');
+    await _db.from('posts').insert({
+      'author_id': userId,
+      'body': text,
+      'media_url': mediaUrl,
+      'background_key': backgroundKey,
+    });
   }
 
   Future<void> togglePostLike(String postId, bool currentlyLiked) async {
@@ -316,6 +336,7 @@ class AppDataService {
     final rows = await _db.from('post_comments')
       .select('id,post_id,author_id,body,created_at')
       .eq('post_id', postId)
+      .eq('is_hidden', false)
       .order('created_at', ascending: true)
       .limit(100);
     final comments = List<Map<String, dynamic>>.from(rows);

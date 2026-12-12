@@ -2,7 +2,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:country_picker/country_picker.dart';
 import '../theme/home_visual_tokens.dart';
+import 'royal_avatar_frame.dart';
 
 // Main social dashboard, kept independent from account and voice services.
 class HomeDashboard extends StatefulWidget {
@@ -16,14 +18,18 @@ class HomeDashboard extends StatefulWidget {
     required this.people,
     required this.loading,
     required this.onOpenRooms,
+    required this.onGames,
+    required this.onOpenRoom,
     required this.onSearch,
     required this.onMessages,
     required this.onMember,
     required this.onNotifications,
     required this.onLanguage,
     required this.onVip,
+    required this.onStore,
     required this.onRefresh,
     required this.onCommunity,
+    required this.onProfile,
   });
 
   final bool english;
@@ -31,7 +37,9 @@ class HomeDashboard extends StatefulWidget {
   final Map<String, dynamic> profile, progress;
   final List<Map<String, dynamic>> rooms, people;
   final bool loading;
-  final VoidCallback onOpenRooms, onSearch, onMessages, onNotifications, onLanguage, onVip, onCommunity;
+  final VoidCallback onOpenRooms, onGames, onProfile;
+  final Future<void> Function(Map<String, dynamic>) onOpenRoom;
+  final VoidCallback onSearch, onMessages, onNotifications, onLanguage, onVip, onStore, onCommunity;
   final Future<void> Function(Map<String, dynamic>) onMember;
   final Future<void> Function() onRefresh;
 
@@ -42,6 +50,9 @@ class HomeDashboard extends StatefulWidget {
 class _HomeDashboardState extends State<HomeDashboard> {
   bool demoMode = false;
   int selectedCategory = 0;
+  String selectedCountryCode = 'ALL';
+  String selectedCountryName = 'كل الدول';
+  String selectedCountryFlag = '🌍';
   String tr(String ar, String en) => widget.english ? en : ar;
 
   static const _covers = [
@@ -59,6 +70,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
     'id': 'preview-room-$i',
     'name': ['سوالف المساء','ليالي بغداد','مزاج رايق','أصدقاء للأبد','قهوة ووناسة','عالم الألعاب','صوت المطر','استراحة الأحبة'][i],
     'description': 'مجتمع يجمعنا بالصوت',
+    'category': ['chat','music','social','games','chat','games','music','social'][i],
     'cover_url': _covers[i],
     'member_count': 12 + i * 3,
     'members': List.generate(3, (j) => {'profile': {'display_name': 'عضو ${i * 3 + j + 1}', 'avatar_url': 'https://i.pravatar.cc/100?img=${(i * 3 + j + 1)}'}}),
@@ -82,7 +94,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    final rooms = shownRooms;
+    final allRooms = shownRooms;
+    final countryRooms = selectedCountryCode == 'ALL' ? allRooms : allRooms.where((r) => ((r['owner'] as Map?)?['country_iso'] ?? r['country_iso'] ?? '').toString().toUpperCase() == selectedCountryCode).toList();
+    const categoryKeys = ['all', 'chat', 'music', 'games', 'social'];
+    final activeCategory = categoryKeys[selectedCategory.clamp(0, categoryKeys.length - 1).toInt()];
+    final rooms = activeCategory == 'all' ? countryRooms : countryRooms.where((r) => (r['category'] ?? 'chat').toString().toLowerCase() == activeCategory).toList();
     final people = shownPeople;
     return Stack(
       children: [
@@ -91,17 +107,17 @@ class _HomeDashboardState extends State<HomeDashboard> {
             begin: Alignment.topLeft, end: Alignment.bottomRight,
             colors: light
               ? [HomeVisualTokens.lightBackground, const Color(0xFFF1EEFF)]
-              : [HomeVisualTokens.midnightTop, HomeVisualTokens.midnightBottom],
+              : [const Color(0xFF2E1065), const Color(0xFF130629), const Color(0xFF090316)],
           ),
         ))),
         if (!light) ...[
-          _glow(const Color(0xFFFF4F9A).withOpacity(.20), const Alignment(-1.2, -.8), 220),
-          _glow(const Color(0xFF22E6C8).withOpacity(.13), const Alignment(1.2, -.1), 210),
-          _glow(const Color(0xFF7770FF).withOpacity(.16), const Alignment(.1, 1.1), 240),
+          _glow(const Color(0xFF9B55D5).withOpacity(.18), const Alignment(-1.2, -.8), 220),
+          _glow(const Color(0xFFFFC52E).withOpacity(.10), const Alignment(1.2, -.1), 210),
+          _glow(const Color(0xFF7540B8).withOpacity(.16), const Alignment(.1, 1.1), 240),
         ],
         RefreshIndicator(
           onRefresh: widget.onRefresh,
-          color: HomeVisualTokens.pink,
+          color: const Color(0xFF9C20FF),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
@@ -109,12 +125,44 @@ class _HomeDashboardState extends State<HomeDashboard> {
               _topBar(),
               const SizedBox(height: 22),
               _vipBanner(),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
+              _sectionTitle(tr('اختصارات سريعة','Quick access'), tr('كل ما تحتاجه بلمسة','Your world, one tap away')),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: _quickTile(
+                    icon: Icons.graphic_eq_rounded,
+                    title: tr('الغرف','Rooms'),
+                    onTap: widget.onOpenRooms,
+                  )),
+                  const SizedBox(width: 9),
+                  Expanded(child: _quickTile(
+                    icon: Icons.sports_esports_rounded,
+                    title: tr('الألعاب','Games'),
+                    onTap: widget.onGames,
+                  )),
+                  const SizedBox(width: 9),
+                  Expanded(child: _quickTile(
+                    icon: Icons.groups_rounded,
+                    title: tr('المجتمع','Community'),
+                    onTap: widget.onCommunity,
+                  )),
+                  const SizedBox(width: 9),
+                  Expanded(child: _quickTile(
+                    icon: Icons.shopping_bag_rounded,
+                    title: tr('المتجر','Store'),
+                    onTap: widget.onStore,
+                  )),
+                ],
+              ),
+              const SizedBox(height: 20),
+              _countryStrip(),
+              const SizedBox(height: 14),
               _categoryChips(),
               const SizedBox(height: 20),
               _sectionTitle(tr('الرومات المباشرة','Live rooms'), tr('اكتشف الأجواء الآن','Find your vibe')),
               const SizedBox(height: 12),
-              if (rooms.isEmpty && !widget.loading) _emptyRooms(),
+              if (rooms.isEmpty && !widget.loading) _emptyRooms(hasFilters: activeCategory != 'all' || selectedCountryCode != 'ALL'),
               if (rooms.isNotEmpty) SizedBox(
                 height: 226,
                 child: ListView.separated(
@@ -139,35 +187,6 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 ),
               ),
               const SizedBox(height: 22),
-              _sectionTitle(tr('مساحتك تبدأ من هنا','Make yourself at home'), tr('كل شيء قريب منك','Everything in one place')),
-              const SizedBox(height: 12),
-              Row(children: [
-                Expanded(child: _shortcut(
-                  title: tr('الغرف','Rooms'), subtitle: tr('ادخل الأجواء','Join the vibe'),
-                  icon: Icons.graphic_eq_rounded, colors: const [Color(0xFFFF4F9A),Color(0xFF9C4DAD)],
-                  onTap: widget.onOpenRooms,
-                )),
-                const SizedBox(width: 11),
-                Expanded(child: _shortcut(
-                  title: tr('المحادثات','Chats'), subtitle: tr('قرّب المسافات','Stay connected'),
-                  icon: Icons.forum_rounded, colors: const [Color(0xFF22B8C8),Color(0xFF4262B9)],
-                  onTap: widget.onMessages,
-                )),
-                const SizedBox(width: 11),
-                Expanded(child: _shortcut(
-                  title: tr('البحث','Search'), subtitle: tr('اكتشف أشخاصاً','Meet people'),
-                  icon: Icons.travel_explore_rounded, colors: const [Color(0xFFFFA45C),Color(0xFFB95E86)],
-                  onTap: widget.onSearch,
-                )),
-              ]),
-              const SizedBox(height: 11),
-              _shortcut(
-                title: tr('ساحة المجتمع','Community'),
-                subtitle: tr('منشورات وبنرات الحفلات','Posts and event banners'),
-                icon: Icons.campaign_rounded,
-                colors: const [Color(0xFF8B5CF6),Color(0xFFFF5C9D)],
-                onTap: widget.onCommunity,
-              ),
               if (demoMode) Padding(
                 padding: const EdgeInsets.only(top: 16),
                 child: Text(tr('وضع المعاينة التجريبي: بيانات محلية فقط','Demo preview: local sample data only'),
@@ -177,6 +196,45 @@ class _HomeDashboardState extends State<HomeDashboard> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _quickTile({
+    required IconData icon,
+    required String title,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(19),
+        child: Ink(
+          height: 91,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(19),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xD9220F45), Color(0xE6170A2E)],
+            ),
+            border: Border.all(color: const Color(0x73C084FC), width: 1.2),
+            boxShadow: [
+              BoxShadow(color: const Color(0xFF9333EA).withOpacity(.20), blurRadius: 17, offset: const Offset(0, 6)),
+              BoxShadow(color: const Color(0xFFF59E0B).withOpacity(.05), blurRadius: 12),
+            ],
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 25, color: const Color(0xFFFFD978)),
+              const SizedBox(height: 8),
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFFF8E9C5), fontSize: 10, fontWeight: FontWeight.w800)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -193,85 +251,161 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final avatar = widget.profile['avatar_url']?.toString();
     final coins = widget.progress['wallet_balance'] ?? widget.progress['coins'] ?? widget.progress['coin_balance'] ?? '—';
     return Row(children: [
-      GestureDetector(
-        onLongPress: kDebugMode ? () => setState(() => demoMode = !demoMode) : null,
-        child: _avatar(avatar, widget.account, 48, online: true, seed: widget.profile['user_code']?.toString() ?? widget.account),
-      ),
-      const SizedBox(width: 11),
+      _roundAction(Icons.notifications_none_rounded, HomeVisualTokens.gold, widget.onNotifications),
+      const SizedBox(width: 7),
+      _roundAction(Icons.search_rounded, HomeVisualTokens.violet, widget.onSearch),
+      const SizedBox(width: 9),
       Expanded(child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Text(tr('مساء الخير،','Good evening,'), style: TextStyle(color: muted, fontSize: 12)),
-          Text(widget.account, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w800)),
+          Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.auto_awesome_rounded, color: HomeVisualTokens.gold, size: 15),
+            const SizedBox(width: 5),
+            Text('Alfredo Chat', style: TextStyle(
+              color: HomeVisualTokens.gold, fontSize: 17, fontWeight: FontWeight.w900,
+              letterSpacing: .25, shadows: [Shadow(color: HomeVisualTokens.gold.withOpacity(.28), blurRadius: 12)],
+            )),
+          ]),
+          const SizedBox(height: 2),
+          Text('${tr('أهلاً،','Welcome, ')}${widget.account}', maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600)),
         ],
       )),
-      _coinPill(coins.toString()),
-      const SizedBox(width: 7),
-      _roundAction(Icons.search_rounded, HomeVisualTokens.turquoise, widget.onSearch),
       const SizedBox(width: 5),
-      _roundAction(Icons.notifications_none_rounded, HomeVisualTokens.pink, widget.onNotifications),
+      _roundAction(Icons.language_rounded, HomeVisualTokens.gold, widget.onLanguage),
+      const SizedBox(width: 6),
+      _coinPill(coins.toString()),
+      const SizedBox(width: 8),
+      GestureDetector(
+        onTap: widget.onProfile,
+        onLongPress: kDebugMode ? () => setState(() => demoMode = !demoMode) : null,
+        child: _avatar(avatar, widget.account, 44, online: true, seed: widget.profile['user_code']?.toString() ?? widget.account),
+      ),
     ]);
   }
 
   Widget _vipBanner() => GestureDetector(
     onTap: widget.onVip,
     child: Container(
-      height: 142,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      height: 154,
+      padding: const EdgeInsets.fromLTRB(18, 15, 18, 15),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(25),
         gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF795329), Color(0xFF3A285B), Color(0xFF211B4C)],
-          stops: [0, .48, 1],
+          begin: Alignment.topRight, end: Alignment.bottomLeft,
+          colors: [Color(0xFF2E1065), Color(0xFF170A2E), Color(0xFF090316)],
+          stops: [0, .56, 1],
         ),
+        border: Border.all(color: const Color(0x73C084FC), width: 1.5),
         boxShadow: [
-          BoxShadow(color: HomeVisualTokens.gold.withOpacity(.16), blurRadius: 24, offset: const Offset(0, 10)),
-          BoxShadow(color: HomeVisualTokens.pink.withOpacity(.10), blurRadius: 22, offset: const Offset(-8, 2)),
+          BoxShadow(color: const Color(0xFF9333EA).withOpacity(.30), blurRadius: 28, offset: const Offset(0, 10)),
+          BoxShadow(color: HomeVisualTokens.gold.withOpacity(.08), blurRadius: 20),
         ],
       ),
-      child: Stack(children: [
-        Positioned(right: -9, top: -30, child: Icon(Icons.workspace_premium_rounded, size: 150, color: HomeVisualTokens.gold.withOpacity(.10))),
-        Positioned(left: 4, bottom: -38, child: Container(width: 112, height: 112, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: HomeVisualTokens.gold.withOpacity(.15), width: 12)))),
+      child: Stack(clipBehavior: Clip.none, children: [
+        Positioned(right: -22, top: -35, child: Icon(Icons.auto_awesome_rounded, size: 150, color: HomeVisualTokens.violet.withOpacity(.10))),
+        Positioned(left: -13, bottom: -48, child: Container(width: 142, height: 142,
+          decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: HomeVisualTokens.gold.withOpacity(.10), width: 10)))),
         Row(children: [
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
             Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.workspace_premium_rounded, color: HomeVisualTokens.gold, size: 17),
-              const SizedBox(width: 5),
-              Text('ALFREDO VIP', style: TextStyle(color: HomeVisualTokens.gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+              const Icon(Icons.workspace_premium_rounded, color: HomeVisualTokens.gold, size: 16),
+              const SizedBox(width: 6),
+              Text('ALFREDO  •  VIP', style: TextStyle(color: HomeVisualTokens.gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
             ]),
-            const SizedBox(height: 7),
-            Text(tr('خلّ تجربتك أرقى','Make your experience premium'),
-              style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 4),
-            Text(tr('مزايا حصرية وإطلالات تميّزك','Exclusive perks and a look that stands out'),
-              style: const TextStyle(color: Color(0xFFD8D0E9), fontSize: 10)),
+            const SizedBox(height: 8),
+            Text(tr('عالمك الاجتماعي، بطابع ملكي','Your social world, with a royal touch'),
+              maxLines: 2, style: const TextStyle(color: Colors.white, fontSize: 17, height: 1.2, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 5),
+            Text(tr('غرف صوتية، أصدقاء ولحظات تجمعنا','Voice rooms, friends and moments together'),
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFFD8C9E8), fontSize: 10)),
             const SizedBox(height: 11),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(colors: [Color(0xFFFFD978), Color(0xFFE6A83F)]),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.24), blurRadius: 12)],
+                borderRadius: BorderRadius.circular(22),
+                boxShadow: [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.22), blurRadius: 12)],
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(tr('اكتشف VIP','Explore VIP'), style: const TextStyle(color: Color(0xFF39234D), fontSize: 10, fontWeight: FontWeight.w900)),
+                Text(tr('اكتشف مزايا VIP','Explore VIP perks'), style: const TextStyle(color: Color(0xFF39234D), fontSize: 10, fontWeight: FontWeight.w900)),
                 const SizedBox(width: 6),
                 const Icon(Icons.arrow_forward_rounded, color: Color(0xFF39234D), size: 14),
               ]),
             ),
           ])),
           const SizedBox(width: 8),
-          Container(width: 78, height: 78,
+          Container(width: 82, height: 82,
             decoration: BoxDecoration(shape: BoxShape.circle,
-              gradient: RadialGradient(colors: [HomeVisualTokens.gold.withOpacity(.28), HomeVisualTokens.gold.withOpacity(.04)]),
+              gradient: RadialGradient(colors: [HomeVisualTokens.gold.withOpacity(.24), HomeVisualTokens.violet.withOpacity(.10), Colors.transparent]),
               border: Border.all(color: HomeVisualTokens.gold.withOpacity(.55), width: 1.2),
-              boxShadow: [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.17), blurRadius: 22)],
+              boxShadow: [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.14), blurRadius: 20)],
             ),
-            child: const Icon(Icons.workspace_premium_rounded, color: HomeVisualTokens.gold, size: 47)),
+            child: const Icon(Icons.workspace_premium_rounded, color: HomeVisualTokens.gold, size: 48)),
         ]),
+      ]),
+    ),
+  );
+
+
+  Widget _countryStrip() {
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionTitle(tr('استكشف حسب الدولة','Explore by country'), tr('اختر مجتمعك','Choose your community')),
+      const SizedBox(height: 10),
+      SizedBox(height: 68, child: ListView(scrollDirection: Axis.horizontal, children: [
+        _countryChip('🌍', tr('الكل','All'), selectedCountryCode=='ALL', () => setState(() { selectedCountryCode='ALL'; selectedCountryName=tr('كل الدول','All countries'); selectedCountryFlag='🌍'; })),
+        const SizedBox(width: 9),
+        _countryChip('🇮🇶', tr('العراق','Iraq'), selectedCountryCode=='IQ', () => setState(() { selectedCountryCode='IQ'; selectedCountryName=tr('العراق','Iraq'); selectedCountryFlag='🇮🇶'; })),
+        const SizedBox(width: 9),
+        _countryChip('🇸🇦', tr('السعودية','Saudi Arabia'), selectedCountryCode=='SA', () => setState(() { selectedCountryCode='SA'; selectedCountryName=tr('السعودية','Saudi Arabia'); selectedCountryFlag='🇸🇦'; })),
+        const SizedBox(width: 9),
+        _countryChip('🇰🇼', tr('الكويت','Kuwait'), selectedCountryCode=='KW', () => setState(() { selectedCountryCode='KW'; selectedCountryName=tr('الكويت','Kuwait'); selectedCountryFlag='🇰🇼'; })),
+        const SizedBox(width: 9),
+        _countryChip('🇦🇪', tr('الإمارات','UAE'), selectedCountryCode=='AE', () => setState(() { selectedCountryCode='AE'; selectedCountryName=tr('الإمارات','UAE'); selectedCountryFlag='🇦🇪'; })),
+        const SizedBox(width: 9),
+        _countryChip('🇪🇬', tr('مصر','Egypt'), selectedCountryCode=='EG', () => setState(() { selectedCountryCode='EG'; selectedCountryName=tr('مصر','Egypt'); selectedCountryFlag='🇪🇬'; })),
+        const SizedBox(width: 9),
+        _countryChip('🌐', tr('دول أكثر','More'), selectedCountryCode != 'ALL' && !['IQ','SA','KW','AE','EG'].contains(selectedCountryCode), () => showCountryPicker(
+          context: context, showPhoneCode: false,
+          countryListTheme: CountryListThemeData(
+            backgroundColor: HomeVisualTokens.surface,
+            textStyle: const TextStyle(color: Colors.white),
+            searchTextStyle: const TextStyle(color: Colors.white),
+            inputDecoration: InputDecoration(
+              hintText: tr('ابحث عن دولة','Search country'),
+              hintStyle: const TextStyle(color: Colors.white54),
+              filled: true, fillColor: HomeVisualTokens.surfaceElevated,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+            ),
+          ),
+          onSelect: (country) => setState(() {
+            selectedCountryCode=country.countryCode;
+            selectedCountryName=country.name;
+            selectedCountryFlag=country.flagEmoji;
+          }),
+        )),
+      ])),
+      if (selectedCountryCode != 'ALL')
+        Padding(padding: const EdgeInsets.only(top: 2), child: Text('$selectedCountryFlag  $selectedCountryName', style: TextStyle(color: HomeVisualTokens.gold, fontSize: 11, fontWeight: FontWeight.w800))),
+    ]);
+  }
+
+  Widget _countryChip(String flag, String label, bool selected, VoidCallback onTap) => InkWell(
+    onTap: onTap, borderRadius: BorderRadius.circular(16),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 180), width: 72,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+      decoration: BoxDecoration(
+        color: selected ? const Color(0xFF40116A).withOpacity(.72) : const Color(0xFF160D20).withOpacity(.72),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: selected ? HomeVisualTokens.gold : const Color(0xFF63318A).withOpacity(.65), width: selected ? 1.5 : 1),
+        boxShadow: selected ? [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.13), blurRadius: 12)] : null,
+      ),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Text(flag, style: const TextStyle(fontSize: 23)),
+        const SizedBox(height: 2),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: selected ? HomeVisualTokens.gold : ink, fontSize: 9, fontWeight: FontWeight.w800)),
       ]),
     ),
   );
@@ -292,14 +426,14 @@ class _HomeDashboardState extends State<HomeDashboard> {
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
-              gradient: selected ? const LinearGradient(colors: [HomeVisualTokens.pink, HomeVisualTokens.orange]) : null,
+              gradient: selected ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFEF08A), Color(0xFFF59E0B), Color(0xFFD97706)]) : null,
               color: selected ? null : (light ? Colors.white.withOpacity(.82) : HomeVisualTokens.darkGlass),
-              boxShadow: selected ? [BoxShadow(color: HomeVisualTokens.pink.withOpacity(.20), blurRadius: 13, offset: const Offset(0, 5))] : null,
+              boxShadow: selected ? [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.20), blurRadius: 13, offset: const Offset(0, 5))] : null,
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icons[i], size: 14, color: selected ? Colors.white : muted),
+              Icon(icons[i], size: 14, color: selected ? const Color(0xFF32105F) : muted),
               const SizedBox(width: 6),
-              Text(labels[i], style: TextStyle(color: selected ? Colors.white : ink, fontSize: 11, fontWeight: FontWeight.w800)),
+              Text(labels[i], style: TextStyle(color: selected ? const Color(0xFF32105F) : ink, fontSize: 11, fontWeight: FontWeight.w900)),
             ]),
           ),
         );
@@ -308,12 +442,37 @@ class _HomeDashboardState extends State<HomeDashboard> {
   }
 
   Widget _sectionTitle(String title, String subtitle) => Row(children: [
+    Container(
+      width: 3, height: 34,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(4),
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [HomeVisualTokens.gold, HomeVisualTokens.violet],
+        ),
+        boxShadow: [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.18), blurRadius: 8)],
+      ),
+    ),
+    const SizedBox(width: 9),
     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w800)),
+      Text(title, style: TextStyle(color: ink, fontSize: 16, fontWeight: FontWeight.w900, height: 1.2)),
+      const SizedBox(height: 2),
       Text(subtitle, style: TextStyle(color: muted, fontSize: 10)),
     ])),
     if (title == tr('الرومات المباشرة','Live rooms'))
-      TextButton(onPressed: widget.onOpenRooms, child: Text(tr('عرض الكل','See all'))),
+      TextButton(
+        onPressed: widget.onOpenRooms,
+        style: TextButton.styleFrom(
+          foregroundColor: HomeVisualTokens.gold,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          visualDensity: VisualDensity.compact,
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(tr('عرض الكل','See all'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800)),
+          const SizedBox(width: 3),
+          const Icon(Icons.chevron_right_rounded, size: 16),
+        ]),
+      ),
   ]);
 
   Widget _roomCard(Map<String, dynamic> room, int index) {
@@ -328,11 +487,17 @@ class _HomeDashboardState extends State<HomeDashboard> {
       curve: Curves.easeOutCubic,
       builder: (context, value, child) => Transform.scale(scale: value, child: child),
       child: GestureDetector(
-        onTap: widget.onOpenRooms,
+        onTap: demoMode ? null : () => widget.onOpenRoom(room),
         child: Container(
           width: 318,
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(24),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(light ? .08 : .23), blurRadius: 22, offset: const Offset(0, 12))]),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xBFC084FC), width: 1.25),
+            boxShadow: [
+              BoxShadow(color: Colors.black.withOpacity(light ? .08 : .23), blurRadius: 22, offset: const Offset(0, 12)),
+              BoxShadow(color: const Color(0xFF9333EA).withOpacity(light ? .10 : .28), blurRadius: 22, spreadRadius: .5, offset: const Offset(0, 2)),
+            ],
+          ),
           clipBehavior: Clip.antiAlias,
           child: Stack(fit: StackFit.expand, children: [
             if (cover.isNotEmpty) Image.network(cover, fit: BoxFit.cover,
@@ -344,6 +509,22 @@ class _HomeDashboardState extends State<HomeDashboard> {
               stops: const [0,.45,1],
             ))),
             Positioned(top: 13, right: 13, child: _liveBadge()),
+            if (room['is_locked'] == true)
+              Positioned(top: 13, left: 13, child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF160D20).withOpacity(.88),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: HomeVisualTokens.gold.withOpacity(.55)),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.lock_rounded, color: HomeVisualTokens.gold, size: 11),
+                  const SizedBox(width: 4),
+                  Text(tr('خاص','PRIVATE'), style: const TextStyle(
+                    color: HomeVisualTokens.gold, fontSize: 9, fontWeight: FontWeight.w900,
+                  )),
+                ]),
+              )),
             Positioned(left: 14, bottom: 15, right: 14, child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -381,12 +562,23 @@ class _HomeDashboardState extends State<HomeDashboard> {
     builder: (_, v, child) => Transform.scale(scale: v, child: child),
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-      decoration: BoxDecoration(color: HomeVisualTokens.turquoise, borderRadius: BorderRadius.circular(30),
-        boxShadow: [BoxShadow(color: HomeVisualTokens.turquoise.withOpacity(.38), blurRadius: 15)]),
+      decoration: BoxDecoration(
+        color: const Color(0xFF160D20).withOpacity(.88),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: HomeVisualTokens.gold.withOpacity(.78), width: .9),
+        boxShadow: [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.18), blurRadius: 12)],
+      ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Container(width: 6, height: 6, decoration: const BoxDecoration(color: Color(0xFF063F3B), shape: BoxShape.circle)),
-        const SizedBox(width: 5),
-        Text(tr('مباشر','LIVE'), style: const TextStyle(color: Color(0xFF063F3B), fontSize: 10, fontWeight: FontWeight.w900)),
+        Container(
+          width: 6, height: 6,
+          decoration: BoxDecoration(
+            color: const Color(0xFF62E6A5),
+            shape: BoxShape.circle,
+            boxShadow: [BoxShadow(color: const Color(0xFF62E6A5).withOpacity(.65), blurRadius: 7)],
+          ),
+        ),
+        const SizedBox(width: 6),
+        Text(tr('مباشر','LIVE'), style: const TextStyle(color: HomeVisualTokens.gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .5)),
       ]),
     ),
   );
@@ -398,7 +590,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
       return Positioned(left: i * 17, child: Container(
         width: 25, height: 25, padding: const EdgeInsets.all(1.5),
         decoration: const BoxDecoration(shape: BoxShape.circle,
-          gradient: LinearGradient(colors: [HomeVisualTokens.pink, HomeVisualTokens.orange])),
+          gradient: const LinearGradient(colors: [Color(0xFF7134C8), Color(0xFFD7A64A)])),
         child: ClipOval(child: _avatarImage(p['avatar_url']?.toString(), p['display_name']?.toString() ?? 'A', seed: p['user_id']?.toString() ?? p['user_code']?.toString() ?? p['display_name']?.toString() ?? 'guest')),
       ));
     })),
@@ -421,13 +613,14 @@ class _HomeDashboardState extends State<HomeDashboard> {
 
   Widget _avatar(String? url, String name, double size, {bool online = false, String? seed}) => Stack(
     children: [
-      Container(width: size, height: size, padding: const EdgeInsets.all(2.4),
-        decoration: const BoxDecoration(shape: BoxShape.circle,
-          gradient: LinearGradient(colors: [HomeVisualTokens.pink, HomeVisualTokens.orange, HomeVisualTokens.turquoise])),
-        child: ClipOval(child: _avatarImage(url, name, seed: seed))),
+      RoyalAvatarFrame(
+        size: size,
+        accent: HomeVisualTokens.gold,
+        child: _avatarImage(url, name, seed: seed),
+      ),
       if (online) Positioned(bottom: 1, right: 1, child: Container(
         width: size * .23, height: size * .23,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: HomeVisualTokens.turquoise,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: HomeVisualTokens.statusGold,
           border: Border.all(color: light ? Colors.white : HomeVisualTokens.midnightBottom, width: 2)),
       )),
     ],
@@ -464,35 +657,15 @@ class _HomeDashboardState extends State<HomeDashboard> {
       child: SizedBox(width: 43, height: 43, child: Icon(icon, color: color, size: 21))),
   );
 
-  Widget _shortcut({required String title, required String subtitle, required IconData icon, required List<Color> colors, required VoidCallback onTap}) {
-    return _PressScale(
-      onTap: onTap,
-      child: Container(height: 116, padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(22),
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-          boxShadow: [BoxShadow(color: colors.first.withOpacity(.18), blurRadius: 16, offset: const Offset(0, 7))]),
-        child: Stack(children: [
-          Positioned(right: -8, top: -9, child: Icon(icon, size: 72, color: Colors.white.withOpacity(.13))),
-          Align(alignment: Alignment.bottomLeft, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(icon, color: Colors.white, size: 24),
-            const SizedBox(height: 7),
-            Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
-            Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 9)),
-          ])),
-        ]),
-      ),
-    );
-  }
-
   Widget _gradientButton(String label, VoidCallback onTap, {bool compact = false}) => _PressScale(
     onTap: onTap,
     child: Container(height: compact ? 40 : 52, padding: const EdgeInsets.symmetric(horizontal: 18),
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(40),
-        gradient: const LinearGradient(colors: [HomeVisualTokens.pink, HomeVisualTokens.orange]),
-        boxShadow: [BoxShadow(color: HomeVisualTokens.pink.withOpacity(.28), blurRadius: 17, offset: const Offset(0, 6))]),
+        gradient: const LinearGradient(colors: [Color(0xFFFEF08A), Color(0xFFF59E0B), Color(0xFFD97706)]),
+        boxShadow: [BoxShadow(color: HomeVisualTokens.gold.withOpacity(.20), blurRadius: 17, offset: const Offset(0, 6))]),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
-        const SizedBox(width: 7), const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 16),
+        Text(label, style: const TextStyle(color: Color(0xFF32105F), fontWeight: FontWeight.w900, fontSize: 12)),
+        const SizedBox(width: 7), const Icon(Icons.arrow_forward_rounded, color: Color(0xFF32105F), size: 16),
       ]),
     ),
   );
@@ -509,22 +682,30 @@ class _HomeDashboardState extends State<HomeDashboard> {
     boxShadow: [BoxShadow(color: Colors.black.withOpacity(light ? .04 : .13), blurRadius: 20, offset: const Offset(0, 9))],
   );
 
-  Widget _emptyRooms() => _glassCard(child: Column(children: [
-    const Icon(Icons.graphic_eq_rounded, size: 42, color: HomeVisualTokens.pink),
+  Widget _emptyRooms({bool hasFilters = false}) => _glassCard(child: Column(children: [
+    Icon(hasFilters ? Icons.filter_alt_off_rounded : Icons.graphic_eq_rounded, size: 42, color: HomeVisualTokens.gold),
     const SizedBox(height: 9),
-    Text(tr('المكان ينتظر أول حكاية','This space is waiting for its first story'),
-      style: TextStyle(color: ink, fontWeight: FontWeight.w800)),
+    Text(
+      hasFilters ? tr('ماكو غرف ضمن هذي الاختيارات','No rooms match these filters') : tr('المكان ينتظر أول حكاية','This space is waiting for its first story'),
+      style: TextStyle(color: ink, fontWeight: FontWeight.w800),
+    ),
     const SizedBox(height: 5),
-    Text(tr('أنشئ غرفة وابدأ جمعتك الأولى.','Create a room and host your first gathering.'),
-      textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11)),
+    Text(
+      hasFilters ? tr('جرّب دولة أو تصنيف ثاني، أو اعرض كل الغرف.','Try another country or category, or show all rooms.') : tr('أنشئ غرفة وابدأ جمعتك الأولى.','Create a room and host your first gathering.'),
+      textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11),
+    ),
     const SizedBox(height: 13),
-    _gradientButton(tr('أنشئ أول غرفة','Create your first room'), widget.onOpenRooms, compact: true),
+    _gradientButton(
+      hasFilters ? tr('إلغاء التصفية','Clear filters') : tr('أنشئ أول غرفة','Create your first room'),
+      hasFilters ? () => setState(() { selectedCategory = 0; selectedCountryCode = 'ALL'; selectedCountryName = tr('كل الدول','All countries'); selectedCountryFlag = '🌍'; }) : widget.onOpenRooms,
+      compact: true,
+    ),
   ]));
 
   Widget _emptyPeople() => Padding(
     padding: const EdgeInsets.symmetric(vertical: 14),
     child: Row(children: [
-      const Icon(Icons.groups_rounded, size: 30, color: HomeVisualTokens.turquoise),
+      const Icon(Icons.groups_rounded, size: 30, color: HomeVisualTokens.statusGold),
       const SizedBox(width: 10),
       Expanded(child: Text(tr('مجتمعك يكبر بوجودك. كن أول من يرحّب بالأصدقاء.','Your community grows with you. Be the first to welcome friends.'),
         style: TextStyle(color: muted, fontSize: 11))),
