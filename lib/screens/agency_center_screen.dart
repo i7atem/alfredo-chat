@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -21,6 +22,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
   String? agencyAvatarUrl, agencyBackgroundUrl;
   bool loading = true, busy = false;
   Duration? cooldownRemaining;
+  Timer? cooldownTimer;
   bool isAgencyOwner = false, isAgencyAssistant = false;
   Map<String,dynamic>? application, agency, membership;
   List<Map<String,dynamic>> agencies = [], assistantAgencies = [], requests = [], members = [], exitRequests = [], teamAssistants = [], teamModerators = []; Map<String,dynamic>? myExitRequest; String? selectedAgencyId;
@@ -28,7 +30,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
   String tr(String a,String b)=>widget.english?b:a;
 
   @override void initState(){super.initState();load();}
-  @override void dispose(){name.dispose();phone.dispose();agencyNameEdit.dispose();agencyBio.dispose();super.dispose();}
+  @override void dispose(){cooldownTimer?.cancel();name.dispose();phone.dispose();agencyNameEdit.dispose();agencyBio.dispose();super.dispose();}
 
   Future<void> load() async {
     if(mounted)setState(()=>loading=true);
@@ -57,6 +59,17 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
       final cooldownUntil=decidedAt?.toUtc().add(const Duration(hours:1));
       final remaining=cooldownUntil?.difference(DateTime.now().toUtc());
       final currentCooldown=remaining!=null&&remaining>Duration.zero?remaining:null;
+      cooldownTimer?.cancel();
+      if(currentCooldown!=null){
+        cooldownTimer=Timer.periodic(const Duration(seconds:1),(timer){
+          if(!mounted){timer.cancel();return;}
+          setState((){
+            final next=(cooldownRemaining??currentCooldown!)-const Duration(seconds:1);
+            cooldownRemaining=next>Duration.zero?next:null;
+          });
+          if(cooldownRemaining==null)timer.cancel();
+        });
+      }
       final list=List<Map<String,dynamic>>.from(await db.from('agencies').select('id,name,owner_id,agency_number,avatar_url,bio').eq('status','active').order('name'));
       List<Map<String,dynamic>> pending=[], active=[], exits=[], teamAssistantRows=[], teamModeratorRows=[];
       if(own!=null){
