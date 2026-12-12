@@ -1027,6 +1027,21 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       child:Column(mainAxisSize:MainAxisSize.min,children:[
         Text(tr('إدارة أعضاء الغرفة','Manage room members'),style:const TextStyle(fontSize:19,fontWeight:FontWeight.bold)),
         const SizedBox(height:12),
+        Container(
+          width:double.infinity,
+          padding:const EdgeInsets.all(12),
+          decoration:BoxDecoration(color:_purple.withOpacity(.12),borderRadius:BorderRadius.circular(14),border:Border.all(color:_purple.withOpacity(.28))),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(tr('صلاحيات طاقم الغرفة','Room staff permissions'),style:const TextStyle(fontWeight:FontWeight.bold,color:_gold)),
+            const SizedBox(height:6),
+            Text(tr('المساعد: إدارة الأعضاء والإعدادات والاطلاع على السجل، ويمكنه ترقية العضو إلى مشرف.','Assistant: manage members and room settings, view the room log, and promote members to moderator.'),style:const TextStyle(fontSize:11,color:_muted)),
+            const SizedBox(height:4),
+            Text(tr('المشرف: إدارة الأعضاء العاديين، الكتم والطرد والتحكم بقفل المايكات. لا يمكنه تعيين طاقم أو تعديل رتبة طاقم آخر.','Moderator: manage regular members, mute or kick, and control microphone lock. Cannot appoint staff or change another staff role.'),style:const TextStyle(fontSize:11,color:_muted)),
+            const SizedBox(height:4),
+            Text(tr('المالك وحده يعيّن المساعدين ويزيل رتب الطاقم.','Only the room owner appoints assistants and removes staff roles.'),style:const TextStyle(fontSize:11,color:_muted)),
+          ]),
+        ),
+        const SizedBox(height:12),
         if(members.isEmpty)Text(tr('لا يوجد أعضاء حالياً.','No members yet.')),
         ...members.where((m)=>m['user_id']!=uid).map((m){
           final profile=m['profile'] as Map<String,dynamic>?;
