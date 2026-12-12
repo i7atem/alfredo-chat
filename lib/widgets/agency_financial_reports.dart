@@ -246,6 +246,14 @@ class _AgencyFinancialReportsState extends State<AgencyFinancialReports> {
                 metric(tr('حصة الوكيل', 'Agent share'), agentShare),
                 metric(tr('حصة التطبيق', 'App share'), appShare),
               ]),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+                child: Text(
+                  tr('مضيفون لديهم هدايا: ', 'Hosts with gifts: ') + grouped.length.toString() + ' • ' +
+                      tr('عدد العمليات: ', 'Gift transactions: ') + rows.length.toString(),
+                  style: const TextStyle(color: Colors.white60, fontSize: 11),
+                ),
+              ),
               const SizedBox(height: 8),
               Text(tr('تفصيل المضيفين', 'Host breakdown'), style: const TextStyle(color: Color(0xFFFFD778), fontWeight: FontWeight.bold)),
               if (grouped.isEmpty)
