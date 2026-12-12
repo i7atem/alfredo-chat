@@ -18,6 +18,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
   final agencyBio = TextEditingController();
   String? agencyAvatarUrl, agencyBackgroundUrl;
   bool loading = true, busy = false;
+  bool isAgencyOwner = false, isAgencyAssistant = false;
   Map<String,dynamic>? application, agency, membership;
   List<Map<String,dynamic>> agencies = [], requests = [], members = [], exitRequests = []; Map<String,dynamic>? myExitRequest;
   String? documentPath;
@@ -31,7 +32,15 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
     try {
       final uid=db.auth.currentUser!.id;
       final a=await db.from('agency_applications').select().eq('applicant_id',uid).order('created_at',ascending:false).limit(1).maybeSingle();
-      final own=await db.from('agencies').select('id,owner_id,name,status,created_at,avatar_url,background_url,bio').eq('owner_id',uid).maybeSingle();
+      final ownedAgency=await db.from('agencies').select('id,owner_id,name,status,created_at,avatar_url,background_url,bio').eq('owner_id',uid).maybeSingle();
+      final assistantRole=ownedAgency==null
+          ? await db.from('agency_team_roles').select('agency_id').eq('user_id',uid).eq('role','assistant').eq('is_active',true).limit(1).maybeSingle()
+          : null;
+      final own=ownedAgency ?? (assistantRole==null
+          ? null
+          : await db.from('agencies').select('id,owner_id,name,status,created_at,avatar_url,background_url,bio').eq('id',assistantRole['agency_id']).eq('status','active').maybeSingle());
+      final ownerView=ownedAgency!=null;
+      final assistantView=ownedAgency==null && own!=null;
       final m=await db.from('agency_memberships').select().eq('host_id',uid).order('requested_at',ascending:false).limit(1).maybeSingle();
       final myExit=await db.from('agency_exit_requests').select('id,status,requested_at').eq('host_id',uid).eq('status','pending').order('requested_at',ascending:false).limit(1).maybeSingle();
       final list=List<Map<String,dynamic>>.from(await db.from('agencies').select('id,name,owner_id').eq('status','active').order('name'));
@@ -52,6 +61,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
       if(mounted)setState((){
         application=a==null?null:Map<String,dynamic>.from(a);
         agency=own==null?null:Map<String,dynamic>.from(own);
+        isAgencyOwner=ownerView;isAgencyAssistant=assistantView;
         if(own!=null){agencyNameEdit.text=(own['name']??'').toString();agencyBio.text=(own['bio']??'').toString();agencyAvatarUrl=own['avatar_url']?.toString();agencyBackgroundUrl=own['background_url']?.toString();}
         membership=m==null?null:Map<String,dynamic>.from(m);
         agencies=list;requests=pending;members=active;exitRequests=exits;myExitRequest=myExit==null?null:Map<String,dynamic>.from(myExit);loading=false;
@@ -171,23 +181,23 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
       if(agency!=null)...[
         panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(agency!['name'].toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:19)),
-          Text(tr('أنت مدير هذه الوكالة','You manage this agency'),style:const TextStyle(color:Colors.white70)),
+          Text(isAgencyOwner?tr('أنت مدير هذه الوكالة','You manage this agency'):tr('أنت مساعد في هذه الوكالة','You are an assistant in this agency'),style:const TextStyle(color:Colors.white70)),
           const SizedBox(height:10),
           FilledButton.icon(onPressed:openChat,icon:const Icon(Icons.forum),label:Text(tr('محادثة الوكالة','Agency group chat'))),
-          Text(tr('طلبات الانضمام','Membership requests'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
-          if(requests.isEmpty)Text(tr('لا توجد طلبات معلقة.','No pending requests.'),style:const TextStyle(color:Colors.white60)),
-          ...requests.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)),trailing:Wrap(children:[IconButton(onPressed:busy?null:()=>decide(r,false),icon:const Icon(Icons.close,color:Colors.redAccent)),IconButton(onPressed:busy?null:()=>decide(r,true),icon:const Icon(Icons.check_circle,color:Colors.greenAccent))]))),
-          const Divider(color:Colors.white24),
-          Text(tr('طلبات الخروج','Exit requests'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
-          if(exitRequests.isEmpty)Text(tr('لا توجد طلبات خروج معلقة.','No pending exit requests.'),style:const TextStyle(color:Colors.white60)),
-          ...exitRequests.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)),trailing:Wrap(children:[IconButton(onPressed:busy?null:()=>decideExit(r,false),icon:const Icon(Icons.close,color:Colors.redAccent)),IconButton(onPressed:busy?null:()=>decideExit(r,true),icon:const Icon(Icons.check_circle,color:Colors.greenAccent))]))),
-          const Divider(color:Colors.white24),
-          Text(tr('المضيفون المنضمون','Joined hosts'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
-          ...members.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)))),
+          if(isAgencyOwner||isAgencyAssistant)Text(tr('طلبات الانضمام','Membership requests'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
+          if((isAgencyOwner||isAgencyAssistant)&&requests.isEmpty)Text(tr('لا توجد طلبات معلقة.','No pending requests.'),style:const TextStyle(color:Colors.white60)),
+          if(isAgencyOwner||isAgencyAssistant)...requests.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)),trailing:Wrap(children:[IconButton(onPressed:busy?null:()=>decide(r,false),icon:const Icon(Icons.close,color:Colors.redAccent)),IconButton(onPressed:busy?null:()=>decide(r,true),icon:const Icon(Icons.check_circle,color:Colors.greenAccent))]))),
+          if(isAgencyOwner||isAgencyAssistant)const Divider(color:Colors.white24),
+          if(isAgencyOwner||isAgencyAssistant)Text(tr('طلبات الخروج','Exit requests'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
+          if((isAgencyOwner||isAgencyAssistant)&&exitRequests.isEmpty)Text(tr('لا توجد طلبات خروج معلقة.','No pending exit requests.'),style:const TextStyle(color:Colors.white60)),
+          if(isAgencyOwner||isAgencyAssistant)...exitRequests.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)),trailing:Wrap(children:[IconButton(onPressed:busy?null:()=>decideExit(r,false),icon:const Icon(Icons.close,color:Colors.redAccent)),IconButton(onPressed:busy?null:()=>decideExit(r,true),icon:const Icon(Icons.check_circle,color:Colors.greenAccent))]))),
+          if(isAgencyOwner||isAgencyAssistant)const Divider(color:Colors.white24),
+          if(isAgencyOwner||isAgencyAssistant)Text(tr('المضيفون المنضمون','Joined hosts'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
+          if(isAgencyOwner||isAgencyAssistant)...members.map((r)=>ListTile(contentPadding:EdgeInsets.zero,title:Text((r['person']?['display_name']??'Host').toString(),style:const TextStyle(color:Colors.white)),subtitle:Text('ID ${r['person']?['user_code']??''}',style:const TextStyle(color:Colors.white60)))),
         ])),
       ],
 
-        panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      if(isAgencyOwner)panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(tr('معلومات الوكالة','Agency profile'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
           if(agencyBackgroundUrl!=null)ClipRRect(borderRadius:BorderRadius.circular(12),child:Image.network(agencyBackgroundUrl!,height:110,width:double.infinity,fit:BoxFit.cover)),
           Row(children:[
