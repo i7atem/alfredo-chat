@@ -1,7 +1,7 @@
 # Alfredo Chat Admin Control Center
 
 ## Privilege model
-- `super_admin` is the system-owner role. It can appoint administrators, change member public IDs, edit member display names, grant or adjust wallet credit, grant VIP, manage restrictions, rooms, catalogues, payment methods, and application settings.
+- `super_admin` is the system-owner role. It can appoint administrators, change member public IDs, edit member display names, grant or adjust wallet credit, grant VIP, manage restrictions, rooms, catalogues, payment methods, and application settings. Other administrators receive only the granular capabilities enabled by the system owner.
 - `admin` can perform operational moderation and room/catalogue management where the existing policies allow it.
 - `support` remains a support role and does not receive owner-only financial or identity controls.
 - The system-owner role cannot be reassigned through the member-role control.
