@@ -1040,10 +1040,50 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         tr('تم إنزال العضو من المايك.','Member removed from microphone.'));
     }catch(e){notice(e.toString(),isError:true);}
   }
+  Future<void> manageAgencyRank(String agencyId,String targetUserId,String currentRole,bool isAgent)async{
+    final choices=<String>[];
+    if(isAgent){
+      if(currentRole!='assistant')choices.add('assistant');
+      if(currentRole!='moderator')choices.add('moderator');
+      if(currentRole!='member')choices.add('member');
+    }else if(currentRole=='member'){
+      choices.add('moderator');
+    }
+    if(choices.isEmpty){notice(tr('لا توجد تغييرات متاحة لهذه الرتبة.','No rank changes are available.'));return;}
+    final selected=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+      backgroundColor:_panel,
+      title:Text(tr('رتبة الوكالة','Agency rank'),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold)),
+      content:Column(mainAxisSize:MainAxisSize.min,children:choices.map((role)=>ListTile(
+        leading:Icon(role=='assistant'?Icons.verified_user:role=='moderator'?Icons.verified:Icons.person_outline,
+          color:role=='assistant'?Colors.redAccent:role=='moderator'?Colors.lightBlueAccent:_muted),
+        title:Text(role=='assistant'?tr('تعيين مساعد','Make assistant'):role=='moderator'?tr('تعيين مشرف','Make moderator'):tr('إزالة الرتبة','Remove rank')),
+        onTap:()=>Navigator.pop(ctx,role),
+      )).toList()),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إلغاء','Cancel')))],
+    ));
+    if(selected==null)return;
+    try{
+      if(selected=='member'||(isAgent&&currentRole!='member')){
+        await Supabase.instance.client.rpc('set_agency_team_role',params:{
+          'p_agency_id':agencyId,'p_target_user_id':targetUserId,'p_role':selected,
+        });
+        notice(tr('تم تحديث رتبة الوكالة مباشرة.','Agency rank updated immediately.'));
+      }else{
+        await Supabase.instance.client.rpc('invite_agency_team_role',params:{
+          'p_agency_id':agencyId,'p_target_user_id':targetUserId,'p_role':selected,'p_room_id':widget.room['id'],
+        });
+        notice(tr('تم إرسال دعوة الرتبة في الخاص.','Rank invitation sent in direct messages.'));
+      }
+      await refreshRoom();
+    }catch(e){notice(e.toString(),isError:true);}
+  }
+
   Future<void> manageMembers() async{
     await refreshRoom();
     if(!mounted)return;
     final members=List<Map<String,dynamic>>.from(widget.room['members'] as List? ?? const []);
+    final agencyId=agencyRoomId;
+    final canManageAgencyRanks=agencyId!=null&&(agencyRoomRole=='agent'||agencyRoomRole=='assistant');
     await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(ctx)=>SafeArea(child:Padding(
       padding:const EdgeInsets.all(16),
       child:Column(mainAxisSize:MainAxisSize.min,children:[
@@ -1069,13 +1109,27 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
           final profile=m['profile'] as Map<String,dynamic>?;
           final memberId=m['user_id'].toString();
           final memberName=(profile?['display_name']??'Member').toString();
-          final staff=(m['staff_role']??'member').toString();
+          final staff=(m['agency_role']??m['staff_role']??'member').toString();
           final seat=m['seat_number'];
+          final canEditRank=canManageAgencyRanks&&memberId!=uid&&
+            (agencyRoomRole=='agent'?staff!='agent':staff=='member');
+          final canModerateTarget=agencyRoomId==null
+            ? (widget.isOwner||staff=='member')
+            : (agencyRoomRole=='agent'?staff!='agent':
+               agencyRoomRole=='assistant'?(staff=='member'||staff=='moderator'):
+               agencyRoomRole=='moderator'?staff=='member':
+               widget.isOwner&&staff!='agent');
           return ListTile(
             leading:CircleAvatar(backgroundImage:(profile?['avatar_url']??'').toString().isNotEmpty?NetworkImage(profile!['avatar_url']):null,child:(profile?['avatar_url']??'').toString().isEmpty?const Icon(Icons.person):null),
             title:Text(memberName),
             subtitle:Text('${staff} • ${seat==null?tr('مستمع','Listener'):tr('على المايك','On mic')}',style:const TextStyle(color:_muted,fontSize:11)),
-            trailing:PopupMenuButton<String>(
+            trailing:Row(mainAxisSize:MainAxisSize.min,children:[
+              if(canEditRank)IconButton(
+                tooltip:tr('إدارة رتبة الوكالة','Manage agency rank'),
+                icon:Icon(Icons.verified_rounded,color:staff=='assistant'?Colors.redAccent:staff=='moderator'?Colors.lightBlueAccent:_gold),
+                onPressed:()=>manageAgencyRank(agencyId!,memberId,staff,agencyRoomRole=='agent'),
+              ),
+              PopupMenuButton<String>(
               onSelected:(action)async{
                 Navigator.pop(ctx);
                 if(action=='assistant'||action=='moderator'||action=='member'){
@@ -1105,22 +1159,27 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
               },
               itemBuilder:(_){
                 final items=<PopupMenuEntry<String>>[];
-                if(widget.isOwner){
-                  if(staff!='assistant')items.add(PopupMenuItem(value:'assistant',child:Text(tr('تعيين مساعد','Make assistant'))));
-                  if(staff!='moderator')items.add(PopupMenuItem(value:'moderator',child:Text(tr('تعيين مشرف','Make moderator'))));
-                  if(staff!='member')items.add(PopupMenuItem(value:'member',child:Text(tr('إزالة رتبة الإشراف','Remove staff role'))));
-                }else if(myStaffRole=='assistant'&&staff=='member'){
-                  items.add(PopupMenuItem(value:'moderator',child:Text(tr('تعيين مشرف','Make moderator'))));
+                if(agencyRoomId==null){
+                  if(widget.isOwner){
+                    if(staff!='assistant')items.add(PopupMenuItem(value:'assistant',child:Text(tr('تعيين مساعد','Make assistant'))));
+                    if(staff!='moderator')items.add(PopupMenuItem(value:'moderator',child:Text(tr('تعيين مشرف','Make moderator'))));
+                    if(staff!='member')items.add(PopupMenuItem(value:'member',child:Text(tr('إزالة رتبة الإشراف','Remove staff role'))));
+                  }else if(myStaffRole=='assistant'&&staff=='member'){
+                    items.add(PopupMenuItem(value:'moderator',child:Text(tr('تعيين مشرف','Make moderator'))));
+                  }
                 }
-                if(seat!=null)items.add(PopupMenuItem(value:'remove_mic',child:Text(tr('إنزال من المايك','Remove from mic'))));
-                if(staff=='member'){
-                  items.add(PopupMenuItem(value:m['admin_muted']==true?'unmute':'mute',child:Text(m['admin_muted']==true?tr('إلغاء الكتم الإداري','Unmute member'):tr('كتم العضو','Mute member'))));
+                if(canModerateTarget&&seat!=null)items.add(PopupMenuItem(value:'remove_mic',child:Text(tr('إنزال من المايك','Remove from mic'))));
+                if(canModerateTarget){
+                  if(agencyRoomId==null||myStaffRole!='moderator'){
+                    items.add(PopupMenuItem(value:m['admin_muted']==true?'unmute':'mute',child:Text(m['admin_muted']==true?tr('إلغاء الكتم الإداري','Unmute member'):tr('كتم العضو','Mute member'))));
+                  }
                   items.add(PopupMenuItem(value:'kick',child:Text(tr('طرد مع تحديد المدة','Kick with duration'),style:TextStyle(color:Theme.of(ctx).colorScheme.error))));
                   if(seat==null)items.add(PopupMenuItem(value:'speaker',child:Text(tr('منح المايك','Give microphone'))));
                 }
                 return items;
               },
             ),
+            ]),
           );
         }),
         const SizedBox(height:8),
