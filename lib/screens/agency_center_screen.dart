@@ -104,7 +104,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
             ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(person['cover_url'].toString(),height:100,width:double.infinity,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const SizedBox.shrink())),
           const SizedBox(height:12),
           Row(children:[
-            CircleAvatar(radius:28,backgroundImage:(person['avatar_url']??'').toString().isEmpty?null:NetworkImage(person['avatar_url'].toString()),child:(person['avatar_url']??'').toString().isEmpty?const Icon(Icons.person):null),
+            CircleAvatar(radius:28,backgroundImage:privateProfile||(person['avatar_url']??'').toString().isEmpty?null:NetworkImage(person['avatar_url'].toString()),child:privateProfile||(person['avatar_url']??'').toString().isEmpty?const Icon(Icons.person):null),
             const SizedBox(width:12),
             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Text((person['display_name']??'').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold,fontSize:17)),
