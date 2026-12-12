@@ -803,7 +803,7 @@ class AdminScreen extends StatefulWidget{
  @override State<AdminScreen> createState()=>_AdminScreenState();
 }
 class _AdminScreenState extends State<AdminScreen>{
- List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[],auditLogs=[],appSettings=[],announcements=[],permissionRows=[],communityPosts=[],communityComments=[],agencyApplications=[];Map<String,dynamic> myPermissions={};bool loading=true;
+ List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[],auditLogs=[],appSettings=[],announcements=[],permissionRows=[],communityPosts=[],communityComments=[],agencyApplications=[];Map<String,dynamic> myPermissions={};int agencyAdPrice=100;bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
  bool canPermission(String key)=>widget.role=='super_admin'||(widget.role=='admin'&&myPermissions[key]==true);
  @override void initState(){super.initState();load();}
@@ -828,11 +828,14 @@ class _AdminScreenState extends State<AdminScreen>{
    final cp=allowed('content_manage')?await db.from('posts').select('id,author_id,body,is_hidden,is_pinned,moderation_reason,created_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
    final cc=allowed('content_manage')?await db.from('post_comments').select('id,post_id,author_id,body,is_hidden,moderation_reason,created_at').order('created_at',ascending:false).limit(150):<Map<String,dynamic>>[];
    final aa=allowed('agencies_manage')?await db.from('agency_applications').select('id,applicant_id,agency_name,phone_e164,id_document_path,status,review_note,created_at').eq('status','pending').order('created_at',ascending:false):<Map<String,dynamic>>[];
+    final adPriceRow=allowed('agencies_manage')?await db.from('app_settings').select('value').eq('key','agency_ad_price_coins').maybeSingle():null;
+    final adPriceValue=(adPriceRow?['value'] as Map?)?['amount'];
+    final loadedAgencyAdPrice=(adPriceValue as num?)?.toInt()??100;
    final agencyIds=<String>{...aa.map((x)=>x['applicant_id'].toString())}.where((x)=>x.isNotEmpty).toList();
    if(agencyIds.isNotEmpty){final people=await db.from('member_directory').select('user_id,display_name,user_code').inFilter('user_id',agencyIds);final byId={for(final p in people)p['user_id'].toString():p};for(final x in aa){x['applicant']=byId[x['applicant_id'].toString()];}}
    final authorIds=<String>{...cp.map((x)=>x['author_id'].toString()),...cc.map((x)=>x['author_id'].toString())}.where((x)=>x.isNotEmpty).toList();
    if(authorIds.isNotEmpty){final people=await db.from('member_directory').select('user_id,display_name,user_code').inFilter('user_id',authorIds);final byId={for(final p in people)p['user_id'].toString():p};for(final x in cp){x['author']=byId[x['author_id'].toString()];}for(final x in cc){x['author']=byId[x['author_id'].toString()];}}
-   if(mounted)setState((){myPermissions=permissionMap;permissionRows=matrix;members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);auditLogs=List<Map<String,dynamic>>.from(al);appSettings=List<Map<String,dynamic>>.from(aps);announcements=List<Map<String,dynamic>>.from(ans);communityPosts=List<Map<String,dynamic>>.from(cp);communityComments=List<Map<String,dynamic>>.from(cc);agencyApplications=List<Map<String,dynamic>>.from(aa);});
+   if(mounted)setState((){myPermissions=permissionMap;permissionRows=matrix;members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);auditLogs=List<Map<String,dynamic>>.from(al);appSettings=List<Map<String,dynamic>>.from(aps);announcements=List<Map<String,dynamic>>.from(ans);communityPosts=List<Map<String,dynamic>>.from(cp);communityComments=List<Map<String,dynamic>>.from(cc);agencyApplications=List<Map<String,dynamic>>.from(aa);agencyAdPrice=loadedAgencyAdPrice;});
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
   finally{if(mounted)setState(()=>loading=false);}
  }
@@ -846,7 +849,27 @@ class _AdminScreenState extends State<AdminScreen>{
   if(ok==true){try{if(!approve&&note.text.trim().length<3)throw ArgumentError(tr('اكتب سبب الرفض.','Enter a rejection reason.'));await Supabase.instance.client.rpc('review_agency_application',params:{'p_application_id':row['id'],'p_approve':approve,'p_review_note':note.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
   note.dispose();
  }
- Future<void> previewAgencyIdentity(Map<String,dynamic> row)async{
+ Future<void> editAgencyAdPrice()async{
+   final controller=TextEditingController(text:agencyAdPrice.toString());
+   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    backgroundColor:_panel,
+    title:Text(tr('سعر إعلان الوكالة','Agency ad price')),
+    content:TextField(controller:controller,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('السعر بالعملات','Price in coins'))),
+    actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))],
+   ));
+   if(ok==true){
+    final amount=int.tryParse(controller.text.trim());
+    if(amount==null||amount<0||amount>100000000){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('أدخل سعراً صحيحاً.','Enter a valid price.'))));
+    }else{
+      try{await Supabase.instance.client.rpc('set_agency_ad_price',params:{'p_amount':amount});await load();}
+      catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+    }
+   }
+   controller.dispose();
+  }
+
+  Future<void> previewAgencyIdentity(Map<String,dynamic> row)async{
   try{final url=await Supabase.instance.client.storage.from('agency-verification-docs').createSignedUrl(row['id_document_path'].toString(),300);if(!mounted)return;await showDialog(context:context,builder:(ctx)=>Dialog(backgroundColor:_panel,child:Padding(padding:const EdgeInsets.all(10),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(tr('وثيقة هوية مقدم الطلب','Applicant identity document'),style:const TextStyle(color:_gold,fontWeight:FontWeight.bold)),const SizedBox(height:10),Image.network(url,fit:BoxFit.contain,errorBuilder:(_,__,___)=>Text(tr('تعذر عرض الوثيقة.','Could not display document.'),style:const TextStyle(color:Colors.white))),TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close')))]))));}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
  }
  Future<void> editAdminPermissions(String userId,String displayName)async{
@@ -1416,7 +1439,13 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                   ])))),
                   const SizedBox(height:18),
 
-                  if(canPermission('agencies_manage')) Text(tr('طلبات فتح الوكالات','Agency applications'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canPermission('agencies_manage')) Card(color:_panel,child:ListTile(
+                    leading:const Icon(Icons.campaign_rounded,color:_gold),
+                    title:Text(tr('سعر إعلان الوكالة','Agency ad price')),
+                    subtitle:Text(agencyAdPrice.toString()+' coins',style:const TextStyle(color:_muted)),
+                    trailing:IconButton(icon:const Icon(Icons.edit,color:_gold),onPressed:editAgencyAdPrice),
+                   )),
+                   if(canPermission('agencies_manage')) Text(tr('طلبات فتح الوكالات','Agency applications'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
                   if(canPermission('agencies_manage')&&agencyApplications.isEmpty) Padding(padding:const EdgeInsets.all(8),child:Text(tr('لا توجد طلبات وكالة معلقة.','No pending agency applications.'),style:const TextStyle(color:_muted))),
                   if(canPermission('agencies_manage')) ...agencyApplications.map((a)=>Card(color:_panel,child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
                    Text((a['agency_name']??'').toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900,fontSize:15)),
