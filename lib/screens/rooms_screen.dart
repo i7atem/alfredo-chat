@@ -1140,7 +1140,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
           child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text(tr('صلاحيات طاقم الغرفة','Room staff permissions'),style:const TextStyle(fontWeight:FontWeight.bold,color:_gold)),
             const SizedBox(height:6),
-            Text(tr('المساعد: إدارة الأعضاء والإعدادات، ويمكنه ترقية العضو العادي إلى مشرف. لا يستطيع تعديل رتبة مساعد آخر أو الوكيل.','Assistant: manage members and room settings, and promote regular members to moderator. Cannot change another assistant or the agent.'),style:const TextStyle(fontSize:11,color:_muted)),
+            Text(tr('المساعد: إدارة الأعضاء والإعدادات والاطلاع على سجل نشاط الروم العام، ويمكنه ترقية العضو العادي إلى مشرف. لا يستطيع تعديل رتبة مساعد آخر أو الوكيل.','Assistant: manage members and room settings, view general room activity, and promote regular members to moderator. Cannot change another assistant or the agent.'),style:const TextStyle(fontSize:11,color:_muted)),
             const SizedBox(height:4),
             Text(tr('المشرف: طرد العضو العادي أو إنزاله من المايك والتحكم بقفل المايكات. لا يملك صلاحية الكتم أو تعيين الطاقم أو تعديل رتبهم.','Moderator: kick regular members, remove them from the mic, and control microphone lock. Cannot mute members, appoint staff, or change staff ranks.'),style:const TextStyle(fontSize:11,color:_muted)),
             const SizedBox(height:4),
