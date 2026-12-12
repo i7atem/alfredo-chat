@@ -830,7 +830,7 @@ class _AdminScreenState extends State<AdminScreen>{
    final aa=allowed('agencies_manage')?await db.from('agency_applications').select('id,applicant_id,agency_name,phone_e164,id_document_path,status,review_note,created_at').eq('status','pending').order('created_at',ascending:false):<Map<String,dynamic>>[];
     final adPriceValue=allowed('agencies_manage')?await db.rpc('get_agency_ad_price'):100;
     final loadedAgencyAdPrice=num.tryParse(adPriceValue.toString())?.toInt()??100;
-   final adr=allowed('agencies_manage')?List<Map<String,dynamic>>.from(await db.from('agency_ad_reports').select('id,ad_id,reporter_id,reason,status,created_at').order('created_at',ascending:false).limit(100)):<Map<String,dynamic>>[];
+   final adr=allowed('agencies_manage')?List<Map<String,dynamic>>.from(await db.from('agency_ad_reports').select('id,ad_id,reporter_id,reason,status,created_at,agency_ads(id,body,advertiser_id,status,expires_at,coins_charged)').order('created_at',ascending:false).limit(100)):<Map<String,dynamic>>[];
     final adIds=adr.map((x)=>x['ad_id'].toString()).toSet().toList();
     final adRows=adIds.isEmpty?<Map<String,dynamic>>[]:List<Map<String,dynamic>>.from(await db.from('agency_ads').select('id,body,advertiser_id,status,coins_charged').inFilter('id',adIds));
     final adById={for(final ad in adRows)ad['id'].toString():ad};
@@ -856,6 +856,34 @@ class _AdminScreenState extends State<AdminScreen>{
   if(ok==true){try{if(!approve&&note.text.trim().length<3)throw ArgumentError(tr('اكتب سبب الرفض.','Enter a rejection reason.'));await Supabase.instance.client.rpc('review_agency_application',params:{'p_application_id':row['id'],'p_approve':approve,'p_review_note':note.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
   note.dispose();
  }
+ Future<void> moderateAgencyAdReport(Map<String,dynamic> report,String action)async{
+  String reason='';
+  if(action=='suspend'||action=='remove'){
+   final controller=TextEditingController();
+   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    backgroundColor:_panel,
+    title:Text(action=='suspend'?tr('إيقاف الإعلان','Suspend ad'):tr('حذف الإعلان','Remove ad')),
+    content:TextField(controller:controller,maxLength:500,minLines:2,maxLines:4,decoration:InputDecoration(labelText:tr('سبب الإجراء (إلزامي)','Reason (required)'))),
+    actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تأكيد','Confirm')))],
+   ));
+   if(ok!=true||controller.text.trim().length<3){controller.dispose();return;}
+   reason=controller.text.trim();controller.dispose();
+  }else{
+   final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+    backgroundColor:_panel,
+    title:Text(tr('تأكيد الإجراء','Confirm action')),
+    content:Text(action=='dismiss'?tr('إغلاق البلاغ دون إجراء على الإعلان؟','Dismiss this report without action on the ad?'):action=='restore'?tr('إعادة نشر الإعلان؟','Restore this ad?'):tr('وضع البلاغ كمراجع؟','Mark this report as reviewed?')),
+    actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('رجوع','Back'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تأكيد','Confirm')))],
+   ));
+   if(ok!=true)return;
+  }
+  try{
+   await Supabase.instance.client.rpc('moderate_agency_ad_report',params:{'p_report_id':report['id'],'p_action':action,'p_reason':reason});
+   await load();
+   if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تم تحديث البلاغ والإعلان.','Report and ad updated.'))));
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
+
  Future<void> editAgencyAdPrice()async{
    final controller=TextEditingController(text:agencyAdPrice.toString());
    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
@@ -1452,6 +1480,27 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                     subtitle:Text(agencyAdPrice.toString()+' coins',style:const TextStyle(color:_muted)),
                     trailing:IconButton(icon:const Icon(Icons.edit,color:_gold),onPressed:editAgencyAdPrice),
                    )),
+                   if(canPermission('agencies_manage')) const SizedBox(height:12),
+                   if(canPermission('agencies_manage')) Text(tr('بلاغات إعلانات الوكالات','Agency ad reports'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                   if(canPermission('agencies_manage')&&agencyAdReports.isEmpty) Padding(padding:const EdgeInsets.all(8),child:Text(tr('لا توجد بلاغات حالياً.','No ad reports.'),style:const TextStyle(color:_muted))),
+                   if(canPermission('agencies_manage')) ...agencyAdReports.map((r){
+                    final ad=r['agency_ads'] is Map?Map<String,dynamic>.from(r['agency_ads'] as Map):<String,dynamic>{};
+                    final adStatus=(ad['status']??'unknown').toString();
+                    return Card(color:_panel,child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                     Text((ad['body']??tr('إعلان غير متاح','Ad unavailable')).toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
+                     const SizedBox(height:5),
+                     Text(tr('سبب البلاغ: ','Report reason: ')+(r['reason']??'').toString(),style:const TextStyle(color:_muted)),
+                     Text(tr('حالة الإعلان: ','Ad status: ')+adStatus+' • '+tr('حالة البلاغ: ','Report: ')+(r['status']??'').toString(),style:const TextStyle(color:_muted,fontSize:11)),
+                     Wrap(spacing:6,runSpacing:2,children:[
+                      TextButton(onPressed:()=>moderateAgencyAdReport(r,'reviewed'),child:Text(tr('تمت المراجعة','Mark reviewed'))),
+                      TextButton(onPressed:()=>moderateAgencyAdReport(r,'dismiss'),child:Text(tr('رفض البلاغ','Dismiss report'))),
+                      if(adStatus=='published')TextButton(onPressed:()=>moderateAgencyAdReport(r,'suspend'),child:Text(tr('إيقاف الإعلان','Suspend ad'),style:const TextStyle(color:Colors.orangeAccent))),
+                      if(adStatus=='published'||adStatus=='suspended')TextButton(onPressed:()=>moderateAgencyAdReport(r,'remove'),child:Text(tr('حذف الإعلان','Remove ad'),style:const TextStyle(color:Colors.redAccent))),
+                      if(adStatus=='suspended'||adStatus=='removed')TextButton(onPressed:()=>moderateAgencyAdReport(r,'restore'),child:Text(tr('إعادة النشر','Restore ad'),style:const TextStyle(color:Colors.greenAccent))),
+                     ]),
+                    ])));
+                   }),
+                   if(canPermission('agencies_manage')) const SizedBox(height:12),
                    if(canPermission('agencies_manage')) Text(tr('طلبات فتح الوكالات','Agency applications'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
                   if(canPermission('agencies_manage')&&agencyApplications.isEmpty) Padding(padding:const EdgeInsets.all(8),child:Text(tr('لا توجد طلبات وكالة معلقة.','No pending agency applications.'),style:const TextStyle(color:_muted))),
                   if(canPermission('agencies_manage')) ...agencyApplications.map((a)=>Card(color:_panel,child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
