@@ -177,7 +177,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
       final id = (r['id'] ?? '').toString().toLowerCase();
       return (selectedCountry == 'ALL' || country == selectedCountry) &&
         (selectedCategory == 'all' || category == selectedCategory) &&
-        (q.isEmpty || name.contains(q) || description.contains(q) || id.contains(q) ||
+        (q.isEmpty || name.contains(q) || description.contains(q) || id.contains(q) || (r['room_code']??'').toString().toLowerCase().contains(q) ||
           (owner?['display_name'] ?? '').toString().toLowerCase().contains(q));
     }).toList();
     if (sortByActivity) {
@@ -435,6 +435,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
                   ),
                   const SizedBox(width:6),
                   _roomStatusPill(Icons.category_rounded,categoryLabel,Colors.white),
+                  if((r['room_code']??'').toString().isNotEmpty) ...[const SizedBox(width:6),_roomStatusPill(Icons.tag_rounded,(r['room_code']??'').toString(),_gold)],
                   const Spacer(),
                   if(own)PopupMenuButton<String>(
                     onSelected:(v){if(v=='delete')del?.call();},
