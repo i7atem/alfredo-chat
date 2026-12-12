@@ -28,7 +28,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   late final Animation<double> _tabFade;
   late final Animation<Offset> _tabSlide;
   List<Map<String,dynamic>> people=[],conversations=[],rooms=[];
-  Map<String,dynamic>? profile; Map<String,dynamic> progress={}; String role='member'; int followers=0,followingCount=0; Map<String,dynamic>? accountRestriction;
+  Map<String,dynamic>? profile; Map<String,dynamic> progress={}; String role='member'; int followers=0,followingCount=0; Map<String,dynamic>? accountRestriction; bool maintenanceMode=false; String maintenanceAnnouncement='';
   String tr(String a,String b)=>en?b:a;
   @override void initState(){
     super.initState();
@@ -52,6 +52,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     setState(()=>loading=true);
     try{
       final status=await Supabase.instance.client.rpc('get_my_account_status');
+      final currentRole=await Supabase.instance.client.rpc('get_current_role');
+      final runtimeRows=await Supabase.instance.client.from('app_settings').select('key,value').inFilter('key',['maintenance_mode','public_announcements']);
+      final runtime=<String,dynamic>{for(final row in runtimeRows) row['key'].toString():row['value']};
+      final isMaintenance=runtime['maintenance_mode']==true && currentRole.toString()!='super_admin';
+      if(mounted&&generation==_loadGeneration)setState((){
+        maintenanceMode=isMaintenance;
+        maintenanceAnnouncement=(runtime['public_announcements']??'').toString();
+      });
+      if(isMaintenance)return;
       if(status is Map && status['banned']==true){
         if(mounted&&generation==_loadGeneration)setState(()=>accountRestriction=Map<String,dynamic>.from(status));
         return;
@@ -61,7 +70,6 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       final recentChats=await data.fetchConversations();
       final roomRows=await data.fetchRooms();
       final ownProfile=await Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,cover_url,country_iso,date_of_birth,created_at,theme_mode,app_language,support_level,vip_level,profile_frame').eq('id',data.userId).single();
-      final currentRole=await Supabase.instance.client.rpc('get_current_role');
       final ownProgress=await data.fetchMyProgress();
       final followerRows=await Supabase.instance.client.from('user_follows').select('follower_id').eq('followed_id',data.userId);
       final followingRows=await Supabase.instance.client.from('user_follows').select('followed_id').eq('follower_id',data.userId);
@@ -179,7 +187,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final account=(profile?['display_name'] as String?)?.trim().isNotEmpty==true?profile!['display_name']:((profile?['user_code']??u?.phone??'Member').toString());
     return Directionality(textDirection:en?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
       backgroundColor:Theme.of(context).scaffoldBackgroundColor,
-      body:SafeArea(child:accountRestriction!=null?accountBlocked():FadeTransition(opacity:_tabFade,child:SlideTransition(position:_tabSlide,child:IndexedStack(index:tab,children:[
+      body:SafeArea(child:accountRestriction!=null?accountBlocked():maintenanceMode?maintenanceScreen():FadeTransition(opacity:_tabFade,child:SlideTransition(position:_tabSlide,child:IndexedStack(index:tab,children:[
         me(account.toString()),
         CommunityScreen(english:en),
         RoomsScreen(english:en,onNotifications:openNotifications,onSearch:openSearch),
@@ -229,6 +237,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       ]),
     ));
   }
+  Widget maintenanceScreen()=>Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
+    const Icon(Icons.construction_rounded,color:_gold,size:58),
+    const SizedBox(height:16),
+    Text(tr('التطبيق تحت الصيانة','App under maintenance'),style:const TextStyle(color:Colors.white,fontSize:22,fontWeight:FontWeight.w900)),
+    const SizedBox(height:8),
+    Text(maintenanceAnnouncement.isNotEmpty?maintenanceAnnouncement:tr('نرجعلكم قريباً. نعمل على تحسين الخدمة.','We will be back soon. We are improving the service.'),textAlign:TextAlign.center,style:const TextStyle(color:_muted)),
+    const SizedBox(height:16),
+    FilledButton(onPressed:loadAll,child:Text(tr('إعادة المحاولة','Try again'))),
+  ])));
   Widget accountBlocked()=>Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
     const Icon(Icons.gpp_bad_outlined,size:58,color:AlfredoTokens.errorDark),
     const SizedBox(height:14),Text(tr('تم تقييد هذا الحساب','This account is restricted'),style:const TextStyle(fontSize:21,fontWeight:FontWeight.bold)),
