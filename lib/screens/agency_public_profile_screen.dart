@@ -11,6 +11,7 @@ class AgencyPublicProfileScreen extends StatefulWidget {
 class _AgencyPublicProfileScreenState extends State<AgencyPublicProfileScreen>{
   final db=Supabase.instance.client;
   bool loading=true,busy=false;
+  Duration? cooldownRemaining;
   Map<String,dynamic>? agency,owner,membership,teamRole,otherMembership;
   List<Map<String,dynamic>> members=[];
   String tr(String ar,String en)=>widget.english?en:ar;
@@ -23,6 +24,11 @@ class _AgencyPublicProfileScreenState extends State<AgencyPublicProfileScreen>{
       final result=Map<String,dynamic>.from(await db.rpc('get_public_agency_profile',params:{'p_agency_id':widget.agencyId}) as Map);
       final memberRow=await db.from('agency_memberships').select('id,status,requested_at').eq('agency_id',widget.agencyId).eq('host_id',db.auth.currentUser!.id).order('requested_at',ascending:false).limit(1).maybeSingle();
       final otherMembershipRow=await db.from('agency_memberships').select('agency_id,status,agencies(name,agency_number)').eq('host_id',db.auth.currentUser!.id).neq('agency_id',widget.agencyId).inFilter('status',['active','pending']).order('requested_at',ascending:false).limit(1).maybeSingle();
+      final lastApprovedExit=await db.from('agency_exit_requests').select('decided_at').eq('host_id',db.auth.currentUser!.id).eq('status','approved').order('decided_at',ascending:false).limit(1).maybeSingle();
+      final decidedAt=DateTime.tryParse((lastApprovedExit?['decided_at']??'').toString());
+      final cooldownUntil=decidedAt?.toUtc().add(const Duration(hours:1));
+      final remaining=cooldownUntil?.difference(DateTime.now().toUtc());
+      final currentCooldown=remaining!=null&&remaining>Duration.zero?remaining:null;
       final roleRow=await db.from('agency_team_roles').select('role,is_active').eq('agency_id',widget.agencyId).eq('user_id',db.auth.currentUser!.id).eq('is_active',true).maybeSingle();
       if(!mounted)return;
       setState((){
@@ -31,12 +37,19 @@ class _AgencyPublicProfileScreenState extends State<AgencyPublicProfileScreen>{
         members=List<Map<String,dynamic>>.from((result['members'] as List? ?? const []).map((x)=>Map<String,dynamic>.from(x as Map)));
         membership=memberRow==null?null:Map<String,dynamic>.from(memberRow);
         otherMembership=otherMembershipRow==null?null:Map<String,dynamic>.from(otherMembershipRow);
+        cooldownRemaining=currentCooldown;
         teamRole=roleRow==null?null:Map<String,dynamic>.from(roleRow);
         loading=false;
       });
     }catch(e){
       if(mounted){setState(()=>loading=false);ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
     }
+  }
+
+  String cooldownLabel(Duration value){
+    final minutes=value.inMinutes+(value.inSeconds%60==0?0:1);
+    final hours=minutes~/60,remainingMinutes=minutes%60;
+    return hours>0?tr(' $hours ساعة و$remainingMinutes دقيقة',' $hours hr $remainingMinutes min'):tr(' $remainingMinutes دقيقة',' $remainingMinutes min');
   }
 
   Future<void> join()async{
@@ -128,8 +141,12 @@ class _AgencyPublicProfileScreenState extends State<AgencyPublicProfileScreen>{
               )),
             ])),
             if(isOwner||isTeam)_panel(ListTile(leading:const Icon(Icons.verified_user,color:Color(0xFFFFD778)),title:Text(isOwner?tr('أنت وكيل هذه الوكالة','You are this agency agent'):tr('أنت ضمن فريق الوكالة','You are on this agency team'),style:const TextStyle(color:Colors.white)))),
-            if(!isOwner&&!isTeam&&!active&&!pending&&!blockedByOtherMembership)
+            if(!isOwner&&!isTeam&&!active&&!pending&&!blockedByOtherMembership&&cooldownRemaining==null)
               SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:busy?null:join,icon:const Icon(Icons.person_add_alt_1),label:Text(tr('طلب الانضمام للوكالة','Request to join agency')))),
+            if(cooldownRemaining!=null)_panel(Row(children:[
+              const Icon(Icons.hourglass_top,color:Color(0xFFFFD778)),const SizedBox(width:8),
+              Expanded(child:Text(tr('تقدر تطلب الانضمام بعد: ','You can request to join after: ')+cooldownLabel(cooldownRemaining!),style:const TextStyle(color:Colors.white70))),
+            ])),
             if(blockedByOtherMembership)_panel(Row(children:[
               const Icon(Icons.info_outline,color:Color(0xFFFFD778)),const SizedBox(width:8),
               Expanded(child:Text(
