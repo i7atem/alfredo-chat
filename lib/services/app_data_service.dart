@@ -48,7 +48,17 @@ class AppDataService {
   Future<void> createRoom({required String name, required String description, required int micCount, String category = 'chat'}) async {
     const allowed = {'chat', 'music', 'games', 'social'};
     if (!allowed.contains(category)) throw ArgumentError('Invalid room category.');
-    await _db.from('rooms').insert({'owner_id': userId, 'name': name.trim(), 'description': description.trim(), 'category': category, 'mic_count': micCount});
+    final profile = await _db.from('profiles').select('user_code').eq('id', userId).single();
+    final accountCode = (profile['user_code'] ?? '').toString();
+    if (accountCode.isEmpty) throw StateError('Account ID is missing.');
+    await _db.from('rooms').insert({
+      'owner_id': userId,
+      'room_code': accountCode,
+      'name': name.trim(),
+      'description': description.trim(),
+      'category': category,
+      'mic_count': micCount,
+    });
   }
 
   Future<void> updateRoomMicCount(String roomId, int count) async {
