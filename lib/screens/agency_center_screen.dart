@@ -339,7 +339,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
           TextField(controller:name,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:tr('اسم الوكالة','Agency name'),labelStyle:const TextStyle(color:Colors.white60))),
           TextField(controller:phone,keyboardType:TextInputType.phone,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:tr('رقم الجوال','Mobile number'),labelStyle:const TextStyle(color:Colors.white60))),
           const SizedBox(height:10),
-          OutlinedButton.icon(onPressed:busy||cooldownRemaining!=null?null:chooseDocument,icon:const Icon(Icons.badge_outlined),label:Text(documentPath==null?tr('رفع صورة الهوية','Upload identity document'):tr('تم رفع الهوية ✓','Identity uploaded ✓'))),
+          OutlinedButton.icon(onPressed:busy?null:chooseDocument,icon:const Icon(Icons.badge_outlined),label:Text(documentPath==null?tr('رفع صورة الهوية','Upload identity document'):tr('تم رفع الهوية ✓','Identity uploaded ✓'))),
           const SizedBox(height:8),
           SizedBox(width:double.infinity,child:FilledButton(onPressed:busy||cooldownRemaining!=null?null:submitApplication,child:Text(tr('إرسال للإدارة للموافقة','Submit for admin approval')))),
         ])),
