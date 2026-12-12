@@ -588,6 +588,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     }catch(e){debugPrint('Room member cosmetics load: $e');}
   }
   bool busy=false, audioReady=false, micOn=false, following=false, sendingChat=false, favorite=false, _didLeave=false; int followerCount=0;
+  final Map<String,String> _giftRequestKeys={};
   String? audioError; RealtimeChannel? roomChannel;
   Room? _observedLiveKitRoom;
   Set<String> activeSpeakerIds = <String>{};
@@ -1277,7 +1278,13 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         ))),
       );
       if(chosen==null)return;
-      await Supabase.instance.client.rpc('send_gift',params:{'p_recipient_id':chosen['recipient'],'p_gift_id':chosen['gift'],'p_quantity':1,'p_room_id':widget.room['id']});
+      final requestPayload='${widget.room['id']}:${chosen['recipient']}:${chosen['gift']}';
+      final requestKey=_giftRequestKeys.putIfAbsent(requestPayload,()=>'${uid}_${DateTime.now().microsecondsSinceEpoch}');
+      await Supabase.instance.client.rpc('send_gift',params:{
+        'p_recipient_id':chosen['recipient'],'p_gift_id':chosen['gift'],'p_quantity':1,
+        'p_room_id':widget.room['id'],'p_request_key':requestKey,
+      });
+      _giftRequestKeys.remove(requestPayload);
       notice(tr('تم إرسال الهدية.','Gift sent.'));
       await loadRoomPoints();
     }catch(e){notice(e.toString(),isError:true);}
