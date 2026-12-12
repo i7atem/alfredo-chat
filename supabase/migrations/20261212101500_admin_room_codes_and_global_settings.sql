@@ -125,3 +125,23 @@ begin
  perform private.record_admin_audit('wallet_adjusted','wallet',target_user::text,reason,jsonb_build_object('balance',old_balance),jsonb_build_object('balance',new_balance,'delta',amount_delta),'{"source":"admin_panel"}'::jsonb);
  return new_balance;
 end $$;
+
+create or replace function private.admin_update_member_profile(target_user uuid,new_display_name text,change_reason text)
+returns void language plpgsql security definer set search_path=''
+as $$
+declare old_name text;
+begin
+ if auth.uid() is null or not private.has_any_role(array['super_admin']) then raise exception 'SUPER_ADMIN_REQUIRED' using errcode='42501'; end if;
+ if target_user is null or new_display_name is null or char_length(trim(new_display_name)) not between 2 and 40 then raise exception 'INVALID_DISPLAY_NAME' using errcode='22023'; end if;
+ if change_reason is null or char_length(trim(change_reason))<3 or char_length(change_reason)>1000 then raise exception 'CHANGE_REASON_REQUIRED' using errcode='22023'; end if;
+ select display_name into old_name from public.profiles where id=target_user for update;
+ if not found then raise exception 'MEMBER_NOT_FOUND' using errcode='P0002'; end if;
+ update public.profiles set display_name=trim(new_display_name),updated_at=now() where id=target_user;
+ perform private.record_admin_audit('member_display_name_changed','member',target_user::text,trim(change_reason),jsonb_build_object('display_name',old_name),jsonb_build_object('display_name',trim(new_display_name)),'{"source":"admin_panel"}'::jsonb);
+end $$;
+revoke all on function private.admin_update_member_profile(uuid,text,text) from public,anon,authenticated;
+create or replace function public.admin_update_member_profile(p_user_id uuid,p_display_name text,p_reason text)
+returns void language sql security invoker set search_path=''
+as $$ select private.admin_update_member_profile(p_user_id,p_display_name,p_reason); $$;
+revoke all on function public.admin_update_member_profile(uuid,text,text) from public,anon;
+grant execute on function public.admin_update_member_profile(uuid,text,text) to authenticated;
