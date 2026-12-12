@@ -36,6 +36,6 @@
 - The system owner can configure each administrator independently from the permission matrix in the admin panel.
 - Permission groups: member management, room management, report moderation, gift catalog, store catalog, payment review, administrative announcements, global app settings, audit log viewing, and staff-role management.
 - A new administrator starts with the existing administrator capability set for backward compatibility. The owner can revoke individual capabilities; restoring a capability removes its override.
-- Permission overrides are stored in the private schema and cannot be edited directly by clients. Changes go through a super-admin-only RPC, require a reason, and are written to the audit log.
+- Permission overrides are stored in the private schema and cannot be edited directly by clients. Read access is limited by RLS to the current administrator or the system owner. Changes go through a super-admin-only RPC, require a reason, and are written to the audit log.
 - Restrictive RLS policies enforce the applicable permissions for room, report, gift, store, payment-method, announcement, app-setting, audit, and restriction data. Protected RPCs enforce member, room, app-setting, payment-review, and staff-role permissions.
 - Wallet adjustments, VIP activation, member display-name edits, and appointment of administrators remain system-owner-only operations. The system owner cannot change their own permission set through the matrix.
