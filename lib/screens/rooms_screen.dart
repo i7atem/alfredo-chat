@@ -867,20 +867,6 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       final list=await data.fetchRooms();
       final found=list.firstWhere((r)=>r['id']==widget.room['id']);
       final members=List<Map<String,dynamic>>.from(found['members'] as List? ?? const []);
-      final agencyContext=Map<String,dynamic>.from(await Supabase.instance.client.rpc('get_my_agency_room_context',params:{'p_room_id':widget.room['id']}) as Map);
-      final resolvedAgencyId=agencyContext['agency_id']?.toString();
-      final resolvedAgencyRole=(agencyContext['role']??'member').toString();
-      String? agencyOwnerId;
-      if(resolvedAgencyId!=null){
-        final agencyRow=await Supabase.instance.client.from('agencies').select('owner_id').eq('id',resolvedAgencyId).maybeSingle();
-        agencyOwnerId=agencyRow?['owner_id']?.toString();
-      }
-      final lockRows=List<Map<String,dynamic>>.from(await Supabase.instance.client.from('room_mic_locks').select('seat_number').eq('room_id',widget.room['id']));
-      final lockedMicSeats=lockRows.map((r)=>(r['seat_number'] as num).toInt()).toList();
-      for(final member in members){
-        member['agency_role']=resolvedAgencyId==null?null:
-          (member['user_id']?.toString()==agencyOwnerId?'agent':(member['staff_role']??'member').toString());
-      }
       Map<String,dynamic>? me;
       for(final member in members){if(member['user_id']==uid){me=member;break;}}
       if(me==null&&!widget.isOwner&&!_didLeave){
@@ -892,6 +878,20 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         }
         return;
       }
+      final agencyContext=Map<String,dynamic>.from(await Supabase.instance.client.rpc('get_my_agency_room_context',params:{'p_room_id':widget.room['id']}) as Map);
+      final resolvedAgencyId=agencyContext['agency_id']?.toString();
+      final resolvedAgencyRole=(agencyContext['role']??'member').toString();
+      String? agencyOwnerId;
+      if(resolvedAgencyId!=null){
+        final agencyRow=await Supabase.instance.client.from('agencies').select('owner_id').eq('id',resolvedAgencyId).maybeSingle();
+        agencyOwnerId=agencyRow?['owner_id']?.toString();
+      }
+      for(final member in members){
+        member['agency_role']=resolvedAgencyId==null?null:
+          (member['user_id']?.toString()==agencyOwnerId?'agent':(member['staff_role']??'member').toString());
+      }
+      final lockRows=List<Map<String,dynamic>>.from(await Supabase.instance.client.from('room_mic_locks').select('seat_number').eq('room_id',widget.room['id']));
+      final lockedMicSeats=lockRows.map((r)=>(r['seat_number'] as num).toInt()).toList();
       final forceMute=me?['admin_muted']==true ||
         (found['mic_locked']==true && (me?['staff_role']??'member')=='member' && !widget.isOwner);
       if(mounted)setState((){
