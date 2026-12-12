@@ -39,3 +39,10 @@
 - Permission overrides are stored in the private schema and cannot be edited directly by clients. Read access is limited by RLS to the current administrator or the system owner. Changes go through a super-admin-only RPC, require a reason, and are written to the audit log.
 - Restrictive RLS policies enforce the applicable permissions for room, report, gift, store, payment-method, announcement, app-setting, audit, and restriction data. Protected RPCs enforce member, room, app-setting, payment-review, and staff-role permissions.
 - Wallet adjustments, VIP activation, member display-name edits, and appointment of administrators remain system-owner-only operations. The system owner cannot change their own permission set through the matrix.
+
+## Community content moderation
+- A dedicated `content_manage` permission controls post and comment moderation.
+- Authorized administrators can hide or restore posts and comments, pin/unpin posts, and permanently delete content.
+- Every action requires a reason and creates an admin audit event with before/after state where applicable.
+- Hidden content is excluded from member feeds and comment lists. Authors can still see their own hidden content; authorized moderators can inspect all content.
+- The moderation RPC is implemented in the private schema behind a SECURITY INVOKER public wrapper; direct table deletion is restricted by RLS.
