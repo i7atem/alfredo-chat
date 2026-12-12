@@ -1092,8 +1092,6 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     await refreshRoom();
     if(!mounted)return;
     final members=List<Map<String,dynamic>>.from(widget.room['members'] as List? ?? const []);
-    final agencyId=agencyRoomId;
-    final canManageAgencyRanks=agencyId!=null&&(agencyRoomRole=='agent'||agencyRoomRole=='assistant');
     await showModalBottomSheet(context:context,isScrollControlled:true,backgroundColor:_panel,builder:(ctx)=>SafeArea(child:Padding(
       padding:const EdgeInsets.all(16),
       child:Column(mainAxisSize:MainAxisSize.min,children:[
