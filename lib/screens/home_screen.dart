@@ -828,9 +828,8 @@ class _AdminScreenState extends State<AdminScreen>{
    final cp=allowed('content_manage')?await db.from('posts').select('id,author_id,body,is_hidden,is_pinned,moderation_reason,created_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
    final cc=allowed('content_manage')?await db.from('post_comments').select('id,post_id,author_id,body,is_hidden,moderation_reason,created_at').order('created_at',ascending:false).limit(150):<Map<String,dynamic>>[];
    final aa=allowed('agencies_manage')?await db.from('agency_applications').select('id,applicant_id,agency_name,phone_e164,id_document_path,status,review_note,created_at').eq('status','pending').order('created_at',ascending:false):<Map<String,dynamic>>[];
-    final adPriceRow=allowed('agencies_manage')?await db.from('app_settings').select('value').eq('key','agency_ad_price_coins').maybeSingle():null;
-    final adPriceValue=(adPriceRow?['value'] as Map?)?['amount'];
-    final loadedAgencyAdPrice=(adPriceValue as num?)?.toInt()??100;
+    final adPriceValue=allowed('agencies_manage')?await db.rpc('get_agency_ad_price'):100;
+    final loadedAgencyAdPrice=num.tryParse(adPriceValue.toString())?.toInt()??100;
    final agencyIds=<String>{...aa.map((x)=>x['applicant_id'].toString())}.where((x)=>x.isNotEmpty).toList();
    if(agencyIds.isNotEmpty){final people=await db.from('member_directory').select('user_id,display_name,user_code').inFilter('user_id',agencyIds);final byId={for(final p in people)p['user_id'].toString():p};for(final x in aa){x['applicant']=byId[x['applicant_id'].toString()];}}
    final authorIds=<String>{...cp.map((x)=>x['author_id'].toString()),...cc.map((x)=>x['author_id'].toString())}.where((x)=>x.isNotEmpty).toList();
