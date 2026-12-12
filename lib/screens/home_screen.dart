@@ -1064,7 +1064,7 @@ class _AdminScreenState extends State<AdminScreen>{
   var status=(room['status']??'open').toString(),mics=(room['mic_count'] as num?)?.toInt()??8,isPublic=room['is_public']!=false;
   final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setD)=>AlertDialog(backgroundColor:_panel,title:Text(tr('إدارة تفاصيل الغرفة','Manage room details')),
    content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
-    TextField(controller:code,decoration:InputDecoration(labelText:tr('معرّف الغرفة الظاهر','Public room code'),hintText:'R-ABC12345')),
+    TextField(controller:code,readOnly:true,decoration:InputDecoration(labelText:tr('ID الحساب والروم (موحّد)','Account and room ID (shared)'),helperText:tr('يتغير فقط عند تغيير ID الحساب.','Changes only when the account ID changes.'))),
     TextField(controller:name,decoration:InputDecoration(labelText:tr('اسم الغرفة','Room name'))),
     TextField(controller:desc,maxLength:300,maxLines:3,decoration:InputDecoration(labelText:tr('الوصف','Description'))),
     DropdownButtonFormField<String>(value:status,decoration:InputDecoration(labelText:tr('الحالة','Status')),items:[DropdownMenuItem(value:'open',child:Text(tr('مفتوحة','Open'))),DropdownMenuItem(value:'closed',child:Text(tr('مغلقة','Closed'))),DropdownMenuItem(value:'suspended',child:Text(tr('معلقة','Suspended')))],onChanged:(v)=>setD(()=>status=v??'open')),
@@ -1072,7 +1072,7 @@ class _AdminScreenState extends State<AdminScreen>{
     SwitchListTile(value:isPublic,onChanged:(v)=>setD(()=>isPublic=v),title:Text(tr('غرفة عامة','Public room'))),
     TextField(controller:reason,maxLength:300,maxLines:2,decoration:InputDecoration(labelText:tr('سبب التعديل (إلزامي)','Reason (required)'))),
    ])),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ التغييرات','Save changes')))])));
-  if(ok==true){if(reason.text.trim().length<3||!RegExp(r'^R-[A-Za-z0-9]{6,12}$').hasMatch(code.text.trim())||name.text.trim().length<2){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تحقق من المعرّف والاسم وسبب التعديل.','Check the room code, name and reason.'))));}
+  if(ok==true){if(reason.text.trim().length<3||code.text.trim().isEmpty||name.text.trim().length<2){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('تحقق من اسم الغرفة وسبب التعديل.','Check the room name and reason.'))));}
    else{try{await Supabase.instance.client.rpc('admin_update_room',params:{'p_room_id':room['id'],'p_room_code':code.text.trim().toUpperCase(),'p_name':name.text.trim(),'p_description':desc.text,'p_status':status,'p_mic_count':mics,'p_is_public':isPublic,'p_reason':reason.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}}
   code.dispose();name.dispose();desc.dispose();reason.dispose();
  }
