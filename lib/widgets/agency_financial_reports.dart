@@ -229,6 +229,11 @@ class _AgencyFinancialReportsState extends State<AgencyFinancialReports> {
             onChanged: loading ? null : choosePeriod,
           ),
           const SizedBox(height: 10),
+          Text(
+            tr('يُحتسب حالياً كل ما يستلمه المضيف من هدايا أثناء عضويته الفعالة بالوكالة.','Currently counts every gift a host receives while actively in the agency.'),
+            style: const TextStyle(color: Colors.white54, fontSize: 10),
+          ),
+          const SizedBox(height: 6),
           if (loading)
             const Center(child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator()))
           else ...[
