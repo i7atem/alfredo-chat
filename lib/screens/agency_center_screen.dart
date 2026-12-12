@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'agency_ads_screen.dart';
+import '../widgets/agency_financial_reports.dart';
 
 class AgencyCenterScreen extends StatefulWidget {
   const AgencyCenterScreen({super.key, required this.english});
@@ -230,6 +231,12 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
           TextField(controller:agencyBio,maxLines:5,maxLength:1500,style:const TextStyle(color:Colors.white),decoration:InputDecoration(labelText:tr('السيرة الذاتية للوكالة','Agency biography'),hintText:tr('اكتب نبذة الوكالة وأهدافها وشروط الانضمام...','Describe the agency, its goals and joining terms...'),labelStyle:const TextStyle(color:Colors.white60))),
           SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:saveAgencyProfile,child:Text(tr('حفظ المعلومات','Save profile')))),
         ])),
+      if(isAgencyOwner||membership!=null) AgencyFinancialReports(
+        agentView:isAgencyOwner,
+        agencyId:agency?['id']?.toString(),
+        hostId:db.auth.currentUser!.id,
+        english:widget.english,
+      ),
       if(agency==null && application!=null && application!['status']=='pending') panel(ListTile(leading:const Icon(Icons.hourglass_top,color:Color(0xFFFFD778)),title:Text(tr('طلبك قيد المراجعة','Application under review'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.bold)),subtitle:Text(application!['agency_name'].toString(),style:const TextStyle(color:Colors.white70)))),
       if(agency==null && application!=null && application!['status']=='rejected') panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(tr('تم رفض طلب الوكالة','Agency application declined'),style:const TextStyle(color:Colors.redAccent,fontWeight:FontWeight.bold)),Text((application!['review_note']??'').toString(),style:const TextStyle(color:Colors.white70))])),
       if(agency==null && (application==null||application!['status']=='rejected'||application!['status']=='withdrawn'))...[
