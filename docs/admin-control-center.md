@@ -25,3 +25,9 @@
 - Admin changes require a reason for sensitive operations.
 - Payment approvals continue to use the existing reviewed top-up workflow.
 - Room deletion is explicit, reason-required and audited; related records follow the existing foreign-key cascade/set-null rules.
+## Administrative announcements
+- Admins can create, edit, publish, pause and delete announcements from the admin panel.
+- Published announcements appear as a banner on the home screen for authenticated users; tapping the banner opens the full message.
+- Each announcement has a title, body and priority (info, important or urgent). Drafts and unpublished announcements are visible only to admins.
+- Announcement visibility can be bounded by optional start/end timestamps in the database; the current panel publishes immediately and leaves an end date unset.
+- RLS limits management to admin and super_admin; members can read only currently active published announcements. Create, update, publish/unpublish and delete actions are written to the admin audit log.
