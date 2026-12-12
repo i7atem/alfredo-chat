@@ -1,0 +1,27 @@
+# Alfredo Chat Admin Control Center
+
+## Privilege model
+- `super_admin` is the system-owner role. It can appoint administrators, change member public IDs, edit member display names, grant or adjust wallet credit, grant VIP, manage restrictions, rooms, catalogues, payment methods, and application settings.
+- `admin` can perform operational moderation and room/catalogue management where the existing policies allow it.
+- `support` remains a support role and does not receive owner-only financial or identity controls.
+- The system-owner role cannot be reassigned through the member-role control.
+
+## Public identifiers
+- Member-facing IDs are the eight-digit `profiles.user_code`; the audited admin RPC checks format and uniqueness.
+- Rooms now have a separate human-readable `rooms.room_code` (for example `R-05CE8902`). It can be changed by an administrator and is shown in room cards and invitations.
+- Internal UUID primary keys are deliberately immutable through the panel. They are foreign-key anchors used by messages, room membership, games, wallet and other records. Changing a UUID in place would break those relationships; use the public codes for identity changes.
+
+## Auditing
+- `public.admin_audit_logs` stores actor, action, entity, reason, before/after JSON and timestamp.
+- Member ID/name, room edits/deletions, app settings, role changes, bans/unbans, wallet adjustments, gift/catalogue/payment-method edits and report status changes are audited.
+- Admin audit entries are read-only from the client. Writes happen through protected database functions or database triggers.
+
+## Application controls
+- `maintenance_mode` is enforced at app entry for ordinary users; `super_admin` retains access to the panel to turn it off.
+- `public_announcements` is shown on the maintenance screen when maintenance mode is enabled.
+- `minimum_version` is stored as an admin-managed setting; a client version gate still needs to be wired before this setting can block outdated app builds.
+
+## Safety
+- Admin changes require a reason for sensitive operations.
+- Payment approvals continue to use the existing reviewed top-up workflow.
+- Room deletion is explicit, reason-required and audited; related records follow the existing foreign-key cascade/set-null rules.
