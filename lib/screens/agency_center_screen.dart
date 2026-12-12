@@ -52,7 +52,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
       final m=await db.from('agency_memberships').select().eq('host_id',uid).order('requested_at',ascending:false).limit(1).maybeSingle();
       final myExit=await db.from('agency_exit_requests').select('id,status,requested_at').eq('host_id',uid).eq('status','pending').order('requested_at',ascending:false).limit(1).maybeSingle();
       final list=List<Map<String,dynamic>>.from(await db.from('agencies').select('id,name,owner_id,agency_number,avatar_url,bio').eq('status','active').order('name'));
-      List<Map<String,dynamic>> pending=[], active=[], exits=[];
+      List<Map<String,dynamic>> pending=[], active=[], exits=[], teamAssistantRows=[], teamModeratorRows=[];
       if(own!=null){
         pending=List<Map<String,dynamic>>.from(await db.from('agency_memberships').select('id,host_id,status,requested_at').eq('agency_id',own['id']).eq('status','pending').order('requested_at'));
         active=List<Map<String,dynamic>>.from(await db.from('agency_memberships').select('id,host_id,status,requested_at').eq('agency_id',own['id']).eq('status','active').order('requested_at'));
@@ -73,8 +73,8 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
             final people=await db.from('member_directory').select('user_id,user_code,display_name,avatar_url').inFilter('user_id',teamIds);
             byTeamId={for(final p in people)p['user_id'].toString():p};
           }
-          teamAssistants=[for(final x in teamRows.where((x)=>x['role']=='assistant')){...x,'person':byTeamId[x['user_id'].toString()]}];
-          teamModerators=[for(final x in teamRows.where((x)=>x['role']=='moderator')){...x,'person':byTeamId[x['user_id'].toString()]}];
+          teamAssistantRows=[for(final x in teamRows.where((x)=>x['role']=='assistant')){...x,'person':byTeamId[x['user_id'].toString()]}];
+          teamModeratorRows=[for(final x in teamRows.where((x)=>x['role']=='moderator')){...x,'person':byTeamId[x['user_id'].toString()]}];
         }
       }
       if(mounted)setState((){
@@ -85,7 +85,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
         selectedAgencyId=own?['id']?.toString();
         if(own!=null){agencyNameEdit.text=(own['name']??'').toString();agencyBio.text=(own['bio']??'').toString();agencyAvatarUrl=own['avatar_url']?.toString();agencyBackgroundUrl=own['background_url']?.toString();}
         membership=m==null?null:Map<String,dynamic>.from(m);
-        agencies=list;requests=pending;members=active;exitRequests=exits;teamAssistants=teamAssistants;teamModerators=teamModerators;myExitRequest=myExit==null?null:Map<String,dynamic>.from(myExit);loading=false;
+        agencies=list;requests=pending;members=active;exitRequests=exits;teamAssistants=teamAssistantRows;teamModerators=teamModeratorRows;myExitRequest=myExit==null?null:Map<String,dynamic>.from(myExit);loading=false;
       });
     } catch(e){if(mounted){setState(()=>loading=false);_notice(e.toString());}}
   }
