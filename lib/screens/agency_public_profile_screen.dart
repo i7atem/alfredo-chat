@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -12,11 +13,13 @@ class _AgencyPublicProfileScreenState extends State<AgencyPublicProfileScreen>{
   final db=Supabase.instance.client;
   bool loading=true,busy=false;
   Duration? cooldownRemaining;
+  Timer? cooldownTimer;
   Map<String,dynamic>? agency,owner,membership,teamRole,otherMembership;
   List<Map<String,dynamic>> members=[];
   String tr(String ar,String en)=>widget.english?en:ar;
 
   @override void initState(){super.initState();load();}
+  @override void dispose(){cooldownTimer?.cancel();super.dispose();}
 
   Future<void> load()async{
     if(mounted)setState(()=>loading=true);
@@ -29,6 +32,17 @@ class _AgencyPublicProfileScreenState extends State<AgencyPublicProfileScreen>{
       final cooldownUntil=decidedAt?.toUtc().add(const Duration(hours:1));
       final remaining=cooldownUntil?.difference(DateTime.now().toUtc());
       final currentCooldown=remaining!=null&&remaining>Duration.zero?remaining:null;
+      cooldownTimer?.cancel();
+      if(currentCooldown!=null){
+        cooldownTimer=Timer.periodic(const Duration(seconds:1),(timer){
+          if(!mounted){timer.cancel();return;}
+          setState((){
+            final next=(cooldownRemaining??currentCooldown!)-const Duration(seconds:1);
+            cooldownRemaining=next>Duration.zero?next:null;
+          });
+          if(cooldownRemaining==null)timer.cancel();
+        });
+      }
       final roleRow=await db.from('agency_team_roles').select('role,is_active').eq('agency_id',widget.agencyId).eq('user_id',db.auth.currentUser!.id).eq('is_active',true).maybeSingle();
       if(!mounted)return;
       setState((){
