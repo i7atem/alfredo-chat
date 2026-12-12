@@ -46,3 +46,6 @@
 - Every action requires a reason and creates an admin audit event with before/after state where applicable.
 - Hidden content is excluded from member feeds and comment lists. Authors can still see their own hidden content; authorized moderators can inspect all content.
 - The moderation RPC is implemented in the private schema behind a SECURITY INVOKER public wrapper; direct table deletion is restricted by RLS.
+
+- Newly appointed administrators start with community content moderation disabled; the system owner must explicitly grant `content_manage`.
+- Moderation actor foreign keys are indexed for scalable audit operations.
