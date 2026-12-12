@@ -188,7 +188,7 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
     backgroundColor:const Color(0xFF090316),
     appBar:AppBar(backgroundColor:const Color(0xFF130629),foregroundColor:Colors.white,title:Text(tr('الوكالات','Agencies')),actions:[IconButton(onPressed:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AgencyAdsScreen(english:widget.english))),icon:const Icon(Icons.notifications_active_rounded,color:Color(0xFFFFD778)),tooltip:tr('إعلانات الوكالات','Agency ads')),IconButton(onPressed:load,icon:const Icon(Icons.refresh))]),
     body:loading?const Center(child:CircularProgressIndicator(color:Color(0xFFFFD778))):ListView(padding:const EdgeInsets.all(14),children:[
-      if(isAgencyAssistant && assistantAgencies.length>1)panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      if(assistantAgencies.length>1)panel(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(tr('اختر الوكالة','Select agency'),style:const TextStyle(color:Color(0xFFFFD778),fontWeight:FontWeight.bold)),
         DropdownButtonFormField<String>(
           value:selectedAgencyId,
