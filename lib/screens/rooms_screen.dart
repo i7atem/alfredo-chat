@@ -714,6 +714,8 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
       myStaffRole=='moderator' ? staffRole=='member' :
       widget.isOwner ? staffRole!='agent' : staffRole=='member'
     );
+    final canAssignAgencyRank=agencyRoomId!=null&&memberId!=uid&&
+      (agencyRoomRole=='agent'?staffRole!='agent':agencyRoomRole=='assistant'&&staffRole=='member');
     showModalBottomSheet(
       context: context,
       backgroundColor: _panel,
@@ -783,6 +785,14 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
               if(canManageTarget)...[
                 const SizedBox(height:16),
                 Wrap(spacing:8,runSpacing:8,alignment:WrapAlignment.center,children:[
+                  if(canAssignAgencyRank)IconButton.filledTonal(
+                    tooltip:tr('إدارة رتبة الوكالة','Manage agency rank'),
+                    onPressed:(){
+                      Navigator.pop(ctx);
+                      manageAgencyRank(agencyRoomId!,memberId,staffRole,agencyRoomRole=='agent');
+                    },
+                    icon:Icon(Icons.verified_rounded,color:staffRole=='assistant'?Colors.redAccent:staffRole=='moderator'?Colors.lightBlueAccent:_gold),
+                  ),
                   OutlinedButton.icon(
                     onPressed:(){Navigator.pop(ctx);moderateMember(memberId,'remove_mic');},
                     icon:const Icon(Icons.mic_off_rounded,size:17),
@@ -1111,8 +1121,6 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
           final memberName=(profile?['display_name']??'Member').toString();
           final staff=(m['agency_role']??m['staff_role']??'member').toString();
           final seat=m['seat_number'];
-          final canEditRank=canManageAgencyRanks&&memberId!=uid&&
-            (agencyRoomRole=='agent'?staff!='agent':staff=='member');
           final canModerateTarget=agencyRoomId==null
             ? (widget.isOwner||staff=='member')
             : (agencyRoomRole=='agent'?staff!='agent':
@@ -1124,11 +1132,6 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
             title:Text(memberName),
             subtitle:Text('${staff} • ${seat==null?tr('مستمع','Listener'):tr('على المايك','On mic')}',style:const TextStyle(color:_muted,fontSize:11)),
             trailing:Row(mainAxisSize:MainAxisSize.min,children:[
-              if(canEditRank)IconButton(
-                tooltip:tr('إدارة رتبة الوكالة','Manage agency rank'),
-                icon:Icon(Icons.verified_rounded,color:staff=='assistant'?Colors.redAccent:staff=='moderator'?Colors.lightBlueAccent:_gold),
-                onPressed:(){Navigator.pop(ctx);manageAgencyRank(agencyId!,memberId,staff,agencyRoomRole=='agent');},
-              ),
               PopupMenuButton<String>(
               onSelected:(action)async{
                 Navigator.pop(ctx);
