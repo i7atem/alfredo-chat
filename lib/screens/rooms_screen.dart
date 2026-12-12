@@ -1400,6 +1400,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         onManageMembers: manageMembers,
         onLeave: leave,
         onToggleMicLock: toggleRoomMicLock,
+        onToggleSeatLock: toggleSeatLock,
       ),
     );
   }
