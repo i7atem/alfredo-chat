@@ -920,7 +920,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
     return 'member';
   }
   bool get canManageMembers=>widget.isOwner||myStaffRole=='agent'||myStaffRole=='assistant'||myStaffRole=='moderator';
-  bool get canToggleMicLock=>widget.isOwner||myStaffRole=='agent'||myStaffRole=='assistant'||myStaffRole=='moderator';
+  bool get canToggleMicLock=>widget.isOwner||(agencyRoomId!=null?(myStaffRole=='agent'||myStaffRole=='assistant'||myStaffRole=='moderator'):myStaffRole=='moderator');
   bool get canUseMic {
     Map? me;
     for(final m in (widget.room['members'] as List? ?? const [])){
