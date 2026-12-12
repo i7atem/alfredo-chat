@@ -770,7 +770,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
               _memberInfoRow(Icons.diamond_rounded,tr('مستوى الدعم','Support level'),supportLevel.toString()),
               _memberInfoRow(Icons.workspace_premium_rounded,'VIP',vipLevel.toString()),
               _memberInfoRow(Icons.crop_free_rounded,tr('إطار الصورة','Profile frame'),(profile['profile_frame']??'default').toString()),
-              _memberInfoRow(Icons.shield_outlined,tr('رتبة الغرفة','Room role'),staffRole),
+              _memberInfoRow(Icons.shield_outlined,agencyRoomId==null?tr('رتبة الغرفة','Room role'):tr('رتبة الوكالة','Agency rank'),staffRole),
               _memberInfoRow(isAdminMuted?Icons.mic_off:Icons.mic,
                 tr('حالة الكتم الإداري','Admin mute'),
                 isAdminMuted?tr('مكتوم إدارياً','Muted by staff'):tr('غير مكتوم','Not muted')),
@@ -1127,7 +1127,7 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
               if(canEditRank)IconButton(
                 tooltip:tr('إدارة رتبة الوكالة','Manage agency rank'),
                 icon:Icon(Icons.verified_rounded,color:staff=='assistant'?Colors.redAccent:staff=='moderator'?Colors.lightBlueAccent:_gold),
-                onPressed:()=>manageAgencyRank(agencyId!,memberId,staff,agencyRoomRole=='agent'),
+                onPressed:(){Navigator.pop(ctx);manageAgencyRank(agencyId!,memberId,staff,agencyRoomRole=='agent');},
               ),
               PopupMenuButton<String>(
               onSelected:(action)async{
