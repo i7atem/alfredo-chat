@@ -688,7 +688,7 @@ class AdminScreen extends StatefulWidget{
 class _AdminScreenState extends State<AdminScreen>{
  List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[],auditLogs=[],appSettings=[],announcements=[],permissionRows=[];Map<String,dynamic> myPermissions={};bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
- bool canPermission(String key)=>widget.role=='super_admin'||(widget.role=='admin'&&myPermissions[key]!=false);
+ bool canPermission(String key)=>widget.role=='super_admin'||(widget.role=='admin'&&myPermissions[key]==true);
  @override void initState(){super.initState();load();}
  Future<void> load()async{
   setState(()=>loading=true);
