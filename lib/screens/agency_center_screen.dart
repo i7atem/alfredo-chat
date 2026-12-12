@@ -226,9 +226,14 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
     catch(e){_notice(e.toString());}finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> openChat() async {
-    final chat=await db.from('conversations').select('id').eq('agency_id',agency!['id']).single();
-    if(!mounted)return;
-    await Navigator.push(context,MaterialPageRoute(builder:(_)=>AgencyChatScreen(english:widget.english,conversationId:chat['id'].toString(),agencyName:agency!['name'].toString())));
+    try {
+      final chat=await db.from('conversations').select('id').eq('agency_id',agency!['id']).single();
+      if(!mounted)return;
+      await Navigator.push(context,MaterialPageRoute(builder:(_)=>AgencyChatScreen(english:widget.english,conversationId:chat['id'].toString(),agencyName:agency!['name'].toString())));
+    } catch(e) {
+      _notice(tr('تعذر فتح محادثة الوكالة حالياً. حاول مرة ثانية.','Could not open the agency chat. Please try again.'));
+      debugPrint('Agency chat open failed: $e');
+    }
   }
 
   Widget panel(Widget child)=>Container(margin:const EdgeInsets.only(bottom:12),padding:const EdgeInsets.all(14),decoration:BoxDecoration(color:const Color(0xE61B1030),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x667C3AED))),child:child);
