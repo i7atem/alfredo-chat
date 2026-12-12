@@ -8,7 +8,7 @@ class AgencyAdsScreen extends StatefulWidget {
 }
 class _AgencyAdsScreenState extends State<AgencyAdsScreen> {
   final db=Supabase.instance.client; final input=TextEditingController();
-  bool loading=true,busy=false,canPublish=false; List<Map<String,dynamic>> ads=[];
+  bool loading=true,busy=false,canPublish=false; int adPrice=100; List<Map<String,dynamic>> ads=[];
   String tr(String a,String b)=>widget.english?b:a;
   @override void initState(){super.initState();load();}
   @override void dispose(){input.dispose();super.dispose();}
@@ -18,6 +18,8 @@ class _AgencyAdsScreenState extends State<AgencyAdsScreen> {
       final uid=db.auth.currentUser!.id;
       final own=await db.from('agencies').select('id').eq('owner_id',uid).maybeSingle();
       canPublish=own!=null;
+      final price=await db.rpc('get_agency_ad_price');
+      adPrice=(price as num?)?.toInt()??100;
       final rows=await db.from('agency_ads').select('id,agency_id,advertiser_id,body,is_pinned,created_at,expires_at,agencies(name,avatar_url)')
         .eq('status','published').gt('expires_at',DateTime.now().toUtc().toIso8601String())
         .order('is_pinned',ascending:false).order('created_at',ascending:false);
@@ -70,7 +72,7 @@ class _AgencyAdsScreenState extends State<AgencyAdsScreen> {
     body:loading?const Center(child:CircularProgressIndicator(color:Color(0xFFFFD778))):ListView(padding:const EdgeInsets.all(14),children:[
       if(canPublish)Container(padding:const EdgeInsets.all(14),margin:const EdgeInsets.only(bottom:14),decoration:BoxDecoration(color:const Color(0xE61B1030),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x667C3AED))),child:Column(children:[
         TextField(controller:input,maxLength:500,maxLines:3,style:const TextStyle(color:Colors.white),decoration:InputDecoration(hintText:tr('اكتب إعلاناً نصياً فقط...','Write a text-only ad...'),hintStyle:const TextStyle(color:Colors.white54))),
-        Align(alignment:AlignmentDirectional.centerStart,child:Text(tr('مدة الإعلان 24 ساعة. تُخصم العملات المحددة من الإدارة عند النشر.','Ad duration: 24 hours. Admin-set coin fee is charged on publish.'),style:const TextStyle(color:Colors.white60,fontSize:11))),
+        Align(alignment:AlignmentDirectional.centerStart,child:Text(tr('مدة الإعلان 24 ساعة. سعر النشر: ','Ad duration: 24 hours. Publish price: ')+adPrice.toString()+' '+tr('عملة، تُخصم عند النشر فقط.','coins, charged only when publishing.'),style:const TextStyle(color:Colors.white60,fontSize:11))),
         const SizedBox(height:8),SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:publish,child:Text(tr('نشر الإعلان','Publish ad'))))])),
       ...ads.map((ad){
         final agency=(ad['agencies'] as Map?)?.cast<String,dynamic>()??<String,dynamic>{};
