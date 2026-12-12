@@ -28,7 +28,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   late final Animation<double> _tabFade;
   late final Animation<Offset> _tabSlide;
   List<Map<String,dynamic>> people=[],conversations=[],rooms=[];
-  Map<String,dynamic>? profile; Map<String,dynamic> progress={}; String role='member'; int followers=0,followingCount=0; Map<String,dynamic>? accountRestriction; bool maintenanceMode=false; String maintenanceAnnouncement='';
+  Map<String,dynamic>? profile; Map<String,dynamic> progress={}; String role='member'; int followers=0,followingCount=0; Map<String,dynamic>? accountRestriction; bool maintenanceMode=false; String maintenanceAnnouncement=''; List<Map<String,dynamic>> publicAnnouncements=[];
   String tr(String a,String b)=>en?b:a;
   @override void initState(){
     super.initState();
@@ -54,11 +54,15 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       final status=await Supabase.instance.client.rpc('get_my_account_status');
       final currentRole=await Supabase.instance.client.rpc('get_current_role');
       final runtimeRows=await Supabase.instance.client.from('app_settings').select('key,value').inFilter('key',['maintenance_mode','public_announcements']);
+      final announcementRows=await Supabase.instance.client.from('admin_announcements').select('id,title,body,severity,starts_at,ends_at').eq('is_published',true).order('created_at',ascending:false).limit(10);
+      final now=DateTime.now().toUtc();
+      final activeAnnouncements=List<Map<String,dynamic>>.from(announcementRows).where((a){final start=DateTime.tryParse(a['starts_at']?.toString()??'');final end=DateTime.tryParse(a['ends_at']?.toString()??'');return (start==null||!start.isAfter(now))&&(end==null||end.isAfter(now));}).take(3).toList();
       final runtime=<String,dynamic>{for(final row in runtimeRows) row['key'].toString():row['value']};
       final isMaintenance=runtime['maintenance_mode']==true && currentRole.toString()!='super_admin';
       if(mounted&&generation==_loadGeneration)setState((){
         maintenanceMode=isMaintenance;
         maintenanceAnnouncement=(runtime['public_announcements']??'').toString();
+        publicAnnouncements=activeAnnouncements;
       });
       if(isMaintenance)return;
       if(status is Map && status['banned']==true){
@@ -187,14 +191,17 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     final account=(profile?['display_name'] as String?)?.trim().isNotEmpty==true?profile!['display_name']:((profile?['user_code']??u?.phone??'Member').toString());
     return Directionality(textDirection:en?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
       backgroundColor:Theme.of(context).scaffoldBackgroundColor,
-      body:SafeArea(child:accountRestriction!=null?accountBlocked():maintenanceMode?maintenanceScreen():FadeTransition(opacity:_tabFade,child:SlideTransition(position:_tabSlide,child:IndexedStack(index:tab,children:[
+      body:SafeArea(child:Column(children:[
+        if(!maintenanceMode&&accountRestriction==null&&publicAnnouncements.isNotEmpty) _announcementBanner(),
+        Expanded(child:accountRestriction!=null?accountBlocked():maintenanceMode?maintenanceScreen():FadeTransition(opacity:_tabFade,child:SlideTransition(position:_tabSlide,child:IndexedStack(index:tab,children:[
         me(account.toString()),
         CommunityScreen(english:en),
         RoomsScreen(english:en,onNotifications:openNotifications,onSearch:openSearch),
         GamesHubScreen(english:en),
         trending(account.toString()),
         FriendsHubScreen(key:ValueKey(friendsSection),english:en,initialTab:friendsSection,conversations:conversations,onOpenConversation:openConversation,onChanged:loadAll),
-      ])))),
+      ]))))),
+      ])),
       bottomNavigationBar:SafeArea(
         top:false,
         child:Padding(
@@ -236,6 +243,16 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         Text(label,style:TextStyle(color:color,fontSize:9,fontWeight:selected?FontWeight.w800:FontWeight.w500)),
       ]),
     ));
+  }
+  Widget _announcementBanner(){
+    final a=publicAnnouncements.first;
+    final severity=(a['severity']??'info').toString();
+    final color=severity=='urgent'?const Color(0xFFFF6464):severity=='important'?_gold:const Color(0xFF9B7BFF);
+    return Padding(padding:const EdgeInsets.fromLTRB(12,8,12,2),child:Material(color:Colors.transparent,child:InkWell(
+      borderRadius:BorderRadius.circular(14),
+      onTap:()=>showDialog<void>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text((a['title']??'').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),content:Text((a['body']??'').toString(),style:const TextStyle(color:_muted)),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close')))])),
+      child:Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:_panel,borderRadius:BorderRadius.circular(14),border:Border.all(color:color.withOpacity(.65))),child:Row(children:[Icon(Icons.campaign_rounded,color:color,size:23),const SizedBox(width:10),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text((a['title']??'').toString(),maxLines:1,overflow:TextOverflow.ellipsis,style:TextStyle(color:color,fontWeight:FontWeight.w900,fontSize:12)),const SizedBox(height:3),Text((a['body']??'').toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted,fontSize:11))])),if(publicAnnouncements.length>1)Text('+${publicAnnouncements.length-1}',style:const TextStyle(color:_gold,fontWeight:FontWeight.w900))]))
+    )));
   }
   Widget maintenanceScreen()=>Center(child:Padding(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
     const Icon(Icons.construction_rounded,color:_gold,size:58),
@@ -669,7 +686,7 @@ class AdminScreen extends StatefulWidget{
  @override State<AdminScreen> createState()=>_AdminScreenState();
 }
 class _AdminScreenState extends State<AdminScreen>{
- List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[],auditLogs=[],appSettings=[];bool loading=true;
+ List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[],auditLogs=[],appSettings=[],announcements=[];bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
  @override void initState(){super.initState();load();}
  Future<void> load()async{
@@ -686,7 +703,8 @@ class _AdminScreenState extends State<AdminScreen>{
    final pm=await db.from('coin_payment_methods').select('id,method_name,instructions,account_label,account_value,is_active,sort_order').order('sort_order');
    final al=await db.from('admin_audit_logs').select('id,actor_id,action_key,entity_type,entity_id,reason,created_at').order('created_at',ascending:false).limit(100);
    final aps=await db.from('app_settings').select('key,value,updated_at,updated_by').order('key');
-   if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);auditLogs=List<Map<String,dynamic>>.from(al);appSettings=List<Map<String,dynamic>>.from(aps);});
+   final ans=await db.from('admin_announcements').select('id,title,body,severity,is_published,starts_at,ends_at,created_at,updated_at').order('created_at',ascending:false).limit(100);
+   if(mounted)setState((){members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);auditLogs=List<Map<String,dynamic>>.from(al);appSettings=List<Map<String,dynamic>>.from(aps);announcements=List<Map<String,dynamic>>.from(ans);});
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
   finally{if(mounted)setState(()=>loading=false);}
  }
@@ -717,6 +735,45 @@ class _AdminScreenState extends State<AdminScreen>{
    }
   }
   name.dispose();label.dispose();value.dispose();instructions.dispose();
+ }
+ Future<void> editAnnouncement([Map<String,dynamic>? announcement])async{
+  final title=TextEditingController(text:(announcement?['title']??'').toString());
+  final body=TextEditingController(text:(announcement?['body']??'').toString());
+  var severity=(announcement?['severity']??'info').toString();
+  var published=announcement?['is_published']==true;
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>StatefulBuilder(builder:(ctx,setD)=>AlertDialog(
+   backgroundColor:_panel,title:Text(tr(announcement==null?'نشر إعلان إداري':'تعديل الإعلان الإداري',announcement==null?'Publish admin announcement':'Edit admin announcement')),
+   content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[
+    TextField(controller:title,maxLength:120,decoration:InputDecoration(labelText:tr('عنوان الإعلان','Announcement title'))),
+    TextField(controller:body,maxLength:1800,minLines:3,maxLines:7,decoration:InputDecoration(labelText:tr('نص الإعلان','Announcement message'))),
+    DropdownButtonFormField<String>(value:severity,decoration:InputDecoration(labelText:tr('أهمية الإعلان','Announcement priority')),items:[
+     DropdownMenuItem(value:'info',child:Text(tr('عادي','Normal'))),
+     DropdownMenuItem(value:'important',child:Text(tr('مهم','Important'))),
+     DropdownMenuItem(value:'urgent',child:Text(tr('عاجل','Urgent'))),
+    ],onChanged:(v)=>setD(()=>severity=v??'info')),
+    SwitchListTile(value:published,onChanged:(v)=>setD(()=>published=v),title:Text(tr('نشر الإعلان للمستخدمين','Publish to users'))),
+   ])),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))]
+  )));
+  if(ok==true){
+   if(title.text.trim().length<2||body.text.trim().length<2){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('أدخل عنوان الإعلان ونصه.','Enter an announcement title and message.'))));
+   }else{
+    try{
+     final db=Supabase.instance.client;
+     final payload=<String,dynamic>{'title':title.text.trim(),'body':body.text.trim(),'severity':severity,'is_published':published,'updated_at':DateTime.now().toUtc().toIso8601String()};
+     if(announcement==null){payload['created_by']=db.auth.currentUser!.id;payload['starts_at']=DateTime.now().toUtc().toIso8601String();await db.from('admin_announcements').insert(payload);}
+     else{await db.from('admin_announcements').update(payload).eq('id',announcement['id']);}
+     await load();
+     if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(published?tr('تم حفظ الإعلان ونشره.','Announcement saved and published.'):tr('تم حفظ الإعلان كمسودة.','Announcement saved as draft.'))));
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+   }
+  }
+  title.dispose();body.dispose();
+ }
+ Future<void> deleteAnnouncement(Map<String,dynamic> announcement)async{
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(backgroundColor:_panel,title:Text(tr('حذف الإعلان؟','Delete announcement?')),content:Text((announcement['title']??'').toString()),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),style:FilledButton.styleFrom(backgroundColor:Colors.red),child:Text(tr('حذف','Delete')))]));
+  if(ok==true){try{await Supabase.instance.client.from('admin_announcements').delete().eq('id',announcement['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
  }
  Future<void> previewCoinProof(Map<String,dynamic> request)async{
   try{
@@ -1156,6 +1213,16 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                    ]),
                    if((r['review_note']??'').toString().isNotEmpty)Text((r['review_note']).toString(),style:const TextStyle(color:_muted,fontSize:11)),
                   ])))),
+                  const SizedBox(height:18),
+                  if(canManage) Text(tr('الإعلانات الإدارية','Administrative announcements'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
+                  if(canManage) Align(alignment:AlignmentDirectional.centerStart,child:FilledButton.icon(onPressed:()=>editAnnouncement(),icon:const Icon(Icons.campaign_rounded),label:Text(tr('إنشاء إعلان جديد','Create announcement')))),
+                  if(canManage&&announcements.isEmpty) Padding(padding:const EdgeInsets.all(10),child:Text(tr('لا توجد إعلانات إدارية بعد.','No admin announcements yet.'))),
+                  if(canManage) ...announcements.map((a)=>Card(color:_panel,child:ListTile(
+                   leading:Icon(a['severity']=='urgent'?Icons.priority_high_rounded:a['severity']=='important'?Icons.campaign_rounded:Icons.info_outline_rounded,color:a['severity']=='urgent'?Colors.redAccent:_gold),
+                   title:Text((a['title']??'').toString(),maxLines:1,overflow:TextOverflow.ellipsis),
+                   subtitle:Text((a['is_published']==true?tr('منشور','Published'):tr('مسودة / متوقف','Draft / paused'))+' • '+(a['severity']??'info').toString(),style:const TextStyle(color:_muted)),
+                   trailing:PopupMenuButton<String>(onSelected:(v){if(v=='edit')editAnnouncement(a);else if(v=='delete')deleteAnnouncement(a);else{final payload={'is_published':v=='publish','updated_at':DateTime.now().toUtc().toIso8601String()};Supabase.instance.client.from('admin_announcements').update(payload).eq('id',a['id']).then((_)=>load()).catchError((e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));});}},itemBuilder:(_)=>[PopupMenuItem(value:'edit',child:Text(tr('تعديل','Edit'))),PopupMenuItem(value:a['is_published']==true?'pause':'publish',child:Text(a['is_published']==true?tr('إيقاف النشر','Unpublish'):tr('نشر','Publish'))),PopupMenuItem(value:'delete',child:Text(tr('حذف','Delete')))]),
+                  ))),
                   const SizedBox(height:18),
                   if(canManage) Text(tr('إعدادات التطبيق العامة','Global app settings'),style:const TextStyle(fontSize:18,fontWeight:FontWeight.bold)),
                   if(canManage) ...['maintenance_mode','minimum_version','public_announcements'].map((key){final found=appSettings.where((x)=>x['key']==key).toList();final val=found.isEmpty?null:found.first;return Card(color:_panel,child:ListTile(title:Text(key),subtitle:Text(val==null?tr('غير مضبوط','Not configured'):val['value'].toString(),maxLines:2,overflow:TextOverflow.ellipsis,style:const TextStyle(color:_muted)),trailing:IconButton(icon:const Icon(Icons.edit,color:_gold),onPressed:()=>editAppSetting(val,key))));}),
