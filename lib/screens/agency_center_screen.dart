@@ -33,18 +33,22 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
       final uid=db.auth.currentUser!.id;
       final a=await db.from('agency_applications').select().eq('applicant_id',uid).order('created_at',ascending:false).limit(1).maybeSingle();
       final ownedAgency=await db.from('agencies').select('id,owner_id,name,status,created_at,avatar_url,background_url,bio').eq('owner_id',uid).maybeSingle();
-      final assistantRoles=ownedAgency==null
-          ? List<Map<String,dynamic>>.from(await db.from('agency_team_roles').select('agency_id').eq('user_id',uid).eq('role','assistant').eq('is_active',true))
-          : <Map<String,dynamic>>[];
+      final assistantRoles=List<Map<String,dynamic>>.from(await db.from('agency_team_roles').select('agency_id').eq('user_id',uid).eq('role','assistant').eq('is_active',true));
       final assistantIds=assistantRoles.map((r)=>r['agency_id'].toString()).toSet().toList();
       final assistantRows=assistantIds.isEmpty
           ? <Map<String,dynamic>>[]
           : List<Map<String,dynamic>>.from(await db.from('agencies').select('id,owner_id,name,status,created_at,avatar_url,background_url,bio').inFilter('id',assistantIds).eq('status','active').order('name'));
       Map<String,dynamic>? selectedAssistant;
       for(final row in assistantRows){if(row['id'].toString()==selectedAgencyId){selectedAssistant=row;break;}}
-      final own=ownedAgency ?? selectedAssistant ?? (assistantRows.isNotEmpty?assistantRows.first:null);
-      final ownerView=ownedAgency!=null;
-      final assistantView=ownedAgency==null && own!=null;
+      final managedRows=<Map<String,dynamic>>[
+        if(ownedAgency!=null) Map<String,dynamic>.from(ownedAgency),
+        ...assistantRows.where((r)=>r['owner_id']!=uid),
+      ];
+      Map<String,dynamic>? own;
+      for(final row in managedRows){if(row['id'].toString()==selectedAgencyId){own=row;break;}}
+      own ??= ownedAgency ?? (assistantRows.isNotEmpty?assistantRows.first:null);
+      final ownerView=own!=null && own['owner_id']==uid;
+      final assistantView=own!=null && !ownerView && assistantIds.contains(own['id'].toString());
       final m=await db.from('agency_memberships').select().eq('host_id',uid).order('requested_at',ascending:false).limit(1).maybeSingle();
       final myExit=await db.from('agency_exit_requests').select('id,status,requested_at').eq('host_id',uid).eq('status','pending').order('requested_at',ascending:false).limit(1).maybeSingle();
       final list=List<Map<String,dynamic>>.from(await db.from('agencies').select('id,name,owner_id').eq('status','active').order('name'));
@@ -66,8 +70,8 @@ class _AgencyCenterScreenState extends State<AgencyCenterScreen> {
         application=a==null?null:Map<String,dynamic>.from(a);
         agency=own==null?null:Map<String,dynamic>.from(own);
         isAgencyOwner=ownerView;isAgencyAssistant=assistantView;
-        assistantAgencies=assistantRows;
-        selectedAgencyId=ownerView?null:own?['id']?.toString();
+        assistantAgencies=managedRows;
+        selectedAgencyId=own?['id']?.toString();
         if(own!=null){agencyNameEdit.text=(own['name']??'').toString();agencyBio.text=(own['bio']??'').toString();agencyAvatarUrl=own['avatar_url']?.toString();agencyBackgroundUrl=own['background_url']?.toString();}
         membership=m==null?null:Map<String,dynamic>.from(m);
         agencies=list;requests=pending;members=active;exitRequests=exits;myExitRequest=myExit==null?null:Map<String,dynamic>.from(myExit);loading=false;
