@@ -221,7 +221,7 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
                         ),
                         Text(
-                          'ID \${(person['user_code'] ?? '').toString()}',
+                          'ID ' + (person['user_code'] ?? '').toString(),
                           style: const TextStyle(color: Color(0xFFFFD778), fontSize: 11),
                         ),
                         if (isPrivate)
