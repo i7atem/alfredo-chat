@@ -382,7 +382,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     people:people,
     loading:loading,
     onOpenRooms:openRooms,
-    onGames:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>GamesHubScreen(english:en))),
+    onGames:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>GamesHubScreen(english:en,onOpenRooms:openRooms))),
     onOpenRoom:openRoomFromSearch,
     onSearch:openSearch,
     onMessages:openFriendsChats,
@@ -558,40 +558,118 @@ class _FriendsHubScreenState extends State<FriendsHubScreen>{
 }
 
 class GamesHubScreen extends StatelessWidget {
-  const GamesHubScreen({super.key,required this.english});
+  const GamesHubScreen({super.key,required this.english,required this.onOpenRooms});
   final bool english;
-  @override Widget build(BuildContext context)=>Directionality(
+  final VoidCallback onOpenRooms;
+
+  String tr(String ar,String en)=>english?en:ar;
+
+  @override
+  Widget build(BuildContext context)=>Directionality(
     textDirection:english?TextDirection.ltr:TextDirection.rtl,
     child:Scaffold(
-      appBar:AppBar(title:Text(english?'Games':'الألعاب')),
-      body:ListView(padding:const EdgeInsets.all(16),children:[
-        Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(borderRadius:BorderRadius.circular(22),gradient:const LinearGradient(colors:[Color(0xFF39205F),Color(0xFF17364D)])),child:Row(children:[
-          const Icon(Icons.sports_esports_rounded,color:_gold,size:40),const SizedBox(width:12),
-          Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text(english?'Play together':'العبوا سوا',style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900)),
-            Text(english?'Room games and social challenges':'ألعاب جماعية وتحديات داخل الرومات',style:const TextStyle(color:Colors.white70,fontSize:11)),
-          ])),
-        ])),
-        const SizedBox(height:16),
-        _gameCard(context,Icons.casino_rounded,english?'Dice room':'النرد',english?'A quick room dice game':'لعبة نرد سريعة داخل الروم'),
-        _gameCard(context,Icons.quiz_rounded,english?'Quick questions':'تحدي الأسئلة',english?'Fun questions for room members':'أسئلة خفيفة لأعضاء الروم'),
-        _gameCard(context,Icons.extension_rounded,english?'Party games':'ألعاب جماعية',english?'Social games for friends':'ألعاب اجتماعية للأصدقاء'),
-        const SizedBox(height:8),
-        Text(english?'Game modes will be enabled as each game is connected.':'راح نفعل الألعاب تباعاً بعد ربط كل لعبة بوظيفتها.',textAlign:TextAlign.center,style:TextStyle(color:Theme.of(context).colorScheme.onSurface.withOpacity(.55),fontSize:11)),
-      ]),
+      backgroundColor:const Color(0xFF090316),
+      appBar:AppBar(
+        backgroundColor:const Color(0xFF130629),
+        foregroundColor:Colors.white,
+        elevation:0,
+        title:Text(tr('الألعاب والتحديات','Games & challenges'),style:const TextStyle(fontWeight:FontWeight.w900)),
+      ),
+      body:Container(
+        decoration:const BoxDecoration(
+          gradient:LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF2E1065),Color(0xFF130629),Color(0xFF090316)]),
+        ),
+        child:ListView(
+          padding:const EdgeInsets.fromLTRB(16,16,16,28),
+          children:[
+            Container(
+              padding:const EdgeInsets.all(18),
+              decoration:BoxDecoration(
+                gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF5B21B6),Color(0xFF220F45),Color(0xFF120720)]),
+                borderRadius:BorderRadius.circular(22),
+                border:Border.all(color:const Color(0xBFC084FC),width:1.2),
+                boxShadow:[BoxShadow(color:const Color(0xFF9333EA).withOpacity(.22),blurRadius:22,offset:const Offset(0,8))],
+              ),
+              child:Row(children:[
+                Container(width:54,height:54,decoration:BoxDecoration(shape:BoxShape.circle,color:const Color(0xFFFFD978).withOpacity(.14),border:Border.all(color:const Color(0xFFFFD978).withOpacity(.5))),child:const Icon(Icons.sports_esports_rounded,color:Color(0xFFFFD978),size:29)),
+                const SizedBox(width:13),
+                Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Text(tr('اللعب أحلى ويّا الجماعة','Better together'),style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900)),
+                  const SizedBox(height:5),
+                  Text(tr('اختار لعبتك واجمع أصدقاءك حول طاولة داخل الروم الصوتي.','Choose a game and gather your friends around a table inside a voice room.'),style:const TextStyle(color:Colors.white70,fontSize:11,height:1.45)),
+                ])),
+              ]),
+            ),
+            const SizedBox(height:20),
+            Text(tr('الألعاب المتاحة','Available games'),style:const TextStyle(color:Color(0xFFFFD978),fontSize:17,fontWeight:FontWeight.w900)),
+            const SizedBox(height:10),
+            _gameCard(
+              icon:Icons.casino_rounded,
+              title:tr('لودو','Ludo'),
+              subtitle:tr('سباق الأحجار والتنافس على الوصول أولاً.','Race your pieces and reach home before your opponents.'),
+              accent:const Color(0xFFB78AFF),
+              players:tr('حتى 4 لاعبين','Up to 4 players'),
+            ),
+            _gameCard(
+              icon:Icons.style_rounded,
+              title:tr('جاكارو','Jackaroo'),
+              subtitle:tr('لعبة أوراق وتخطيط وتعاون بين أعضاء الفريق.','A card, strategy and teamwork board game.'),
+              accent:const Color(0xFF78D6C6),
+              players:tr('حتى 4 لاعبين','Up to 4 players'),
+            ),
+            _gameCard(
+              icon:Icons.layers_rounded,
+              title:'UNO',
+              subtitle:tr('تخلّص من أوراقك قبل البقية وغيّر مجرى اللعب.','Play your cards first and turn the game around.'),
+              accent:const Color(0xFFFF9B75),
+              players:tr('حتى 4 لاعبين','Up to 4 players'),
+            ),
+            const SizedBox(height:18),
+            Container(
+              padding:const EdgeInsets.all(15),
+              decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x667C3AED))),
+              child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                const Icon(Icons.info_outline_rounded,color:Color(0xFFFFD978),size:20),
+                const SizedBox(width:9),
+                Expanded(child:Text(tr('الألعاب تُفتح من داخل الروم الصوتي حتى تبقى ويا أصدقائك. ادخل روم، واضغط زر الألعاب لعرض الطاولات أو إنشاء لعبة جديدة.','Games run inside voice rooms so you can stay with your friends. Enter a room and tap Games to view tables or create a new one.'),style:const TextStyle(color:Colors.white70,fontSize:11,height:1.5))),
+              ]),
+            ),
+            const SizedBox(height:18),
+            SizedBox(
+              width:double.infinity,
+              child:FilledButton.icon(
+                onPressed:(){Navigator.pop(context);onOpenRooms();},
+                icon:const Icon(Icons.graphic_eq_rounded),
+                label:Text(tr('اختيار روم واللعب','Choose a room and play')),
+                style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFFD978),foregroundColor:const Color(0xFF24160A),padding:const EdgeInsets.symmetric(vertical:14),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(15))),
+              ),
+            ),
+          ],
+        ),
+      ),
     ),
   );
-  Widget _gameCard(BuildContext context,IconData icon,String title,String subtitle)=>Container(
-    margin:const EdgeInsets.only(bottom:10),padding:const EdgeInsets.all(14),
-    decoration:BoxDecoration(color:Theme.of(context).colorScheme.surface,borderRadius:BorderRadius.circular(18),border:Border.all(color:Theme.of(context).dividerColor.withOpacity(.45))),
+
+  Widget _gameCard({required IconData icon,required String title,required String subtitle,required Color accent,required String players})=>Container(
+    margin:const EdgeInsets.only(bottom:10),
+    padding:const EdgeInsets.all(14),
+    decoration:BoxDecoration(
+      color:const Color(0xD9170A2E),
+      borderRadius:BorderRadius.circular(18),
+      border:Border.all(color:accent.withOpacity(.42)),
+      boxShadow:[BoxShadow(color:accent.withOpacity(.08),blurRadius:15)],
+    ),
     child:Row(children:[
-      Container(width:44,height:44,decoration:BoxDecoration(shape:BoxShape.circle,color:Theme.of(context).colorScheme.primary.withOpacity(.14)),child:Icon(icon,color:_gold)),
+      Container(width:50,height:50,decoration:BoxDecoration(color:accent.withOpacity(.15),borderRadius:BorderRadius.circular(15),border:Border.all(color:accent.withOpacity(.35))),child:Icon(icon,color:accent,size:27)),
       const SizedBox(width:12),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(title,style:const TextStyle(fontWeight:FontWeight.bold)),
-        Text(subtitle,style:TextStyle(color:Theme.of(context).colorScheme.onSurface.withOpacity(.55),fontSize:10)),
+        Text(title,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:14)),
+        const SizedBox(height:4),
+        Text(subtitle,style:const TextStyle(color:Colors.white70,fontSize:10,height:1.35)),
+        const SizedBox(height:7),
+        Text(players,style:TextStyle(color:accent,fontSize:9,fontWeight:FontWeight.w900)),
       ])),
-      Text(english?'Coming soon':'قريباً',style:const TextStyle(color:Color(0xFFFFB85C),fontSize:10,fontWeight:FontWeight.bold)),
+      const Icon(Icons.check_circle_rounded,color:Color(0xFF70D9A5),size:19),
     ]),
   );
 }
