@@ -47,10 +47,10 @@ Deno.serve(async (req: Request) => {
       }
       if (roomAccess.owner_id !== authData.user.id) {
         const { data: membership, error: membershipError } = await userClient
-          .from("room_members").select("user_id")
+          .from("room_members").select("user_id,staff_role")
           .eq("room_id", roomId).eq("user_id", authData.user.id).maybeSingle();
-        if (membershipError || !membership) {
-          return Response.json({ error: "Join the room before syncing permissions" }, { status: 403, headers: cors });
+        if (membershipError || !membership || !["assistant", "moderator"].includes(String(membership.staff_role ?? "member"))) {
+          return Response.json({ error: "Room staff permission required to sync permissions" }, { status: 403, headers: cors });
         }
       }
     } else if (action === "mic_lock" || action === "mic_unlock") {
