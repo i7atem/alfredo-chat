@@ -1,0 +1,12 @@
+create or replace function private.prevent_agency_owner_room_delete()
+returns trigger language plpgsql security definer
+set search_path = 'pg_catalog','public','private' as $$
+begin
+ if old.is_support_room then
+  raise exception 'SUPPORT_ROOM_CANNOT_BE_DELETED' using errcode='23503';
+ end if;
+ if exists(select 1 from public.agencies a where a.owner_id=old.owner_id) then
+  raise exception 'AGENCY_ROOM_CANNOT_BE_DELETED' using errcode='23503';
+ end if;
+ return old;
+end $$;
