@@ -45,3 +45,4 @@ BEGIN
   END IF;
 END
 $$;
+-- This assertion set is part of the release gate for the updated Android APK.
