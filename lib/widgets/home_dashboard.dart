@@ -1014,18 +1014,18 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
     Icon(hasFilters ? Icons.filter_alt_off_rounded : Icons.graphic_eq_rounded, size: 42, color: HomeVisualTokens.gold),
     const SizedBox(height: 9),
     Text(
-      hasFilters ? tr('ماكو غرف ضمن هذي الاختيارات','No rooms match these filters') : tr('المكان ينتظر أول حكاية','This space is waiting for its first story'),
+      hasFilters ? tr('ماكو رومات ضمن هذي الدولة حالياً','No rooms in this country right now') : tr('المكان ينتظر أول حكاية','This space is waiting for its first story'),
       style: TextStyle(color: ink, fontWeight: FontWeight.w800),
     ),
     const SizedBox(height: 5),
     Text(
-      hasFilters ? tr('جرّب دولة أو تصنيف ثاني، أو اعرض كل الغرف.','Try another country or category, or show all rooms.') : tr('أنشئ غرفة وابدأ جمعتك الأولى.','Create a room and host your first gathering.'),
+      hasFilters ? tr('جرّب دولة ثانية أو اعرض كل الرومات.','Try another country or show all rooms.') : tr('أنشئ غرفة وابدأ جمعتك الأولى.','Create a room and host your first gathering.'),
       textAlign: TextAlign.center, style: TextStyle(color: muted, fontSize: 11),
     ),
     const SizedBox(height: 13),
     _gradientButton(
       hasFilters ? tr('إلغاء التصفية','Clear filters') : tr('أنشئ أول غرفة','Create your first room'),
-      hasFilters ? () => setState(() { selectedCategory = 0; selectedCountryCode = 'ALL'; selectedCountryName = tr('كل الدول','All countries'); selectedCountryFlag = '🌍'; }) : widget.onOpenRooms,
+      hasFilters ? () => setState(() { selectedRoomSort = 'popular'; selectedCountryCode = 'ALL'; selectedCountryName = tr('كل الدول','All countries'); selectedCountryFlag = '🌍'; }) : widget.onOpenRooms,
       compact: true,
     ),
   ]));
