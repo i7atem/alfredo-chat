@@ -40,6 +40,20 @@ class AppDataService {
     return rooms;
   }
 
+  Future<void> recordRoomVisit(String roomId) async {
+    await _db.rpc('record_room_visit', params: {'p_room_id': roomId});
+  }
+
+  Future<List<Map<String, dynamic>>> fetchRecentRoomVisits({int limit = 30}) async {
+    final rows = await _db
+        .from('room_visit_history')
+        .select('room_id,last_visited_at,visit_count')
+        .eq('user_id', userId)
+        .order('last_visited_at', ascending: false)
+        .limit(limit);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
   Future<Map<String, dynamic>?> fetchMyRoom() async {
     final row = await _db.from('rooms').select().eq('owner_id', userId).maybeSingle();
     return row == null ? null : Map<String, dynamic>.from(row);
