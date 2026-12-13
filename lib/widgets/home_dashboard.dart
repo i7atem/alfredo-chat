@@ -7,7 +7,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/home_visual_tokens.dart';
 import '../services/app_data_service.dart';
 import '../screens/create_post_screen.dart';
-import '../screens/community_screen.dart';
 import 'royal_avatar_frame.dart';
 
 // Main social dashboard, kept independent from account and voice services.
@@ -156,7 +155,6 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
     final newRooms = List<Map<String, dynamic>>.from(allRooms.where((room) => room['status']?.toString() == 'open'))
       ..sort((a, b) => (DateTime.tryParse(b['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0))
         .compareTo(DateTime.tryParse(a['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0)));
-    final countryRooms = selectedCountryCode == 'ALL' ? allRooms : allRooms.where((r) => ((r['owner'] as Map?)?['country_iso'] ?? r['country_iso'] ?? '').toString().toUpperCase() == selectedCountryCode).toList();
     final recentRooms = List<Map<String, dynamic>>.from(widget.recentRooms)
       ..sort((a, b) => (DateTime.tryParse(b['last_visited_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0))
         .compareTo(DateTime.tryParse(a['last_visited_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0)));
