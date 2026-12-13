@@ -270,6 +270,33 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       _openingRoomIds.remove(roomId);
     }
   }
+  Future<void> openSupportCenter() async {
+    await Navigator.push(context,MaterialPageRoute(builder:(_)=>SupportCenterScreen(
+      english:en,
+      onContact:(assistant) async {
+        final assistantId=assistant['user_id']?.toString()??'';
+        if(assistantId.isEmpty)return;
+        for(final conversation in conversations){
+          final person=conversation['person'] as Map<String,dynamic>?;
+          if(person?['user_id']?.toString()==assistantId){
+            await openConversation(conversation);
+            return;
+          }
+        }
+        try{
+          await data.sendMessageRequest(assistantId,message:tr('أحتاج مساعدة من فريق الدعم.','I need help from the support team.'));
+          if(mounted){
+            notice(tr('تم إرسال طلب المراسلة الخاص إلى مساعد الدعم. ستبدأ المحادثة بعد قبوله.','Your private message request was sent to Support Assistant. The conversation starts after it is accepted.'));
+            await loadAll();
+          }
+        }catch(e){
+          if(mounted)notice(tr('تعذر إرسال طلب الدعم. قد يكون لديك طلب سابق قيد الانتظار.','Could not send the support request. You may already have a pending request.'));
+          debugPrint('Support contact request failed: $e');
+        }
+      },
+    )));
+  }
+
   Future<void> openConversation(Map<String,dynamic> conversation) async{
     final person=conversation['person'] as Map<String,dynamic>?;
     if(person==null)return;
@@ -413,8 +440,110 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     onGames:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>GamesHubScreen(english:en,onOpenRooms:openRooms))),
     onStore:()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>StoreScreen(english:en)));if(mounted)await loadAll();},
     onProgressHub:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CommunityProgressScreen(english:en,progress:progress,followers:followers,following:followingCount))),
+    onSupportCenter:openSupportCenter,
   );
 
+}
+
+class SupportCenterScreen extends StatefulWidget {
+  const SupportCenterScreen({super.key,required this.english,required this.onContact});
+  final bool english;
+  final Future<void> Function(Map<String,dynamic>) onContact;
+  @override State<SupportCenterScreen> createState()=>_SupportCenterScreenState();
+}
+class _SupportCenterScreenState extends State<SupportCenterScreen>{
+  bool loading=true;
+  List<Map<String,dynamic>> assistants=[];
+  final Set<String> sending={};
+  String tr(String a,String b)=>widget.english?b:a;
+  @override void initState(){super.initState();load();}
+  Future<void> load()async{
+    setState(()=>loading=true);
+    try{
+      final rows=await Supabase.instance.client.rpc('list_support_assistants');
+      if(mounted)setState(()=>assistants=List<Map<String,dynamic>>.from(rows));
+    }catch(e){
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));
+    }finally{if(mounted)setState(()=>loading=false);}
+  }
+  @override Widget build(BuildContext context)=>Directionality(
+    textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
+    child:Scaffold(
+      backgroundColor:const Color(0xFF090316),
+      appBar:AppBar(
+        backgroundColor:const Color(0xFF130629),
+        foregroundColor:Colors.white,
+        title:Text(tr('مركز الدعم','Support Center'),style:const TextStyle(fontWeight:FontWeight.w900)),
+        actions:[IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded,color:Color(0xFFFFD978)))],
+      ),
+      body:Container(
+        decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF2E1065),Color(0xFF130629),Color(0xFF090316)],stops:[0,.42,1])),
+        child:loading?const Center(child:CircularProgressIndicator(color:Color(0xFFFFD978))):ListView(
+          padding:const EdgeInsets.all(16),
+          children:[
+            Container(
+              padding:const EdgeInsets.all(16),
+              decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x66C084FC))),
+              child:Row(children:[
+                const Icon(Icons.support_agent_rounded,color:Color(0xFFFFD978),size:34),
+                const SizedBox(width:12),
+                Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  Text(tr('تواصل خاص مع فريق الدعم','Private support contact'),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:15)),
+                  const SizedBox(height:5),
+                  Text(tr('اختَر مساعد دعم لإرسال طلب مراسلة خاص. تبدأ المحادثة بعد قبول الطلب.','Choose a Support Assistant and send a private message request. The conversation starts when accepted.'),style:const TextStyle(color:Colors.white70,fontSize:11,height:1.5)),
+                ])),
+              ]),
+            ),
+            const SizedBox(height:18),
+            Text(tr('مساعدو الدعم','Support Assistants'),style:const TextStyle(color:Colors.white,fontSize:17,fontWeight:FontWeight.w900)),
+            const SizedBox(height:10),
+            if(assistants.isEmpty)
+              Container(
+                padding:const EdgeInsets.all(20),
+                decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(16)),
+                child:Text(tr('ماكو مساعدين دعم مفعّلين حالياً. تگدر تستخدم غرف الدعم الرسمية من قائمة الرومات.','No Support Assistants are currently active. You can use official support rooms in the Rooms tab.'),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,height:1.5)),
+              ),
+            ...assistants.map((person){
+              final id=person['user_id'].toString();
+              final avatar=person['avatar_url']?.toString()??'';
+              final busy=sending.contains(id);
+              return Container(
+                margin:const EdgeInsets.only(bottom:10),
+                padding:const EdgeInsets.all(12),
+                decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(17),border:Border.all(color:const Color(0x667C3AED))),
+                child:Row(children:[
+                  CircleAvatar(
+                    radius:25,
+                    backgroundColor:const Color(0xFF35105F),
+                    backgroundImage:avatar.isNotEmpty?NetworkImage(avatar):null,
+                    child:avatar.isEmpty?const Icon(Icons.person_rounded,color:Color(0xFFFFD978)):null,
+                  ),
+                  const SizedBox(width:11),
+                  Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                    Text((person['display_name']??'Support Assistant').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+                    Text('ID '+(person['user_code']??'').toString(),style:const TextStyle(color:Color(0xFFFFD978),fontSize:10)),
+                    const SizedBox(height:4),
+                    const Text('مساعد الدعم',style:TextStyle(color:Color(0xFF8BE9D2),fontSize:10,fontWeight:FontWeight.w800)),
+                  ])),
+                  FilledButton.tonalIcon(
+                    onPressed:busy?null:()async{
+                      setState(()=>sending.add(id));
+                      try{await widget.onContact(person);}
+                      finally{if(mounted)setState(()=>sending.remove(id));}
+                    },
+                    icon:busy?const SizedBox(width:14,height:14,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.chat_bubble_outline_rounded,size:16),
+                    label:Text(tr('مراسلة','Message')),
+                  ),
+                ]),
+              );
+            }),
+            const SizedBox(height:10),
+            Text(tr('غرف الدعم الصوتية الرسمية تظهر بعلامة «دعم رسمي» ضمن قائمة الرومات.','Official voice support rooms are marked “Official support” in the Rooms list.'),style:const TextStyle(color:Colors.white54,fontSize:11,height:1.5)),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class FriendsHubScreen extends StatefulWidget {
