@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:country_picker/country_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../theme/home_visual_tokens.dart';
 import '../services/app_data_service.dart';
 import '../screens/create_post_screen.dart';
@@ -51,21 +52,29 @@ class HomeDashboard extends StatefulWidget {
   State<HomeDashboard> createState() => _HomeDashboardState();
 }
 
-class _HomeDashboardState extends State<HomeDashboard> {
+class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProviderStateMixin {
   bool demoMode = false;
   int selectedHomeTab = 0;
-  int selectedCategory = 0;
+  String selectedRoomSort = 'popular';
+  late final AnimationController _tickerController;
   String selectedCountryCode = 'ALL';
   String selectedCountryName = 'كل الدول';
   String selectedCountryFlag = '🌍';
   bool _partyLoading = false;
-  List<Map<String, dynamic>> _partyPosts = [], _partyBanners = [];
+  List<Map<String, dynamic>> _partyPosts = [], _partyBanners = [], _partyAds = [];
   String tr(String ar, String en) => widget.english ? en : ar;
 
   @override
   void initState() {
     super.initState();
+    _tickerController = AnimationController(vsync: this, duration: const Duration(seconds: 18))..repeat();
     _loadPartyFeed();
+  }
+
+  @override
+  void dispose() {
+    _tickerController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadPartyFeed() async {
@@ -74,17 +83,31 @@ class _HomeDashboardState extends State<HomeDashboard> {
       final results = await Future.wait<List<Map<String, dynamic>>>([
         AppDataService.instance.fetchCommunityBanners(),
         AppDataService.instance.fetchPosts(),
+        _fetchActiveAgencyAds(),
       ]);
       if (!mounted) return;
       setState(() {
         _partyBanners = results[0];
         _partyPosts = results[1];
+        _partyAds = results[2];
       });
     } catch (e) {
       debugPrint('Alfredo party feed load failed: $e');
     } finally {
       if (mounted) setState(() => _partyLoading = false);
     }
+  }
+
+  Future<List<Map<String, dynamic>>> _fetchActiveAgencyAds() async {
+    final rows = await Supabase.instance.client
+        .from('agency_ads')
+        .select('id,advertiser_id,body,is_pinned,created_at,expires_at,agencies(name,avatar_url)')
+        .eq('status', 'published')
+        .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+        .order('is_pinned', ascending: false)
+        .order('created_at', ascending: false)
+        .limit(12);
+    return List<Map<String, dynamic>>.from(rows);
   }
 
   static const _covers = [
@@ -130,17 +153,18 @@ class _HomeDashboardState extends State<HomeDashboard> {
     final popularRooms = List<Map<String, dynamic>>.from(allRooms)
       ..sort((a, b) => ((b['interaction_score'] as num?)?.toInt() ?? ((b['member_count'] as num?)?.toInt() ?? 0))
         .compareTo((a['interaction_score'] as num?)?.toInt() ?? ((a['member_count'] as num?)?.toInt() ?? 0)));
+    final newRooms = List<Map<String, dynamic>>.from(allRooms)
+      ..sort((a, b) => (DateTime.tryParse(b['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0))
+        .compareTo(DateTime.tryParse(a['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0)));
     final countryRooms = selectedCountryCode == 'ALL' ? allRooms : allRooms.where((r) => ((r['owner'] as Map?)?['country_iso'] ?? r['country_iso'] ?? '').toString().toUpperCase() == selectedCountryCode).toList();
-    const categoryKeys = ['all', 'chat', 'music', 'games', 'social'];
-    final activeCategory = categoryKeys[selectedCategory.clamp(0, categoryKeys.length - 1).toInt()];
-    final filteredRooms = activeCategory == 'all' ? countryRooms : countryRooms.where((r) => (r['category'] ?? 'chat').toString().toLowerCase() == activeCategory).toList();
-    final rooms = selectedHomeTab == 0
-      ? widget.recentRooms.where((r) => selectedCountryCode == 'ALL' || ((r['owner'] as Map?)?['country_iso'] ?? r['country_iso'] ?? '').toString().toUpperCase() == selectedCountryCode).toList()
-      : selectedHomeTab == 1 ? (popularRooms.where((r) => selectedCountryCode == 'ALL' || ((r['owner'] as Map?)?['country_iso'] ?? r['country_iso'] ?? '').toString().toUpperCase() == selectedCountryCode).toList())
-      : <Map<String, dynamic>>[];
-    final visibleRooms = selectedHomeTab == 1 && activeCategory != 'all'
-      ? rooms.where((r) => (r['category'] ?? 'chat').toString().toLowerCase() == activeCategory).toList()
-      : selectedHomeTab == 0 ? rooms : filteredRooms;
+    final recentRooms = List<Map<String, dynamic>>.from(widget.recentRooms)
+      ..sort((a, b) => (DateTime.tryParse(b['last_visited_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0))
+        .compareTo(DateTime.tryParse(a['last_visited_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0)));
+    final visibleRooms = selectedHomeTab == 0
+      ? recentRooms.where((r) => selectedCountryCode == 'ALL' || ((r['owner'] as Map?)?['country_iso'] ?? r['country_iso'] ?? '').toString().toUpperCase() == selectedCountryCode).toList()
+      : selectedHomeTab == 1
+        ? (selectedRoomSort == 'new' ? newRooms : popularRooms).where((r) => selectedCountryCode == 'ALL' || ((r['owner'] as Map?)?['country_iso'] ?? r['country_iso'] ?? '').toString().toUpperCase() == selectedCountryCode).toList()
+        : <Map<String, dynamic>>[];
     final people = shownPeople;
     return Stack(
       children: [
@@ -169,6 +193,7 @@ class _HomeDashboardState extends State<HomeDashboard> {
               _homeTabs(),
               const SizedBox(height: 14),
               if (selectedHomeTab == 2) _partyLanding() else _vipBanner(),
+              if (selectedHomeTab != 2) ...[const SizedBox(height: 10), _tickerBar()],
               const SizedBox(height: 16),
               if (selectedHomeTab != 2) _sectionTitle(tr('اختصارات سريعة','Quick access'), tr('كل ما تحتاجه بلمسة','Your world, one tap away')),
               const SizedBox(height: 12),
@@ -203,11 +228,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
                 const SizedBox(height: 20),
                 _countryStrip(),
                 const SizedBox(height: 14),
-                _categoryChips(),
+                _sortChips(),
                 const SizedBox(height: 20),
-                _sectionTitle(selectedHomeTab == 0 ? tr('رومات دخلتها سابقاً','Recently visited rooms') : tr('الرومات الأكثر تفاعلاً','Most active rooms'), selectedHomeTab == 0 ? tr('ارجع للرومات اللي زرتها','Return to rooms you visited') : tr('ترتيب مباشر حسب التفاعل','Live ranking by activity')),
+                _sectionTitle(selectedHomeTab == 0 ? tr('رومات دخلتها سابقاً','Recently visited rooms') : tr(selectedRoomSort == 'new' ? 'أحدث الرومات' : 'الرومات الأكثر تفاعلاً', selectedRoomSort == 'new' ? 'Newest rooms' : 'Most active rooms'), selectedHomeTab == 0 ? tr('ارجع للرومات اللي زرتها','Return to rooms you visited') : tr('رتّب الرومات حسب الشيوع أو الأحدث','Sort rooms by popularity or newest')),
                 const SizedBox(height: 12),
-                if (visibleRooms.isEmpty && !widget.loading) _emptyRooms(hasFilters: selectedHomeTab == 1 && (activeCategory != 'all' || selectedCountryCode != 'ALL')),
+                if (visibleRooms.isEmpty && !widget.loading) _emptyRooms(hasFilters: selectedCountryCode != 'ALL'),
                 if (visibleRooms.isNotEmpty) SizedBox(
                   height: 226,
                   child: ListView.separated(
@@ -355,6 +380,11 @@ class _HomeDashboardState extends State<HomeDashboard> {
       Expanded(child: _quickTile(icon: Icons.campaign_rounded, title: tr('إعلان حفلة','Event banner'), onTap: widget.onCommunity)),
     ]),
     const SizedBox(height: 18),
+    _sectionTitle(tr('إعلانات الوكالات','Agency ads'), tr('إعلانات منشورة داخل Alfredo','Published ads inside Alfredo')),
+    if (_partyLoading && _partyAds.isEmpty) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator(color: Color(0xFFFFD978)))),
+    if (!_partyLoading && _partyAds.isEmpty) _emptyParty(tr('ماكو إعلانات فعالة حالياً','No active ads right now')),
+    ..._partyAds.take(8).map(_partyAd),
+    const SizedBox(height: 10),
     _sectionTitle(tr('البنرات والإعلانات','Banners & announcements'), tr('الفعاليات والافتتاحات المنشورة','Published events and openings')),
     if (_partyLoading && _partyBanners.isEmpty) const Padding(
       padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(color: Color(0xFFFFD978))),
@@ -374,6 +404,52 @@ class _HomeDashboardState extends State<HomeDashboard> {
       label: Text(tr('فتح ساحة المجتمع كاملة','Open full community')),
     )),
   ]);
+
+  Widget _partyAd(Map<String, dynamic> ad) => Container(
+    margin: const EdgeInsets.only(bottom: 10),
+    padding: const EdgeInsets.all(13),
+    decoration: BoxDecoration(color: const Color(0xD9170A2E), borderRadius: BorderRadius.circular(17),
+      border: Border.all(color: const Color(0x88C084FC))),
+    child: Row(children: [
+      const Icon(Icons.campaign_rounded, color: Color(0xFFFFD978), size: 24),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text((ad['agencies']?['name'] ?? tr('إعلان وكالة','Agency ad')).toString(),
+          style: const TextStyle(color: Color(0xFFFFD978), fontWeight: FontWeight.w900, fontSize: 11)),
+        const SizedBox(height: 4),
+        Text((ad['body'] ?? '').toString(), maxLines: 3, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white, fontSize: 12)),
+      ])),
+      if (ad['is_pinned'] == true) const Icon(Icons.push_pin_rounded, color: Color(0xFFD8B4FE), size: 15),
+    ]),
+  );
+
+  Widget _tickerBar() => ClipRRect(
+    borderRadius: BorderRadius.circular(13),
+    child: Container(
+      height: 38,
+      decoration: BoxDecoration(color: const Color(0xB8170A2E), border: Border.all(color: const Color(0x557C3AED)),
+        borderRadius: BorderRadius.circular(13)),
+      child: Stack(children: [
+        Positioned.fill(child: Align(alignment: AlignmentDirectional.centerStart,
+          child: Padding(padding: const EdgeInsetsDirectional.only(start: 10),
+            child: const Icon(Icons.campaign_rounded, color: Color(0xFFFFD978), size: 17)))),
+        Positioned.fill(child: Padding(
+          padding: const EdgeInsetsDirectional.only(start: 34, end: 10),
+          child: SlideTransition(
+            position: Tween<Offset>(begin: const Offset(1, 0), end: const Offset(-1, 0)).animate(_tickerController),
+            child: Align(alignment: Alignment.centerLeft, child: Text(
+              _partyAds.isEmpty
+                ? tr('أهلاً بكم في Alfredo Chat، شاركوا لحظاتكم وانضموا إلى الرومات الصوتية.','Welcome to Alfredo Chat. Share moments and join voice rooms.')
+                : _partyAds.map((a) => (a['body'] ?? '').toString()).where((v) => v.trim().isNotEmpty).join('   •   '),
+              maxLines: 1, softWrap: false, overflow: TextOverflow.visible,
+              style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700),
+            )),
+          ),
+        )),
+      ]),
+    ),
+  );
 
   Widget _emptyParty(String message) => Container(
     padding: const EdgeInsets.all(18),
@@ -613,17 +689,18 @@ class _HomeDashboardState extends State<HomeDashboard> {
     ),
   );
 
-  Widget _categoryChips() {
-    final labels = [tr('الكل','All'), tr('دردشة','Chat'), tr('موسيقى','Music'), tr('ألعاب','Games'), tr('تعارف','Social')];
-    final icons = [Icons.grid_view_rounded, Icons.forum_rounded, Icons.music_note_rounded, Icons.sports_esports_rounded, Icons.people_alt_rounded];
+  Widget _sortChips() {
+    final labels = [tr('شائع','Popular'), tr('جديد','New')];
+    final icons = [Icons.local_fire_department_rounded, Icons.fiber_new_rounded];
+    final values = ['popular', 'new'];
     return SizedBox(height: 42, child: ListView.separated(
       scrollDirection: Axis.horizontal,
       itemCount: labels.length,
       separatorBuilder: (_, __) => const SizedBox(width: 8),
       itemBuilder: (_, i) {
-        final selected = selectedCategory == i;
+        final selected = selectedRoomSort == values[i];
         return GestureDetector(
-          onTap: () => setState(() => selectedCategory = i),
+          onTap: () => setState(() => selectedRoomSort = values[i]),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
