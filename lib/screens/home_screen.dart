@@ -87,6 +87,23 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
             'last_visited_at':visit['last_visited_at'],
             'visit_count':visit['visit_count'],
           });
+        }else{
+          final roomId=visit['room_id']?.toString();
+          if(roomId!=null&&roomId.isNotEmpty){
+            recentRoomRows.add({
+              'id':roomId,
+              'name':visit['room_name_snapshot']??tr('روم تمت زيارته','Previously visited room'),
+              'room_code':visit['room_code_snapshot'],
+              'cover_url':visit['cover_url_snapshot'],
+              'category':visit['category_snapshot'],
+              'owner_id':visit['owner_id_snapshot'],
+              'status':'unavailable',
+              'members':<Map<String,dynamic>>[],
+              'member_count':0,
+              'last_visited_at':visit['last_visited_at'],
+              'visit_count':visit['visit_count'],
+            });
+          }
         }
       }
       final ownProfile=await Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,cover_url,country_iso,date_of_birth,created_at,theme_mode,app_language,support_level,vip_level,profile_frame').eq('id',data.userId).single();
