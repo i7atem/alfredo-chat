@@ -32,10 +32,26 @@ class AppDataService {
       final id = member['room_id'] as String;
       grouped.putIfAbsent(id, () => []).add({...member, 'profile': byId[member['user_id']]});
     }
+    final activityByRoom = <String, int>{};
+    try {
+      final activityRows = await _db
+          .from('room_messages')
+          .select('room_id')
+          .inFilter('room_id', ids)
+          .gte('created_at', DateTime.now().toUtc().subtract(const Duration(hours: 24)).toIso8601String());
+      for (final row in activityRows) {
+        final roomId = row['room_id']?.toString();
+        if (roomId != null) activityByRoom[roomId] = (activityByRoom[roomId] ?? 0) + 1;
+      }
+    } catch (_) {
+      // Room discovery remains available if recent-message activity is unavailable.
+    }
     for (final room in rooms) {
       room['owner'] = byId[room['owner_id']];
       room['members'] = grouped[room['id']] ?? <Map<String, dynamic>>[];
       room['member_count'] = (room['members'] as List).length;
+      room['activity_message_count'] = activityByRoom[room['id']?.toString()] ?? 0;
+      room['interaction_score'] = ((room['member_count'] as int) * 2) + (room['activity_message_count'] as int);
     }
     return rooms;
   }
