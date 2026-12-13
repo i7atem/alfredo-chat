@@ -768,6 +768,13 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
               Text(name,style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.bold)),
               const SizedBox(height:5),
               Text('ID: $userCode',style:const TextStyle(color:_gold,fontSize:12)),
+              if(profile['is_support_assistant']==true)
+                Padding(padding:const EdgeInsets.only(top:7),child:Chip(
+                  avatar:const Icon(Icons.support_agent_rounded,size:16,color:Color(0xFF8BE9D2)),
+                  label:Text(tr('مساعد الدعم','Support Assistant')),
+                  backgroundColor:const Color(0xFF123C3A),
+                  labelStyle:const TextStyle(color:Color(0xFF8BE9D2),fontWeight:FontWeight.w900),
+                )),
               if(badge!=null)Padding(padding:const EdgeInsets.only(top:7),child:Chip(
                 avatar:Icon(badge['asset_key']=='badge_legend'?Icons.workspace_premium_rounded:Icons.military_tech_rounded,size:16,color:_gold),
                 label:Text((badge['name']??tr('شارة إنجاز','Achievement badge')).toString()),
