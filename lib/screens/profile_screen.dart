@@ -21,13 +21,16 @@ class ProfileScreen extends StatelessWidget {
     required this.onNotifications,
     required this.onSettings,
     required this.onAdmin,
+    required this.onAgency,
+    required this.onGames,
+    required this.onStore,
   });
 
   final bool english;
   final String accountName, role;
   final Map<String, dynamic> profile, progress;
   final int followers, following;
-  final VoidCallback onEdit, onAssets, onSupport, onVip, onNotifications, onSettings, onAdmin;
+  final VoidCallback onEdit, onAssets, onSupport, onVip, onNotifications, onSettings, onAdmin, onAgency, onGames, onStore;
 
   static const gold = AlfredoTokens.gold;
   static const purple = AlfredoTokens.primary;
@@ -176,6 +179,9 @@ class ProfileScreen extends StatelessWidget {
                           _shortcut(context, Icons.notifications_active_rounded, tr('الإشعارات', 'Notifications'), tr('آخر التنبيهات', 'Recent alerts'), onNotifications),
                           _shortcut(context, Icons.settings_rounded, tr('الإعدادات', 'Settings'), tr('تفضيلات الحساب', 'Account preferences'), onSettings),
                           _shortcut(context, Icons.person_add_alt_1_rounded, tr('دعوة صديق', 'Invite friend'), tr('انسخ رمز الدعوة', 'Copy invite code'), () => _copyInvite(context, code)),
+                          _shortcut(context, Icons.business_center_rounded, tr('الوكالات', 'Agencies'), tr('الانضمام وإدارة الوكالة', 'Join and manage agencies'), onAgency),
+                          _shortcut(context, Icons.sports_esports_rounded, tr('الألعاب', 'Games'), tr('لودو وجاكارو وأونو', 'Ludo, Jackaroo and UNO'), onGames),
+                          _shortcut(context, Icons.shopping_bag_rounded, tr('المتجر والمحفظة', 'Store & wallet'), tr('الهدايا والعملات والمقتنيات', 'Gifts, coins and items'), onStore),
                         ],
                       ),
                       if (role == 'support' || role == 'admin' || role == 'super_admin') ...[
