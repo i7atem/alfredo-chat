@@ -1,0 +1,18 @@
+drop policy if exists coin_packages_active_read on public.coin_packages;
+drop policy if exists coin_packages_admin_manage on public.coin_packages;
+create policy coin_packages_read on public.coin_packages for select to authenticated using(is_active=true or (select private.has_any_role(array['admin','super_admin']::text[])));
+create policy coin_packages_admin_insert on public.coin_packages for insert to authenticated with check((select private.has_any_role(array['admin','super_admin']::text[])));
+create policy coin_packages_admin_update on public.coin_packages for update to authenticated using((select private.has_any_role(array['admin','super_admin']::text[]))) with check((select private.has_any_role(array['admin','super_admin']::text[])));
+create policy coin_packages_admin_delete on public.coin_packages for delete to authenticated using((select private.has_any_role(array['admin','super_admin']::text[])));
+drop policy if exists coin_payment_methods_active_read on public.coin_payment_methods;
+drop policy if exists coin_payment_methods_admin_manage on public.coin_payment_methods;
+create policy coin_payment_methods_read on public.coin_payment_methods for select to authenticated using(is_active=true or (select private.has_any_role(array['admin','super_admin']::text[])));
+create policy coin_payment_methods_admin_insert on public.coin_payment_methods for insert to authenticated with check((select private.has_any_role(array['admin','super_admin']::text[])));
+create policy coin_payment_methods_admin_update on public.coin_payment_methods for update to authenticated using((select private.has_any_role(array['admin','super_admin']::text[]))) with check((select private.has_any_role(array['admin','super_admin']::text[])));
+create policy coin_payment_methods_admin_delete on public.coin_payment_methods for delete to authenticated using((select private.has_any_role(array['admin','super_admin']::text[])));
+drop policy if exists coin_payment_requests_owner_read on public.coin_payment_requests;
+drop policy if exists coin_payment_requests_admin_read on public.coin_payment_requests;
+create policy coin_payment_requests_read on public.coin_payment_requests for select to authenticated using(user_id=(select auth.uid()) or (select private.has_any_role(array['admin','super_admin']::text[])));
+create index if not exists coin_payment_requests_package_idx on public.coin_payment_requests(package_id);
+create index if not exists coin_payment_requests_method_idx on public.coin_payment_requests(payment_method_id);
+create index if not exists coin_payment_requests_reviewer_idx on public.coin_payment_requests(reviewed_by);

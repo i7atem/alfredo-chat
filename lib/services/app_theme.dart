@@ -3,20 +3,20 @@ import 'package:flutter/material.dart';
 /// Alfredo's shared design tokens. Keep visual decisions here rather than
 /// scattering colors, radii and motion values across screens.
 abstract final class AlfredoTokens {
-  static const Color background = Color(0xFF090817);
-  static const Color surface = Color(0xFF151229);
-  static const Color surfaceElevated = Color(0xFF211B3D);
-  static const Color primary = Color(0xFF9B5CFF);
-  static const Color gold = Color(0xFFFFD36E);
-  static const Color coral = Color(0xFFFF5C9D);
+  static const Color background = Color(0xFF090316);
+  static const Color surface = Color(0xFF170A2E);
+  static const Color surfaceElevated = Color(0xFF24123B);
+  static const Color primary = Color(0xFF7C3AED);
+  static const Color gold = Color(0xFFFFD978);
+  static const Color coral = Color(0xFFFF3C82);
   static const Color errorDark = Color(0xFFFF5577);
   static const Color errorLight = Color(0xFFB4233A);
   static const Color textPrimary = Color(0xFFF5F8F7);
   static const Color textSecondary = Color(0xFFC4BBD9);
-  static const Color outline = Color(0xFF393052);
+  static const Color outline = Color(0xFF7545A0);
   static const Color lightBackground = Color(0xFFF6F3FF);
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightText = Color(0xFF172224);
+  static const Color lightText = Color(0xFF211632);
   static const Color lightMuted = Color(0xFF716987);
 
   static const double space2 = 8;
@@ -46,8 +46,8 @@ abstract final class AppTheme {
       brightness: Brightness.dark,
       primary: AlfredoTokens.primary,
       onPrimary: Colors.white,
-      secondary: Color(0xFF35D7C0),
-      onSecondary: Color(0xFF06201D),
+      secondary: AlfredoTokens.gold,
+      onSecondary: Color(0xFF241707),
       error: AlfredoTokens.errorDark,
       onError: Color(0xFF2B0808),
       surface: AlfredoTokens.surface,
@@ -69,16 +69,16 @@ abstract final class AppTheme {
   static ThemeData _buildLight() {
     const scheme = ColorScheme(
       brightness: Brightness.light,
-      primary: Color(0xFF7843D8),
+      primary: Color(0xFF7134C8),
       onPrimary: Colors.white,
-      secondary: Color(0xFF9B741F),
+      secondary: Color(0xFF9A7020),
       onSecondary: Colors.white,
       error: AlfredoTokens.errorLight,
       onError: Colors.white,
       surface: AlfredoTokens.lightSurface,
       onSurface: AlfredoTokens.lightText,
-      surfaceContainerHighest: Color(0xFFE8EFED),
-      outline: Color(0xFFB7C5C2),
+      surfaceContainerHighest: Color(0xFFECE5F5),
+      outline: Color(0xFFC9B4E2),
     );
 
     return _base(
@@ -124,7 +124,7 @@ abstract final class AppTheme {
         displayColor: text,
       ).copyWith(
         bodyLarge: baseText.bodyLarge?.copyWith(height: 1.55, color: text),
-        bodyMedium: baseText.bodyMedium?.copyWith(height: 1.4, color: text),
+        bodyMedium: baseText.bodyMedium?.copyWith(height: 1.55, color: text),
         bodySmall: baseText.bodySmall?.copyWith(height: 1.5, color: muted),
         titleLarge: baseText.titleLarge?.copyWith(
           height: 1.4,
@@ -161,7 +161,7 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: isDark
-            ? const Color(0xFF100E20)
+            ? AlfredoTokens.surfaceElevated
             : const Color(0xFFF0ECFA),
         hintStyle: TextStyle(color: muted),
         labelStyle: TextStyle(color: muted),
@@ -215,7 +215,7 @@ abstract final class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: isDark
             ? AlfredoTokens.surfaceElevated
-            : const Color(0xFF263638),
+            : const Color(0xFF3D3154),
         contentTextStyle: const TextStyle(color: Colors.white),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AlfredoTokens.radiusSmall),
