@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'l10n/app_localizations.dart';
@@ -69,18 +71,20 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   bool _isRegistering = true;
   bool _busy = false;
   bool _english = false;
+  StreamSubscription<AuthState>? _authSubscription;
   String tr(String ar, String en) => _english ? en : ar;
   @override
   void initState() {
     super.initState();
     if (AuthService.isConfigured) {
-      Supabase.instance.client.auth.onAuthStateChange.listen((state) {
+      _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
         if (state.event == AuthChangeEvent.signedIn && mounted) _openHome();
       });
     }
   }
   @override
   void dispose() {
+    _authSubscription?.cancel();
     _phoneController.dispose();
     _passwordController.dispose();
     super.dispose();
