@@ -40,9 +40,14 @@ class AlfredoChatApp extends StatelessWidget {
     darkTheme: AppTheme.dark,
     home: AlfredoSplashScreen(
       onFinished: () {
-        // Preserve the existing authentication flow after the branded launch.
+        // Supabase Flutter restores the persisted session during initialization.
+        // Route returning members directly to the app instead of asking them to sign in again.
+        final hasSession = AuthService.isConfigured &&
+            Supabase.instance.client.auth.currentSession != null;
         navigatorKey.currentState?.pushReplacement(
-          MaterialPageRoute(builder: (_) => const WelcomeScreen()),
+          MaterialPageRoute(
+            builder: (_) => hasSession ? const HomeScreen() : const WelcomeScreen(),
+          ),
         );
       },
     ),
