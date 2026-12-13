@@ -742,8 +742,18 @@ class _ChatScreenState extends State<ChatScreen>{
       await Supabase.instance.client.rpc('respond_agency_team_invitation',params:{
         'p_invitation_id':invitationId,'p_accept':accept,
       });
+      final invitation=await Supabase.instance.client
+        .from('agency_team_invitations')
+        .select('status')
+        .eq('id',invitationId)
+        .maybeSingle();
+      final status=(invitation?['status']??(accept?'accepted':'rejected')).toString();
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(
-        accept?tr('تم قبول دعوة رتبة الوكالة.','Agency rank invitation accepted.'):tr('تم رفض الدعوة.','Invitation declined.')
+        status=='cancelled'
+          ?tr('الدعوة لم تعد صالحة وتم إلغاؤها.','This invitation is no longer valid and was cancelled.')
+          :status=='accepted'
+            ?tr('تم قبول دعوة رتبة الوكالة.','Agency rank invitation accepted.')
+            :tr('تم رفض الدعوة.','Invitation declined.')
       )));
     }catch(e){
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));
