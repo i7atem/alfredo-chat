@@ -16,7 +16,7 @@ on:
     branches: [main, 'feature/**']
 
 concurrency:
-  group: alfredo-android-${{ github.ref }}
+  group: alfredo-android-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
