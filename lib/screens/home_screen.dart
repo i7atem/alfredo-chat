@@ -743,14 +743,23 @@ class _ChatScreenState extends State<ChatScreen>{
         'p_invitation_id':invitationId,'p_accept':accept,
       });
       var status=accept?'accepted':'rejected';
+      String? invitationRoomId;
       try{
         final invitation=await Supabase.instance.client
           .from('agency_team_invitations')
-          .select('status')
+          .select('status,room_id')
           .eq('id',invitationId)
           .maybeSingle();
         status=(invitation?['status']??status).toString();
+        invitationRoomId=invitation?['room_id']?.toString();
       }catch(_){}
+      if(status=='accepted'&&invitationRoomId!=null&&invitationRoomId.isNotEmpty){
+        try{
+          await Supabase.instance.client.functions.invoke('livekit-room-control',body:{
+            'room_id':invitationRoomId,'action':'sync_permissions',
+          });
+        }catch(e){debugPrint('Agency invitation LiveKit sync: $e');}
+      }
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(
         status=='cancelled'
           ?tr('الدعوة لم تعد صالحة وتم إلغاؤها.','This invitation is no longer valid and was cancelled.')
