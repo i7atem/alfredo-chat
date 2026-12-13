@@ -1207,10 +1207,24 @@ class AdminScreen extends StatefulWidget{
  @override State<AdminScreen> createState()=>_AdminScreenState();
 }
 class _AdminScreenState extends State<AdminScreen>{
+ final TextEditingController memberSearchController=TextEditingController();
  List<Map<String,dynamic>> members=[],reports=[],rooms=[],gifts=[],storeItems=[],restrictions=[],coinRequests=[],paymentMethods=[],auditLogs=[],appSettings=[],announcements=[],permissionRows=[],communityPosts=[],communityComments=[],agencyApplications=[],agencyAdReports=[];Map<String,dynamic> myPermissions={};int agencyAdPrice=100;bool loading=true;
  String tr(String a,String b)=>widget.english?b:a;
  bool canPermission(String key)=>widget.role=='super_admin'||(widget.role=='admin'&&myPermissions[key]==true);
  @override void initState(){super.initState();load();}
+ @override void dispose(){memberSearchController.dispose();super.dispose();}
+ Future<void> searchMemberByCode()async{
+  final code=memberSearchController.text.trim();
+  if(code.length!=8||int.tryParse(code)==null){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('أدخل ID مكوّناً من 8 أرقام.','Enter an 8-digit member ID.'))));return;}
+  try{
+   final rows=List<Map<String,dynamic>>.from(await Supabase.instance.client.rpc('admin_find_member_by_code',params:{'p_user_code':code}));
+   if(rows.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('ما لقينا عضواً بهذا ID.','No member found with this ID.'))));return;}
+   final m=rows.first;
+   final assistants=await Supabase.instance.client.from('support_assistants').select('user_id').eq('user_id',m['user_id']).eq('is_active',true);
+   final enriched={...m,'is_support_assistant':assistants.isNotEmpty};
+   if(mounted)setState(()=>members=[enriched]);
+  }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+ }
  Future<void> load()async{
   setState(()=>loading=true);
   try{
@@ -1814,11 +1828,26 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                   const SizedBox(height:16),
                   if(canPermission('members_manage')||widget.role=='support') Text(tr('إدارة الأعضاء', 'Member management'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  if(canPermission('members_manage')||widget.role=='support') Padding(
+                    padding:const EdgeInsets.only(top:10,bottom:8),
+                    child:Row(children:[
+                      Expanded(child:TextField(
+                        controller:memberSearchController,
+                        keyboardType:TextInputType.number,
+                        maxLength:8,
+                        textDirection:TextDirection.ltr,
+                        decoration:InputDecoration(counterText:'',hintText:tr('ابحث عن العضو بواسطة ID','Find member by ID'),prefixIcon:const Icon(Icons.search_rounded,color:_gold)),
+                      )),
+                      const SizedBox(width:8),
+                      IconButton.filled(onPressed:searchMemberByCode,icon:const Icon(Icons.manage_search_rounded),tooltip:tr('بحث','Search')),
+                      IconButton(onPressed:load,icon:const Icon(Icons.refresh_rounded),tooltip:tr('عرض القائمة','Show member list')),
+                    ]),
+                  ),
                   if(canPermission('members_manage')||widget.role=='support') ...members.map((m) => Card(
                         color: _panel,
                         child: ListTile(
                           title: Text((m['display_name'] ?? 'Member').toString()),
-                          subtitle: Text('ID: ' + (m['user_code'] ?? '').toString() + ' • ' + (m['role'] ?? 'member').toString() + ' • '+tr('مستوى الدعم','Support level')+' '+(m['support_level']??1).toString()+(m['is_support_assistant']==true?' • '+tr('مساعد الدعم','Support Assistant'):''),
+                          subtitle: Text('ID: ' + (m['user_code'] ?? '').toString() + ' • ' + (m['role'] ?? 'member').toString() + ' • '+tr('مستوى الدعم','Support level')+' '+(m['support_level']??1).toString()+' • VIP '+(m['vip_level']??1).toString()+(m['is_support_assistant']==true?' • '+tr('مساعد الدعم','Support Assistant'):''),
                               style: const TextStyle(color: _muted)),
                           trailing: canManage && (canPermission('members_manage')||canPermission('role_management'))
                               ? PopupMenuButton<String>(
