@@ -192,8 +192,8 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
               const SizedBox(height: 12),
               _homeTabs(),
               const SizedBox(height: 14),
-              if (selectedHomeTab == 2) _partyLanding() else _vipBanner(),
-              if (selectedHomeTab != 2) ...[const SizedBox(height: 10), _tickerBar()],
+              if (selectedHomeTab == 2) _partyLanding() else _featuredBanner(),
+              if (selectedHomeTab != 2) ...[const SizedBox(height: 10), _tickerBar(), const SizedBox(height: 12), _promoShortcuts()],
               const SizedBox(height: 16),
               if (selectedHomeTab != 2) _sectionTitle(tr('اختصارات سريعة','Quick access'), tr('كل ما تحتاجه بلمسة','Your world, one tap away')),
               const SizedBox(height: 12),
@@ -244,19 +244,21 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
                 ),
                 if (widget.loading && visibleRooms.isEmpty) _loadingRooms(),
               ],
-              const SizedBox(height: 24),
-              _sectionTitle(tr('أعضاء المجتمع','Community members'), tr('وجوه مألوفة وأصدقاء جدد','Friends and new faces')),
-              const SizedBox(height: 13),
-              if (selectedHomeTab != 2 && people.isEmpty && !widget.loading) _emptyPeople(),
-              if (selectedHomeTab != 2 && people.isNotEmpty) SizedBox(
-                height: 120,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: people.length > 20 ? 20 : people.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 14),
-                  itemBuilder: (_, i) => _person(people[i]),
+              if (selectedHomeTab != 2) ...[
+                const SizedBox(height: 24),
+                _sectionTitle(tr('أعضاء المجتمع','Community members'), tr('وجوه مألوفة وأصدقاء جدد','Friends and new faces')),
+                const SizedBox(height: 13),
+                if (people.isEmpty && !widget.loading) _emptyPeople(),
+                if (people.isNotEmpty) SizedBox(
+                  height: 120,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: people.length > 20 ? 20 : people.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 14),
+                    itemBuilder: (_, i) => _person(people[i]),
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 22),
               if (demoMode) Padding(
                 padding: const EdgeInsets.only(top: 16),
@@ -317,6 +319,41 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
         decoration: BoxDecoration(shape: BoxShape.circle, color: color)),
     ),
   );
+
+  Widget _featuredBanner() {
+    if (_partyBanners.isEmpty) return _vipBanner();
+    final banner = _partyBanners.first;
+    return GestureDetector(
+      onTap: widget.onCommunity,
+      child: Container(
+        height: 154,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: const Color(0x88C084FC)),
+          boxShadow: [BoxShadow(color: const Color(0xFF9333EA).withOpacity(.18), blurRadius: 20)]),
+        child: Stack(fit: StackFit.expand, children: [
+          Image.network(banner['image_url'].toString(), fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF211039), child: Icon(Icons.campaign_rounded, color: Color(0xFFFFD978), size: 38))),
+          const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerRight, end: Alignment.centerLeft,
+            colors: [Color(0xE6000000), Color(0x66000000), Colors.transparent]))),
+          PositionedDirectional(start: 16, end: 16, bottom: 15, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text((banner['title'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+            Text((banner['caption'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white70, fontSize: 10)),
+          ])),
+        ]),
+      ),
+    );
+  }
+
+  Widget _promoShortcuts() => Row(children: [
+    Expanded(child: _quickTile(icon: Icons.near_me_rounded, title: tr('بجانب','Nearby'), onTap: widget.onCommunity)),
+    const SizedBox(width: 8),
+    Expanded(child: _quickTile(icon: Icons.favorite_rounded, title: tr('العشاق','Lovers'), onTap: widget.onCommunity)),
+    const SizedBox(width: 8),
+    Expanded(child: _quickTile(icon: Icons.military_tech_rounded, title: tr('الرتبة','Rank'), onTap: widget.onVip)),
+  ]);
 
   Widget _homeTabs() => Container(
     padding: const EdgeInsets.all(4),
