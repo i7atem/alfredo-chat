@@ -73,7 +73,7 @@ class AppDataService {
   Future<List<Map<String, dynamic>>> fetchRecentRoomVisits({int limit = 30}) async {
     final rows = await _db
         .from('room_visit_history')
-        .select('room_id,last_visited_at,visit_count')
+        .select('room_id,last_visited_at,visit_count,room_name_snapshot,room_code_snapshot,cover_url_snapshot,category_snapshot,owner_id_snapshot')
         .eq('user_id', userId)
         .order('last_visited_at', ascending: false)
         .limit(limit);
