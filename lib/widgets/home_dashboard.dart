@@ -191,7 +191,7 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
               _homeTabs(),
               const SizedBox(height: 14),
               if (selectedHomeTab == 2) _partyLanding() else _featuredBanner(),
-              if (selectedHomeTab != 2) ...[const SizedBox(height: 10), _tickerBar(), const SizedBox(height: 12), _promoShortcuts()],
+              if (selectedHomeTab != 2) ...[const SizedBox(height: 10), _tickerBar()],
               const SizedBox(height: 16),
               if (selectedHomeTab != 2) _sectionTitle(tr('اختصارات سريعة','Quick access'), tr('كل ما تحتاجه بلمسة','Your world, one tap away')),
               const SizedBox(height: 12),
@@ -344,14 +344,6 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
       ),
     );
   }
-
-  Widget _promoShortcuts() => Row(children: [
-    Expanded(child: _quickTile(icon: Icons.near_me_rounded, title: tr('بجانب','Nearby'), onTap: widget.onCommunity)),
-    const SizedBox(width: 8),
-    Expanded(child: _quickTile(icon: Icons.favorite_rounded, title: tr('العشاق','Lovers'), onTap: widget.onCommunity)),
-    const SizedBox(width: 8),
-    Expanded(child: _quickTile(icon: Icons.military_tech_rounded, title: tr('الرتبة','Rank'), onTap: widget.onVip)),
-  ]);
 
   Widget _homeTabs() => Container(
     padding: const EdgeInsets.all(4),
