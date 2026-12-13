@@ -1238,7 +1238,9 @@ class _AdminScreenState extends State<AdminScreen>{
    final listedMemberIds=List<Map<String,dynamic>>.from(rows).map((m)=>m['user_id'].toString()).toList();
    final supportLevels=listedMemberIds.isEmpty?<Map<String,dynamic>>[]:List<Map<String,dynamic>>.from(await db.from('member_directory').select('user_id,support_level').inFilter('user_id',listedMemberIds));
    final supportLevelById={for(final x in supportLevels)x['user_id'].toString():x['support_level']??1};
-   final membersWithSupportBadges=List<Map<String,dynamic>>.from(rows).map((m)=>{...m,'support_level':supportLevelById[m['user_id'].toString()]??1,'is_support_assistant':supportAssistantIds.contains(m['user_id'].toString())}).toList();
+   final vipRows=listedMemberIds.isEmpty?<Map<String,dynamic>>[]:List<Map<String,dynamic>>.from(await db.from('profiles').select('id,vip_level').inFilter('id',listedMemberIds));
+   final vipLevelById={for(final x in vipRows)x['id'].toString():x['vip_level']??1};
+   final membersWithSupportBadges=List<Map<String,dynamic>>.from(rows).map((m)=>{...m,'support_level':supportLevelById[m['user_id'].toString()]??1,'vip_level':vipLevelById[m['user_id'].toString()]??1,'is_support_assistant':supportAssistantIds.contains(m['user_id'].toString())}).toList();
    final r=(allowed('reports_manage')||widget.role=='support')?await db.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
    final rs=allowed('rooms_manage')?await db.from('rooms').select('id,room_code,name,description,owner_id,status,mic_count,is_public,is_support_room').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
    final gs=allowed('gifts_manage')?await db.from('gifts').select('id,name,coin_price,is_active,is_seasonal,starts_at,ends_at,rarity,animation_key').order('sort_order'):<Map<String,dynamic>>[];
@@ -1828,7 +1830,7 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                   const SizedBox(height:16),
                   if(canPermission('members_manage')||widget.role=='support') Text(tr('إدارة الأعضاء', 'Member management'),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                  if(canPermission('members_manage')||widget.role=='support') Padding(
+                  if(canPermission('members_manage')) Padding(
                     padding:const EdgeInsets.only(top:10,bottom:8),
                     child:Row(children:[
                       Expanded(child:TextField(
