@@ -60,6 +60,8 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
   String selectedCountryName = 'كل الدول';
   String selectedCountryFlag = '🌍';
   bool _partyLoading = false;
+  int _agencyAdFetchAttempts = 0;
+  static bool _agencyAdPopupShownThisLaunch = false;
   List<Map<String, dynamic>> _partyPosts = [], _partyBanners = [], _partyAds = [];
   String tr(String ar, String en) => widget.english ? en : ar;
 
@@ -82,31 +84,176 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
       final results = await Future.wait<List<Map<String, dynamic>>>([
         AppDataService.instance.fetchCommunityBanners(),
         AppDataService.instance.fetchPosts(),
-        _fetchActiveAgencyAds(),
       ]);
       if (!mounted) return;
       setState(() {
         _partyBanners = results[0];
         _partyPosts = results[1];
-        _partyAds = results[2];
       });
     } catch (e) {
       debugPrint('Alfredo party feed load failed: $e');
     } finally {
       if (mounted) setState(() => _partyLoading = false);
     }
+    await _loadAgencyAdsForLaunchPopup();
   }
 
-  Future<List<Map<String, dynamic>>> _fetchActiveAgencyAds() async {
-    final rows = await Supabase.instance.client
-        .from('agency_ads')
-        .select('id,advertiser_id,body,is_pinned,created_at,expires_at,agencies(name,avatar_url)')
-        .eq('status', 'published')
-        .gt('expires_at', DateTime.now().toUtc().toIso8601String())
-        .order('is_pinned', ascending: false)
-        .order('created_at', ascending: false)
-        .limit(12);
-    return List<Map<String, dynamic>>.from(rows);
+  Future<void> _loadAgencyAdsForLaunchPopup() async {
+    try {
+      final rows = await Supabase.instance.client
+          .from('agency_ads')
+          .select('id,advertiser_id,body,is_pinned,created_at,expires_at,agencies(name,avatar_url)')
+          .eq('status', 'published')
+          .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+          .order('is_pinned', ascending: false)
+          .order('created_at', ascending: false)
+          .limit(12);
+      final ads = List<Map<String, dynamic>>.from(rows);
+      final ids = ads.map((ad) => ad['advertiser_id'].toString()).toSet().toList();
+      if (ids.isNotEmpty) {
+        final people = await Supabase.instance.client
+            .from('member_directory')
+            .select('user_id,user_code,display_name,avatar_url,bio,is_private')
+            .inFilter('user_id', ids);
+        final byId = {for (final person in people) person['user_id'].toString(): person};
+        for (final ad in ads) {
+          ad['advertiser'] = byId[ad['advertiser_id'].toString()];
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _partyAds = ads.where((ad) => ad['advertiser'] != null).toList();
+      });
+      _agencyAdFetchAttempts = 0;
+      // A successful empty response also completes this launch's popup check.
+      if (_agencyAdPopupShownThisLaunch) return;
+      _agencyAdPopupShownThisLaunch = true;
+      if (_partyAds.isNotEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _showAgencyAdDetails(_partyAds.first);
+        });
+      }
+    } catch (e) {
+      debugPrint('Alfredo agency ad fetch failed: $e');
+      if (!mounted || _agencyAdPopupShownThisLaunch || _agencyAdFetchAttempts >= 2) return;
+      _agencyAdFetchAttempts++;
+      await Future.delayed(const Duration(seconds: 6));
+      if (mounted && !_agencyAdPopupShownThisLaunch) {
+        await _loadAgencyAdsForLaunchPopup();
+      }
+    }
+  }
+
+  Future<void> _showAgencyAdDetails(Map<String, dynamic> ad) async {
+    final agency = ad['agencies'] is Map
+        ? Map<String, dynamic>.from(ad['agencies'] as Map)
+        : <String, dynamic>{};
+    final person = ad['advertiser'] is Map
+        ? Map<String, dynamic>.from(ad['advertiser'] as Map)
+        : <String, dynamic>{};
+    final isPrivate = person['is_private'] == true;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF130629),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const Icon(Icons.campaign_rounded, color: Color(0xFFFFD978), size: 22),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      (agency['name'] ?? tr('إعلان وكالة', 'Agency ad')).toString(),
+                      style: const TextStyle(
+                        color: Color(0xFFFFD978),
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                  if (ad['is_pinned'] == true)
+                    const Icon(Icons.push_pin_rounded, color: Color(0xFFD8B4FE), size: 17),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                (ad['body'] ?? '').toString(),
+                style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.55),
+              ),
+              const Divider(color: Colors.white24, height: 24),
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 25,
+                    backgroundImage: !isPrivate && (person['avatar_url'] ?? '').toString().isNotEmpty
+                        ? NetworkImage(person['avatar_url'].toString())
+                        : null,
+                    child: isPrivate || (person['avatar_url'] ?? '').toString().isEmpty
+                        ? const Icon(Icons.person_rounded, color: Colors.white70)
+                        : null,
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          (person['display_name'] ?? tr('معلن الوكالة', 'Agency advertiser')).toString(),
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          'ID \${(person['user_code'] ?? '').toString()}',
+                          style: const TextStyle(color: Color(0xFFFFD778), fontSize: 11),
+                        ),
+                        if (isPrivate)
+                          Text(
+                            tr('هذا الحساب يقيّد عرض تفاصيل الملف الشخصي.', 'This account limits profile details.'),
+                            style: const TextStyle(color: Colors.white54, fontSize: 10),
+                          )
+                        else if ((person['bio'] ?? '').toString().trim().isNotEmpty)
+                          Text(
+                            person['bio'].toString(),
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white60, fontSize: 11),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: Text(tr('إغلاق', 'Close')),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   static const _covers = [
@@ -432,23 +579,42 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
     )),
   ]);
 
-  Widget _partyAd(Map<String, dynamic> ad) => Container(
-    margin: const EdgeInsets.only(bottom: 10),
-    padding: const EdgeInsets.all(13),
-    decoration: BoxDecoration(color: const Color(0xD9170A2E), borderRadius: BorderRadius.circular(17),
-      border: Border.all(color: const Color(0x88C084FC))),
-    child: Row(children: [
-      const Icon(Icons.campaign_rounded, color: Color(0xFFFFD978), size: 24),
-      const SizedBox(width: 10),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text((ad['agencies']?['name'] ?? tr('إعلان وكالة','Agency ad')).toString(),
-          style: const TextStyle(color: Color(0xFFFFD978), fontWeight: FontWeight.w900, fontSize: 11)),
-        const SizedBox(height: 4),
-        Text((ad['body'] ?? '').toString(), maxLines: 3, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white, fontSize: 12)),
-      ])),
-      if (ad['is_pinned'] == true) const Icon(Icons.push_pin_rounded, color: Color(0xFFD8B4FE), size: 15),
-    ]),
+  Widget _partyAd(Map<String, dynamic> ad) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: () => _showAgencyAdDetails(ad),
+      borderRadius: BorderRadius.circular(17),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(
+          color: const Color(0xD9170A2E),
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: const Color(0x88C084FC)),
+        ),
+        child: Row(children: [
+          const Icon(Icons.campaign_rounded, color: Color(0xFFFFD978), size: 24),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+              (ad['agencies']?['name'] ?? tr('إعلان وكالة','Agency ad')).toString(),
+              style: const TextStyle(color: Color(0xFFFFD978), fontWeight: FontWeight.w900, fontSize: 11),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              (ad['body'] ?? '').toString(),
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 12),
+            ),
+          ])),
+          if (ad['is_pinned'] == true)
+            const Icon(Icons.push_pin_rounded, color: Color(0xFFD8B4FE), size: 15),
+          const SizedBox(width: 4),
+          const Icon(Icons.chevron_right_rounded, color: Colors.white38, size: 18),
+        ]),
+      ),
+    ),
   );
 
   Widget _tickerBar() => ClipRRect(
