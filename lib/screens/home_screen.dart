@@ -1221,7 +1221,10 @@ class _AdminScreenState extends State<AdminScreen>{
    final rows=(allowed('members_manage')||widget.role=='support')?await db.rpc('admin_list_members'):<Map<String,dynamic>>[];
    final supportAssistantRows=await db.from('support_assistants').select('user_id').eq('is_active',true);
    final supportAssistantIds=supportAssistantRows.map((x)=>x['user_id'].toString()).toSet();
-   final membersWithSupportBadges=List<Map<String,dynamic>>.from(rows).map((m)=>{...m,'is_support_assistant':supportAssistantIds.contains(m['user_id'].toString())}).toList();
+   final listedMemberIds=List<Map<String,dynamic>>.from(rows).map((m)=>m['user_id'].toString()).toList();
+   final supportLevels=listedMemberIds.isEmpty?<Map<String,dynamic>>[]:List<Map<String,dynamic>>.from(await db.from('member_directory').select('user_id,support_level').inFilter('user_id',listedMemberIds));
+   final supportLevelById={for(final x in supportLevels)x['user_id'].toString():x['support_level']??1};
+   final membersWithSupportBadges=List<Map<String,dynamic>>.from(rows).map((m)=>{...m,'support_level':supportLevelById[m['user_id'].toString()]??1,'is_support_assistant':supportAssistantIds.contains(m['user_id'].toString())}).toList();
    final r=(allowed('reports_manage')||widget.role=='support')?await db.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
    final rs=allowed('rooms_manage')?await db.from('rooms').select('id,room_code,name,description,owner_id,status,mic_count,is_public,is_support_room').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
    final gs=allowed('gifts_manage')?await db.from('gifts').select('id,name,coin_price,is_active,is_seasonal,starts_at,ends_at,rarity,animation_key').order('sort_order'):<Map<String,dynamic>>[];
@@ -1445,6 +1448,31 @@ class _AdminScreenState extends State<AdminScreen>{
   catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
  }
  Future<void> changeRole(Map<String,dynamic> m,String role)async{try{await Supabase.instance.client.rpc('set_member_role',params:{'p_user_id':m['user_id'],'p_role':role});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+ Future<void> setMemberSupportLevel(Map<String,dynamic> member)async{
+  if(widget.role!='super_admin')return;
+  final level=TextEditingController(text:(member['support_level']??1).toString());
+  final reason=TextEditingController();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+   backgroundColor:_panel,
+   title:Text(tr('تعديل مستوى الدعم','Change support level')),
+   content:Column(mainAxisSize:MainAxisSize.min,children:[
+    Text((member['display_name']??'Member').toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),
+    TextField(controller:level,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('المستوى الجديد','New level'))),
+    TextField(controller:reason,maxLength:500,maxLines:2,decoration:InputDecoration(labelText:tr('سبب التغيير (إلزامي)','Reason (required)'))),
+   ]),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))],
+  ));
+  if(ok==true){
+   final value=int.tryParse(level.text.trim());
+   if(value==null||value<1||value>32767||reason.text.trim().length<3){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('أدخل مستوى صحيحاً وسبباً لا يقل عن 3 أحرف.','Enter a valid level and a reason of at least 3 characters.'))));
+   }else{
+    try{await Supabase.instance.client.rpc('admin_set_member_support_level',params:{'p_user_id':member['user_id'],'p_level':value,'p_reason':reason.text.trim()});await load();}
+    catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
+   }
+  }
+  level.dispose();reason.dispose();
+ }
  Future<void> setSupportAssistant(Map<String,dynamic> member)async{
   if(widget.role!='super_admin')return;
   final enabled=member['is_support_assistant']!=true;
@@ -1790,12 +1818,12 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                         color: _panel,
                         child: ListTile(
                           title: Text((m['display_name'] ?? 'Member').toString()),
-                          subtitle: Text('ID: ' + (m['user_code'] ?? '').toString() + ' • ' + (m['role'] ?? 'member').toString() + (m['is_support_assistant']==true?' • '+tr('مساعد الدعم','Support Assistant'):''),
+                          subtitle: Text('ID: ' + (m['user_code'] ?? '').toString() + ' • ' + (m['role'] ?? 'member').toString() + ' • '+tr('مستوى الدعم','Support level')+' '+(m['support_level']??1).toString()+(m['is_support_assistant']==true?' • '+tr('مساعد الدعم','Support Assistant'):''),
                               style: const TextStyle(color: _muted)),
                           trailing: canManage && (canPermission('members_manage')||canPermission('role_management'))
                               ? PopupMenuButton<String>(
                                   onSelected: (v) {
-                                    if (v == 'support_assistant') { setSupportAssistant(m); } else if (v == 'change_code') {
+                                    if (v == 'support_level') { setMemberSupportLevel(m); } else if (v == 'support_assistant') { setSupportAssistant(m); } else if (v == 'change_code') {
                                       changeMemberCode(m);
                                     } else if(v=='edit_name'){
                                       editMemberDisplayName(m);
@@ -1818,6 +1846,7 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                                     if(canPermission('role_management')) PopupMenuItem(value: 'support', child: Text(tr('دعم فني', 'Support'))),
                                     if (canPermission('role_management'))
                                       const PopupMenuItem(value: 'admin', child: Text('Admin')),
+                                    if (widget.role == 'super_admin') PopupMenuItem(value: 'support_level', child: Text(tr('تعديل مستوى الدعم','Change support level'))),
                                     if (widget.role == 'super_admin') PopupMenuItem(value: 'support_assistant', child: Text(m['is_support_assistant']==true?tr('سحب صفة مساعد الدعم','Revoke Support Assistant'):tr('تعيين مساعد الدعم','Grant Support Assistant'))),
                                     if (widget.role == 'super_admin')
                                       PopupMenuItem(value: 'credit', child: Text(tr('إضافة رصيد', 'Credit wallet'))),
