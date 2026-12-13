@@ -21,7 +21,7 @@ class HomeScreen extends StatefulWidget {
 }
 class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateMixin{
   final data=AppDataService.instance;
-  int tab=4, friendsSection=0, _loadGeneration=0; bool en=false,loading=false;
+  int tab=0, friendsSection=0, _loadGeneration=0; bool en=false,loading=false;
   final Set<String> _openingRoomIds = <String>{};
   bool _savingLanguage = false, _agencyAdPopupShown = false;
   final Set<String> _openingChatIds = <String>{};
@@ -200,7 +200,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   }
   void openRooms(){changeTab(2);}
   void openCommunity(){changeTab(1);}
-  void openFriendsChats(){changeTab(5,friendsTab:1);}
+  void openFriendsChats(){changeTab(3,friendsTab:1);}
   void openNotifications()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en)));
   Future<void> openSearch() async{await loadAll();if(!mounted)return;await Navigator.push(context,MaterialPageRoute(builder:(_)=>GlobalSearchScreen(english:en,rooms:rooms,onOpenChat:startChat,onOpenRoom:openRoomFromSearch)));}
   Future<void> openRoomFromSearch(Map<String,dynamic> room) async{
@@ -281,12 +281,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       body:SafeArea(child:Column(children:[
         if(!maintenanceMode&&accountRestriction==null&&publicAnnouncements.isNotEmpty) _announcementBanner(),
         Expanded(child:accountRestriction!=null?accountBlocked():maintenanceMode?maintenanceScreen():FadeTransition(opacity:_tabFade,child:SlideTransition(position:_tabSlide,child:IndexedStack(index:tab,children:[
-        me(account.toString()),
+        trending(account.toString()),
         CommunityScreen(english:en),
         RoomsScreen(english:en,onNotifications:openNotifications,onSearch:openSearch),
-        GamesHubScreen(english:en),
-        trending(account.toString()),
         FriendsHubScreen(key:ValueKey(friendsSection),english:en,initialTab:friendsSection,conversations:conversations,onOpenConversation:openConversation,onChanged:loadAll),
+        me(account.toString()),
       ])))),
       ])),
       bottomNavigationBar:SafeArea(
@@ -305,12 +304,11 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
                   boxShadow:[BoxShadow(color:Colors.black.withOpacity(.14),blurRadius:24,offset:const Offset(0,8))],
                 ),
                 child:Row(children:[
-                  _navItem(Icons.person_outline_rounded,tr('الملف','Profile'),0),
+                  _navItem(Icons.home_rounded,tr('الرئيسية','Home'),0),
                   _navItem(Icons.people_alt_outlined,tr('المجتمع','Community'),1),
                   _navItem(Icons.graphic_eq_rounded,tr('الرومات','Rooms'),2),
-                  _navItem(Icons.sports_esports_rounded,tr('الألعاب','Games'),3),
-                  _navItem(Icons.home_rounded,tr('الرئيسية','Home'),4),
-                  _navItem(Icons.group_outlined,tr('الأصدقاء','Friends'),5),
+                  _navItem(Icons.forum_outlined,tr('الرسائل','Messages'),3),
+                  _navItem(Icons.person_outline_rounded,tr('الملف','Profile'),4),
                 ]),
               ),
             ),
@@ -367,7 +365,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     people:people,
     loading:loading,
     onOpenRooms:openRooms,
-    onGames:()=>changeTab(3),
+    onGames:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>GamesHubScreen(english:en))),
     onOpenRoom:openRoomFromSearch,
     onSearch:openSearch,
     onMessages:openFriendsChats,
@@ -381,7 +379,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     },
     onRefresh:loadAll,
     onCommunity:openCommunity,
-    onProfile:()=>changeTab(0),
+    onProfile:()=>changeTab(4),
   );
   Widget searchMembers()=>MemberSearchPanel(english:en,onOpenChat:startChat);
   Widget me(String account)=>ProfileScreen(
