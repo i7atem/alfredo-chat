@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:country_picker/country_picker.dart';
 import '../theme/home_visual_tokens.dart';
+import '../services/app_data_service.dart';
+import '../screens/create_post_screen.dart';
+import '../screens/community_screen.dart';
 import 'royal_avatar_frame.dart';
 
 // Main social dashboard, kept independent from account and voice services.
@@ -55,7 +58,34 @@ class _HomeDashboardState extends State<HomeDashboard> {
   String selectedCountryCode = 'ALL';
   String selectedCountryName = 'كل الدول';
   String selectedCountryFlag = '🌍';
+  bool _partyLoading = false;
+  List<Map<String, dynamic>> _partyPosts = [], _partyBanners = [];
   String tr(String ar, String en) => widget.english ? en : ar;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPartyFeed();
+  }
+
+  Future<void> _loadPartyFeed() async {
+    if (mounted) setState(() => _partyLoading = true);
+    try {
+      final results = await Future.wait<List<Map<String, dynamic>>>([
+        AppDataService.instance.fetchCommunityBanners(),
+        AppDataService.instance.fetchPosts(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _partyBanners = results[0];
+        _partyPosts = results[1];
+      });
+    } catch (e) {
+      debugPrint('Alfredo party feed load failed: $e');
+    } finally {
+      if (mounted) setState(() => _partyLoading = false);
+    }
+  }
 
   static const _covers = [
     'https://images.unsplash.com/photo-1519608487953-e999c86e7455?w=900&q=85',
@@ -192,8 +222,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
               const SizedBox(height: 24),
               _sectionTitle(tr('أعضاء المجتمع','Community members'), tr('وجوه مألوفة وأصدقاء جدد','Friends and new faces')),
               const SizedBox(height: 13),
-              if (people.isEmpty && !widget.loading) _emptyPeople(),
-              if (people.isNotEmpty) SizedBox(
+              if (selectedHomeTab != 2 && people.isEmpty && !widget.loading) _emptyPeople(),
+              if (selectedHomeTab != 2 && people.isNotEmpty) SizedBox(
                 height: 120,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
@@ -316,8 +346,107 @@ class _HomeDashboardState extends State<HomeDashboard> {
       ]),
     ),
     const SizedBox(height: 12),
-    _quickTile(icon: Icons.dynamic_feed_rounded, title: tr('منشورات المجتمع','Community posts'), onTap: widget.onCommunity),
+    Row(children: [
+      Expanded(child: _quickTile(icon: Icons.edit_square_rounded, title: tr('منشور جديد','New post'), onTap: () async {
+        final result = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => CreatePostScreen(english: widget.english)));
+        if (result == true) await _loadPartyFeed();
+      })),
+      const SizedBox(width: 9),
+      Expanded(child: _quickTile(icon: Icons.campaign_rounded, title: tr('إعلان حفلة','Event banner'), onTap: widget.onCommunity)),
+    ]),
+    const SizedBox(height: 18),
+    _sectionTitle(tr('البنرات والإعلانات','Banners & announcements'), tr('الفعاليات والافتتاحات المنشورة','Published events and openings')),
+    if (_partyLoading && _partyBanners.isEmpty) const Padding(
+      padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(color: Color(0xFFFFD978))),
+    ),
+    if (!_partyLoading && _partyBanners.isEmpty) _emptyParty(tr('ماكو بنرات منشورة حالياً','No published banners yet')),
+    ..._partyBanners.take(8).map(_partyBanner),
+    const SizedBox(height: 10),
+    _sectionTitle(tr('منشورات المجتمع','Community posts'), tr('آخر المشاركات والتفاعلات','Latest posts and reactions')),
+    if (_partyLoading && _partyPosts.isEmpty) const Padding(
+      padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator(color: Color(0xFFFFD978))),
+    ),
+    if (!_partyLoading && _partyPosts.isEmpty) _emptyParty(tr('ماكو منشورات ظاهرة حالياً','No posts to show right now')),
+    ..._partyPosts.take(12).map(_partyPost),
+    Align(alignment: AlignmentDirectional.center, child: TextButton.icon(
+      onPressed: widget.onCommunity,
+      icon: const Icon(Icons.open_in_new_rounded),
+      label: Text(tr('فتح ساحة المجتمع كاملة','Open full community')),
+    )),
   ]);
+
+  Widget _emptyParty(String message) => Container(
+    padding: const EdgeInsets.all(18),
+    margin: const EdgeInsets.only(bottom: 12),
+    decoration: BoxDecoration(color: const Color(0xB8170A2E), borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0x557C3AED))),
+    child: Text(message, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+  );
+
+  Widget _partyBanner(Map<String, dynamic> banner) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    clipBehavior: Clip.antiAlias,
+    decoration: BoxDecoration(color: const Color(0xD9170A2E), borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: const Color(0x667C3AED))),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      SizedBox(height: 160, child: Stack(fit: StackFit.expand, children: [
+        Image.network(banner['image_url'].toString(), fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF211039), child: Icon(Icons.campaign_rounded, color: Color(0xFFFFD978), size: 38))),
+        const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [Colors.transparent, Color(0xE6000000)]))),
+        PositionedDirectional(start: 14, end: 14, bottom: 12, child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text((banner['title'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+          Text((banner['caption'] ?? '').toString(), maxLines: 2, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white70, fontSize: 10)),
+        ])),
+      ])),
+      Padding(padding: const EdgeInsets.all(11), child: Row(children: [
+        const Icon(Icons.event_rounded, color: Color(0xFFFFD978), size: 16),
+        const SizedBox(width: 6),
+        Expanded(child: Text((banner['venue'] ?? '').toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white70, fontSize: 10))),
+        Text((banner['creator']?['display_name'] ?? '').toString(), style: const TextStyle(color: Color(0xFFD8B4FE), fontSize: 10)),
+      ])),
+    ]),
+  );
+
+  Widget _partyPost(Map<String, dynamic> post) {
+    final author = post['author'] as Map<String, dynamic>?;
+    final media = (post['media_url'] ?? '').toString();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(color: const Color(0xD9170A2E), borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0x557C3AED))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          CircleAvatar(radius: 16, backgroundImage: (author?['avatar_url'] ?? '').toString().isNotEmpty ? NetworkImage(author!['avatar_url'].toString()) : null,
+            child: (author?['avatar_url'] ?? '').toString().isEmpty ? const Icon(Icons.person, size: 17) : null),
+          const SizedBox(width: 8),
+          Expanded(child: Text((author?['display_name'] ?? tr('عضو','Member')).toString(),
+            style: const TextStyle(color: Color(0xFFFFD978), fontWeight: FontWeight.w800, fontSize: 11))),
+          if (post['is_pinned'] == true) const Icon(Icons.push_pin_rounded, color: Color(0xFFFFD978), size: 15),
+        ]),
+        if ((post['body'] ?? '').toString().isNotEmpty) Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Text(post['body'].toString(), maxLines: 5, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.5)),
+        ),
+        if (media.isNotEmpty) ClipRRect(borderRadius: BorderRadius.circular(13),
+          child: Image.network(media, width: double.infinity, height: 170, fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+        Row(children: [
+          const Icon(Icons.favorite_border_rounded, color: Color(0xFFFFD978), size: 15),
+          const SizedBox(width: 5),
+          Text((post['likes_count'] ?? 0).toString(), style: const TextStyle(color: Colors.white60, fontSize: 10)),
+          const Spacer(),
+          TextButton(onPressed: widget.onCommunity, child: Text(tr('التعليقات والتفاعل','Comments & reactions'),
+            style: const TextStyle(color: Color(0xFFD8B4FE), fontSize: 10))),
+        ]),
+      ]),
+    );
+  }
 
   Widget _topBar() {
     final avatar = widget.profile['avatar_url']?.toString();
