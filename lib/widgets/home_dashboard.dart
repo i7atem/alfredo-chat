@@ -804,7 +804,7 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
       curve: Curves.easeOutCubic,
       builder: (context, value, child) => Transform.scale(scale: value, child: child),
       child: GestureDetector(
-        onTap: demoMode ? null : () => widget.onOpenRoom(room),
+        onTap: demoMode || (room['status']?.toString() != 'open') ? null : () => widget.onOpenRoom(room),
         child: Container(
           width: 318,
           decoration: BoxDecoration(
@@ -825,7 +825,7 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
               colors: [Colors.black.withOpacity(.02), Colors.black.withOpacity(.10), Colors.black.withOpacity(.82)],
               stops: const [0,.45,1],
             ))),
-            Positioned(top: 13, right: 13, child: _liveBadge()),
+            Positioned(top: 13, right: 13, child: room['status']?.toString() == 'open' ? _liveBadge() : _closedBadge()),
             if (room['is_locked'] == true)
               Positioned(top: 13, left: 13, child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
@@ -870,6 +870,17 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
     decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors)),
     child: Center(child: Text(name.trim().isEmpty ? 'A' : name.trim().characters.first.toUpperCase(),
       style: TextStyle(color: Colors.white.withOpacity(.22), fontSize: 112, fontWeight: FontWeight.w900))),
+  );
+
+  Widget _closedBadge() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+    decoration: BoxDecoration(
+      color: const Color(0xFF160D20).withOpacity(.88),
+      borderRadius: BorderRadius.circular(30),
+      border: Border.all(color: Colors.white24, width: .9),
+    ),
+    child: Text(tr('غير متاح حالياً','NOT AVAILABLE'),
+      style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w900)),
   );
 
   Widget _liveBadge() => TweenAnimationBuilder<double>(
