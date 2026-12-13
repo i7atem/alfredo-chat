@@ -26,7 +26,7 @@ class _AgencyAdsScreenState extends State<AgencyAdsScreen> {
       final result=List<Map<String,dynamic>>.from(rows);
       final ids=result.map((e)=>e['advertiser_id'].toString()).toSet().toList();
       if(ids.isNotEmpty){
-        final people=await db.from('member_directory').select('user_id,user_code,display_name,avatar_url,bio').inFilter('user_id',ids);
+        final people=await db.from('member_directory').select('user_id,user_code,display_name,avatar_url,bio,is_private').inFilter('user_id',ids);
         final byId={for(final p in people)p['user_id'].toString():p};
         for(final ad in result){ad['advertiser']=byId[ad['advertiser_id'].toString()];}
       }
@@ -66,7 +66,35 @@ class _AgencyAdsScreenState extends State<AgencyAdsScreen> {
     try{await db.rpc('delete_agency_ad',params:{'p_ad_id':ad['id']});await load();}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
   }
-  void openAdvertiser(Map<String,dynamic> p)=>Navigator.push(context,MaterialPageRoute(builder:(_)=>_AgencyAdvertiserProfile(english:widget.english,person:p)));
+  Future<void> openAdvertiser(Map<String,dynamic> person) async {
+    final isPrivate=person['is_private']==true;
+    await showModalBottomSheet<void>(
+      context:context,
+      backgroundColor:const Color(0xFF130629),
+      shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(22))),
+      builder:(ctx)=>SafeArea(child:Padding(
+        padding:const EdgeInsets.fromLTRB(18,18,18,22),
+        child:Column(mainAxisSize:MainAxisSize.min,children:[
+          Container(width:42,height:4,decoration:BoxDecoration(color:Colors.white24,borderRadius:BorderRadius.circular(8))),
+          const SizedBox(height:18),
+          CircleAvatar(
+            radius:34,
+            backgroundImage:!isPrivate&&(person['avatar_url']??'').toString().isNotEmpty?NetworkImage(person['avatar_url'].toString()):null,
+            child:isPrivate||(person['avatar_url']??'').toString().isEmpty?const Icon(Icons.person,size:30):null,
+          ),
+          const SizedBox(height:10),
+          Text((person['display_name']??tr('معلن الوكالة','Agency advertiser')).toString(),style:const TextStyle(color:Colors.white,fontSize:18,fontWeight:FontWeight.w900)),
+          Text('ID '+(person['user_code']??'').toString(),style:const TextStyle(color:Color(0xFFFFD778),fontSize:12)),
+          if(isPrivate)
+            Padding(padding:const EdgeInsets.only(top:10),child:Text(tr('هذا الحساب يقيّد عرض تفاصيل الملف الشخصي.','This account limits profile details.'),style:const TextStyle(color:Colors.white54,fontSize:11)))
+          else if((person['bio']??'').toString().trim().isNotEmpty)
+            Padding(padding:const EdgeInsets.only(top:10),child:Text(person['bio'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70,height:1.5))),
+          const SizedBox(height:16),
+          SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close')))),
+        ]),
+      )),
+    );
+  }
   @override Widget build(BuildContext context)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
     backgroundColor:const Color(0xFF090316),appBar:AppBar(backgroundColor:const Color(0xFF130629),foregroundColor:Colors.white,title:Text(tr('إعلانات الوكالات','Agency ads'))),
     body:loading?const Center(child:CircularProgressIndicator(color:Color(0xFFFFD778))):ListView(padding:const EdgeInsets.all(14),children:[
@@ -88,16 +116,4 @@ class _AgencyAdsScreenState extends State<AgencyAdsScreen> {
       }),
       if(ads.isEmpty)Center(child:Padding(padding:const EdgeInsets.all(30),child:Text(tr('لا توجد إعلانات نشطة حالياً.','No active ads right now.'),style:const TextStyle(color:Colors.white60))))
     ])));
-}
-class _AgencyAdvertiserProfile extends StatelessWidget{
- const _AgencyAdvertiserProfile({required this.english,required this.person});
- final bool english;final Map<String,dynamic> person;
- @override Widget build(BuildContext context)=>Directionality(textDirection:english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(
-  backgroundColor:const Color(0xFF090316),appBar:AppBar(backgroundColor:const Color(0xFF130629),foregroundColor:Colors.white,title:Text(english?'Advertiser profile':'حساب المعلن')),
-  body:Center(child:Container(margin:const EdgeInsets.all(20),padding:const EdgeInsets.all(20),decoration:BoxDecoration(color:const Color(0xE61B1030),borderRadius:BorderRadius.circular(22),border:Border.all(color:const Color(0x667C3AED))),child:Column(mainAxisSize:MainAxisSize.min,children:[
-    CircleAvatar(radius:42,backgroundImage:(person['avatar_url']??'').toString().isEmpty?null:NetworkImage(person['avatar_url'].toString()),child:(person['avatar_url']??'').toString().isEmpty?const Icon(Icons.person,size:36):null),
-    const SizedBox(height:12),Text((person['display_name']??'').toString(),style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.bold)),
-    Text('ID ${person['user_code']}',style:const TextStyle(color:Color(0xFFFFD778))),const SizedBox(height:10),
-    Text((person['bio']??'').toString(),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70))
-  ])))));
 }
