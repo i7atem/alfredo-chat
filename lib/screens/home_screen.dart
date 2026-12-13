@@ -1473,15 +1473,15 @@ class _AdminScreenState extends State<AdminScreen>{
    title:Text(tr('تعديل مستوى الدعم','Change support level')),
    content:Column(mainAxisSize:MainAxisSize.min,children:[
     Text((member['display_name']??'Member').toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),
-    TextField(controller:level,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('المستوى الجديد','New level'))),
+    TextField(controller:level,keyboardType:TextInputType.number,decoration:InputDecoration(labelText:tr('المستوى الجديد (0 = تلقائي)','New level (0 = automatic)'))),
     TextField(controller:reason,maxLength:500,maxLines:2,decoration:InputDecoration(labelText:tr('سبب التغيير (إلزامي)','Reason (required)'))),
    ]),
    actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('حفظ','Save')))],
   ));
   if(ok==true){
    final value=int.tryParse(level.text.trim());
-   if(value==null||value<1||value>32767||reason.text.trim().length<3){
-    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('أدخل مستوى صحيحاً وسبباً لا يقل عن 3 أحرف.','Enter a valid level and a reason of at least 3 characters.'))));
+   if(value==null||value<0||value>32767||reason.text.trim().length<3){
+    if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('أدخل 0 للتلقائي أو مستوى من 1 إلى 32767، مع سبب للتغيير.','Enter 0 for automatic or a level from 1 to 32767, with a reason.'))));
    }else{
     try{await Supabase.instance.client.rpc('admin_set_member_support_level',params:{'p_user_id':member['user_id'],'p_level':value,'p_reason':reason.text.trim()});await load();}
     catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
