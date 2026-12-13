@@ -372,7 +372,7 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
     ),
     const SizedBox(height: 12),
     Row(children: [
-      Expanded(child: _quickTile(icon: Icons.edit_square_rounded, title: tr('منشور جديد','New post'), onTap: () async {
+      Expanded(child: _quickTile(icon: Icons.edit_rounded, title: tr('منشور جديد','New post'), onTap: () async {
         final result = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => CreatePostScreen(english: widget.english)));
         if (result == true) await _loadPartyFeed();
       })),
