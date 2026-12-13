@@ -226,7 +226,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if(!_openingRoomIds.add(roomId))return;
     try{
       await data.joinRoom(roomId,accessCode:code);
-      await data.recordRoomVisit(roomId);
+      try { await data.recordRoomVisit(roomId); } catch (historyError) { debugPrint('Recent room history write failed: $historyError'); }
       final fresh=await data.fetchRooms();
       Map<String,dynamic>? updated;
       for(final candidate in fresh){if(candidate['id']?.toString()==roomId){updated=candidate;break;}}
