@@ -19,11 +19,13 @@ create policy "Members read their own room visit history"
 
 grant select on public.room_visit_history to authenticated;
 
-create or replace function public.record_room_visit(p_room_id uuid)
+create schema if not exists private;
+
+create or replace function private.record_room_visit(p_room_id uuid)
 returns void
 language plpgsql
 security definer
-set search_path = pg_catalog, public
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -47,6 +49,19 @@ begin
     set last_visited_at = excluded.last_visited_at,
         visit_count = public.room_visit_history.visit_count + 1;
 end;
+$$;
+
+revoke all on function private.record_room_visit(uuid) from public, anon;
+grant usage on schema private to authenticated;
+grant execute on function private.record_room_visit(uuid) to authenticated;
+
+create or replace function public.record_room_visit(p_room_id uuid)
+returns void
+language sql
+security invoker
+set search_path = ''
+as $$
+  select private.record_room_visit(p_room_id);
 $$;
 
 revoke all on function public.record_room_visit(uuid) from public, anon;
