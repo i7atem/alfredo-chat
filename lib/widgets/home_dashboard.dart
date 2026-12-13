@@ -474,7 +474,7 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
         height: 154,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: const Color(0x88C084FC)),
+          border: Border.all(color: HomeVisualTokens.gold.withOpacity(.58), width: 1.2),
           boxShadow: [BoxShadow(color: const Color(0xFF9333EA).withOpacity(.18), blurRadius: 20)]),
         child: Stack(fit: StackFit.expand, children: [
           Image.network(banner['image_url'].toString(), fit: BoxFit.cover,
@@ -497,7 +497,7 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
     decoration: BoxDecoration(
       color: const Color(0xB8170A2E),
       borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: const Color(0x667C3AED)),
+      border: Border.all(color: HomeVisualTokens.gold.withOpacity(.30)), 
     ),
     child: Row(children: [
       _homeTab(tr('ذات صلة','Related'), 0),
@@ -794,7 +794,7 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
           colors: [Color(0xFF2E1065), Color(0xFF170A2E), Color(0xFF090316)],
           stops: [0, .56, 1],
         ),
-        border: Border.all(color: const Color(0x73C084FC), width: 1.5),
+        border: Border.all(color: HomeVisualTokens.gold.withOpacity(.52), width: 1.4),
         boxShadow: [
           BoxShadow(color: const Color(0xFF9333EA).withOpacity(.30), blurRadius: 28, offset: const Offset(0, 10)),
           BoxShadow(color: HomeVisualTokens.gold.withOpacity(.08), blurRadius: 20),
@@ -993,7 +993,7 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
           width: 318,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: const Color(0xBFC084FC), width: 1.25),
+            border: Border.all(color: HomeVisualTokens.gold.withOpacity(.62), width: 1.25),
             boxShadow: [
               BoxShadow(color: Colors.black.withOpacity(light ? .08 : .23), blurRadius: 22, offset: const Offset(0, 12)),
               BoxShadow(color: const Color(0xFF9333EA).withOpacity(light ? .10 : .28), blurRadius: 22, spreadRadius: .5, offset: const Offset(0, 2)),
