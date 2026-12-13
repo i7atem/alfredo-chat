@@ -15,6 +15,7 @@ class HomeDashboard extends StatefulWidget {
     required this.profile,
     required this.progress,
     required this.rooms,
+    required this.recentRooms,
     required this.people,
     required this.loading,
     required this.onOpenRooms,
@@ -35,7 +36,7 @@ class HomeDashboard extends StatefulWidget {
   final bool english;
   final String account;
   final Map<String, dynamic> profile, progress;
-  final List<Map<String, dynamic>> rooms, people;
+  final List<Map<String, dynamic>> rooms, recentRooms, people;
   final bool loading;
   final VoidCallback onOpenRooms, onGames, onProfile;
   final Future<void> Function(Map<String, dynamic>) onOpenRoom;
@@ -49,6 +50,7 @@ class HomeDashboard extends StatefulWidget {
 
 class _HomeDashboardState extends State<HomeDashboard> {
   bool demoMode = false;
+  int selectedHomeTab = 0;
   int selectedCategory = 0;
   String selectedCountryCode = 'ALL';
   String selectedCountryName = 'كل الدول';
@@ -95,10 +97,20 @@ class _HomeDashboardState extends State<HomeDashboard> {
   @override
   Widget build(BuildContext context) {
     final allRooms = shownRooms;
+    final popularRooms = List<Map<String, dynamic>>.from(allRooms)
+      ..sort((a, b) => ((b['interaction_score'] as num?)?.toInt() ?? ((b['member_count'] as num?)?.toInt() ?? 0))
+        .compareTo((a['interaction_score'] as num?)?.toInt() ?? ((a['member_count'] as num?)?.toInt() ?? 0)));
     final countryRooms = selectedCountryCode == 'ALL' ? allRooms : allRooms.where((r) => ((r['owner'] as Map?)?['country_iso'] ?? r['country_iso'] ?? '').toString().toUpperCase() == selectedCountryCode).toList();
     const categoryKeys = ['all', 'chat', 'music', 'games', 'social'];
     final activeCategory = categoryKeys[selectedCategory.clamp(0, categoryKeys.length - 1).toInt()];
-    final rooms = activeCategory == 'all' ? countryRooms : countryRooms.where((r) => (r['category'] ?? 'chat').toString().toLowerCase() == activeCategory).toList();
+    final filteredRooms = activeCategory == 'all' ? countryRooms : countryRooms.where((r) => (r['category'] ?? 'chat').toString().toLowerCase() == activeCategory).toList();
+    final rooms = selectedHomeTab == 0
+      ? widget.recentRooms.where((r) => selectedCountryCode == 'ALL' || ((r['owner'] as Map?)?['country_iso'] ?? r['country_iso'] ?? '').toString().toUpperCase() == selectedCountryCode).toList()
+      : selectedHomeTab == 1 ? (popularRooms.where((r) => selectedCountryCode == 'ALL' || ((r['owner'] as Map?)?['country_iso'] ?? r['country_iso'] ?? '').toString().toUpperCase() == selectedCountryCode).toList())
+      : <Map<String, dynamic>>[];
+    final visibleRooms = selectedHomeTab == 1 && activeCategory != 'all'
+      ? rooms.where((r) => (r['category'] ?? 'chat').toString().toLowerCase() == activeCategory).toList()
+      : selectedHomeTab == 0 ? rooms : filteredRooms;
     final people = shownPeople;
     return Stack(
       children: [
@@ -123,12 +135,14 @@ class _HomeDashboardState extends State<HomeDashboard> {
             padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
             children: [
               _topBar(),
-              const SizedBox(height: 22),
-              _vipBanner(),
-              const SizedBox(height: 16),
-              _sectionTitle(tr('اختصارات سريعة','Quick access'), tr('كل ما تحتاجه بلمسة','Your world, one tap away')),
               const SizedBox(height: 12),
-              Row(
+              _homeTabs(),
+              const SizedBox(height: 14),
+              if (selectedHomeTab == 2) _partyLanding() else _vipBanner(),
+              const SizedBox(height: 16),
+              if (selectedHomeTab != 2) _sectionTitle(tr('اختصارات سريعة','Quick access'), tr('كل ما تحتاجه بلمسة','Your world, one tap away')),
+              const SizedBox(height: 12),
+              if (selectedHomeTab != 2) Row(
                 children: [
                   Expanded(child: _quickTile(
                     icon: Icons.graphic_eq_rounded,
@@ -155,24 +169,26 @@ class _HomeDashboardState extends State<HomeDashboard> {
                   )),
                 ],
               ),
-              const SizedBox(height: 20),
-              _countryStrip(),
-              const SizedBox(height: 14),
-              _categoryChips(),
-              const SizedBox(height: 20),
-              _sectionTitle(tr('الرومات المباشرة','Live rooms'), tr('اكتشف الأجواء الآن','Find your vibe')),
-              const SizedBox(height: 12),
-              if (rooms.isEmpty && !widget.loading) _emptyRooms(hasFilters: activeCategory != 'all' || selectedCountryCode != 'ALL'),
-              if (rooms.isNotEmpty) SizedBox(
-                height: 226,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: rooms.length > 8 ? 8 : rooms.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 13),
-                  itemBuilder: (context, index) => _roomCard(rooms[index], index),
+              if (selectedHomeTab != 2) ...[
+                const SizedBox(height: 20),
+                _countryStrip(),
+                const SizedBox(height: 14),
+                _categoryChips(),
+                const SizedBox(height: 20),
+                _sectionTitle(selectedHomeTab == 0 ? tr('رومات دخلتها سابقاً','Recently visited rooms') : tr('الرومات الأكثر تفاعلاً','Most active rooms'), selectedHomeTab == 0 ? tr('ارجع للرومات اللي زرتها','Return to rooms you visited') : tr('ترتيب مباشر حسب التفاعل','Live ranking by activity')),
+                const SizedBox(height: 12),
+                if (visibleRooms.isEmpty && !widget.loading) _emptyRooms(hasFilters: selectedHomeTab == 1 && (activeCategory != 'all' || selectedCountryCode != 'ALL')),
+                if (visibleRooms.isNotEmpty) SizedBox(
+                  height: 226,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: visibleRooms.length > 12 ? 12 : visibleRooms.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 13),
+                    itemBuilder: (context, index) => _roomCard(visibleRooms[index], index),
+                  ),
                 ),
-              ),
-              if (widget.loading && rooms.isEmpty) _loadingRooms(),
+                if (widget.loading && visibleRooms.isEmpty) _loadingRooms(),
+              ],
               const SizedBox(height: 24),
               _sectionTitle(tr('أعضاء المجتمع','Community members'), tr('وجوه مألوفة وأصدقاء جدد','Friends and new faces')),
               const SizedBox(height: 13),
@@ -247,11 +263,67 @@ class _HomeDashboardState extends State<HomeDashboard> {
     ),
   );
 
+  Widget _homeTabs() => Container(
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(
+      color: const Color(0xB8170A2E),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0x667C3AED)),
+    ),
+    child: Row(children: [
+      _homeTab(tr('ذات صلة','Related'), 0),
+      _homeTab(tr('شائع','Popular'), 1),
+      _homeTab(tr('حفلة','Party'), 2),
+    ]),
+  );
+
+  Widget _homeTab(String label, int index) {
+    final selected = selectedHomeTab == index;
+    return Expanded(child: InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: () => setState(() => selectedHomeTab = index),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          gradient: selected ? const LinearGradient(colors: [Color(0xFFFFE79A), Color(0xFFF59E0B)]) : null,
+        ),
+        child: Text(label, textAlign: TextAlign.center,
+          style: TextStyle(color: selected ? const Color(0xFF24160A) : Colors.white70,
+            fontWeight: FontWeight.w900, fontSize: 12)),
+      ),
+    ));
+  }
+
+  Widget _partyLanding() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Container(
+      height: 154,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft,
+          colors: [Color(0xFF54258A), Color(0xFF211039), Color(0xFF090316)]),
+        border: Border.all(color: const Color(0x88C084FC)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Icon(Icons.campaign_rounded, color: Color(0xFFFFD978), size: 28),
+        const SizedBox(height: 8),
+        Text(tr('حفلة Alfredo','Alfredo Party'), style: const TextStyle(color: Color(0xFFFFD978), fontSize: 20, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 5),
+        Text(tr('المنشورات والبنرات والإعلانات في مكان واحد','Posts, banners and announcements in one place'),
+          style: const TextStyle(color: Colors.white70, fontSize: 11)),
+      ]),
+    ),
+    const SizedBox(height: 12),
+    _quickTile(icon: Icons.dynamic_feed_rounded, title: tr('منشورات المجتمع','Community posts'), onTap: widget.onCommunity),
+  ]);
+
   Widget _topBar() {
     final avatar = widget.profile['avatar_url']?.toString();
     final coins = widget.progress['wallet_balance'] ?? widget.progress['coins'] ?? widget.progress['coin_balance'] ?? '—';
     return Row(children: [
-      _roundAction(Icons.notifications_none_rounded, HomeVisualTokens.gold, widget.onNotifications),
+      _roundAction(Icons.home_rounded, HomeVisualTokens.gold, () => setState(() => selectedHomeTab = 0)),
       const SizedBox(width: 7),
       _roundAction(Icons.search_rounded, HomeVisualTokens.violet, widget.onSearch),
       const SizedBox(width: 9),
@@ -271,6 +343,8 @@ class _HomeDashboardState extends State<HomeDashboard> {
             style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600)),
         ],
       )),
+      const SizedBox(width: 5),
+      _roundAction(Icons.notifications_none_rounded, HomeVisualTokens.gold, widget.onNotifications),
       const SizedBox(width: 5),
       _roundAction(Icons.language_rounded, HomeVisualTokens.gold, widget.onLanguage),
       const SizedBox(width: 6),
