@@ -25,13 +25,14 @@ class ProfileScreen extends StatelessWidget {
     required this.onGames,
     required this.onStore,
     required this.onProgressHub,
+    required this.onSupportCenter,
   });
 
   final bool english;
   final String accountName, role;
   final Map<String, dynamic> profile, progress;
   final int followers, following;
-  final VoidCallback onEdit, onAssets, onSupport, onVip, onNotifications, onSettings, onAdmin, onAgency, onGames, onStore, onProgressHub;
+  final VoidCallback onEdit, onAssets, onSupport, onVip, onNotifications, onSettings, onAdmin, onAgency, onGames, onStore, onProgressHub, onSupportCenter;
 
   static const gold = AlfredoTokens.gold;
   static const purple = AlfredoTokens.primary;
@@ -184,6 +185,7 @@ class ProfileScreen extends StatelessWidget {
                           _shortcut(context, Icons.sports_esports_rounded, tr('الألعاب', 'Games'), tr('لودو وجاكارو وأونو', 'Ludo, Jackaroo and UNO'), onGames),
                           _shortcut(context, Icons.shopping_bag_rounded, tr('المتجر والمحفظة', 'Store & wallet'), tr('الهدايا والعملات والمقتنيات', 'Gifts, coins and items'), onStore),
                           _shortcut(context, Icons.emoji_events_rounded, tr('الإنجازات والمهام', 'Achievements & tasks'), tr('نقاطك وتقدمك والفعاليات', 'Points, progress and events'), onProgressHub),
+                          _shortcut(context, Icons.support_agent_rounded, tr('مركز الدعم', 'Support Center'), tr('تواصل خاص مع فريق الدعم', 'Private contact with support'), onSupportCenter),
                         ],
                       ),
                       if (role == 'support' || role == 'admin' || role == 'super_admin') ...[
