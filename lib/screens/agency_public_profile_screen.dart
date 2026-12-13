@@ -37,7 +37,7 @@ class _AgencyPublicProfileScreenState extends State<AgencyPublicProfileScreen>{
         cooldownTimer=Timer.periodic(const Duration(seconds:1),(timer){
           if(!mounted){timer.cancel();return;}
           setState((){
-            final next=(cooldownRemaining??currentCooldown!)-const Duration(seconds:1);
+            final next=(cooldownRemaining??currentCooldown)-const Duration(seconds:1);
             cooldownRemaining=next>Duration.zero?next:null;
           });
           if(cooldownRemaining==null)timer.cancel();
