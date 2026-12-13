@@ -409,6 +409,9 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     onNotifications:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>NotificationsScreen(english:en))),
     onSettings:()async{final lang=await Navigator.push<bool>(context,MaterialPageRoute(builder:(_)=>SettingsScreen(english:en)));if(lang!=null&&mounted){setState(()=>en=lang);await loadAll();}},
     onAdmin:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AdminScreen(english:en,role:role))),
+    onAgency:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AgencyCenterScreen(english:en))),
+    onGames:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>GamesHubScreen(english:en,onOpenRooms:openRooms))),
+    onStore:()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>StoreScreen(english:en)));if(mounted)await loadAll();},
   );
 
 }
