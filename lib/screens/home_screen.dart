@@ -1090,8 +1090,11 @@ class _AdminScreenState extends State<AdminScreen>{
    final allowed=(String key)=>widget.role=='super_admin'||(widget.role=='admin'&&permissionMap[key]!=false);
    final matrix=widget.role=='super_admin'?List<Map<String,dynamic>>.from(await db.rpc('admin_list_permission_assignments')):<Map<String,dynamic>>[];
    final rows=(allowed('members_manage')||widget.role=='support')?await db.rpc('admin_list_members'):<Map<String,dynamic>>[];
+   final supportAssistantRows=await db.from('support_assistants').select('user_id').eq('is_active',true);
+   final supportAssistantIds=supportAssistantRows.map((x)=>x['user_id'].toString()).toSet();
+   final membersWithSupportBadges=List<Map<String,dynamic>>.from(rows).map((m)=>{...m,'is_support_assistant':supportAssistantIds.contains(m['user_id'].toString())}).toList();
    final r=(allowed('reports_manage')||widget.role=='support')?await db.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
-   final rs=allowed('rooms_manage')?await db.from('rooms').select('id,room_code,name,description,owner_id,status,mic_count,is_public').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
+   final rs=allowed('rooms_manage')?await db.from('rooms').select('id,room_code,name,description,owner_id,status,mic_count,is_public,is_support_room').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
    final gs=allowed('gifts_manage')?await db.from('gifts').select('id,name,coin_price,is_active,is_seasonal,starts_at,ends_at,rarity,animation_key').order('sort_order'):<Map<String,dynamic>>[];
    final si=allowed('store_manage')?await db.from('store_items').select('id,item_code,category,name,name_en,asset_key,coin_price,is_active,sort_order,description,description_en,rarity,animation_key,is_limited,starts_at,ends_at,stock_limit,stock_sold,campaign_key').order('sort_order'):<Map<String,dynamic>>[];
    final bans=(allowed('members_manage')||widget.role=='support')?await db.from('user_restrictions').select('user_id,status,reason,expires_at'):<Map<String,dynamic>>[];
@@ -1117,7 +1120,7 @@ class _AdminScreenState extends State<AdminScreen>{
    if(agencyIds.isNotEmpty){final people=await db.from('member_directory').select('user_id,display_name,user_code').inFilter('user_id',agencyIds);final byId={for(final p in people)p['user_id'].toString():p};for(final x in aa){x['applicant']=byId[x['applicant_id'].toString()];}}
    final authorIds=<String>{...cp.map((x)=>x['author_id'].toString()),...cc.map((x)=>x['author_id'].toString())}.where((x)=>x.isNotEmpty).toList();
    if(authorIds.isNotEmpty){final people=await db.from('member_directory').select('user_id,display_name,user_code').inFilter('user_id',authorIds);final byId={for(final p in people)p['user_id'].toString():p};for(final x in cp){x['author']=byId[x['author_id'].toString()];}for(final x in cc){x['author']=byId[x['author_id'].toString()];}}
-   if(mounted)setState((){myPermissions=permissionMap;permissionRows=matrix;members=List<Map<String,dynamic>>.from(rows);reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);auditLogs=List<Map<String,dynamic>>.from(al);appSettings=List<Map<String,dynamic>>.from(aps);announcements=List<Map<String,dynamic>>.from(ans);communityPosts=List<Map<String,dynamic>>.from(cp);communityComments=List<Map<String,dynamic>>.from(cc);agencyApplications=List<Map<String,dynamic>>.from(aa);agencyAdPrice=loadedAgencyAdPrice;agencyAdReports=adr;});
+   if(mounted)setState((){myPermissions=permissionMap;permissionRows=matrix;members=membersWithSupportBadges;reports=List<Map<String,dynamic>>.from(r);rooms=List<Map<String,dynamic>>.from(rs);gifts=List<Map<String,dynamic>>.from(gs);storeItems=List<Map<String,dynamic>>.from(si);restrictions=List<Map<String,dynamic>>.from(bans);coinRequests=List<Map<String,dynamic>>.from(cr);paymentMethods=List<Map<String,dynamic>>.from(pm);auditLogs=List<Map<String,dynamic>>.from(al);appSettings=List<Map<String,dynamic>>.from(aps);announcements=List<Map<String,dynamic>>.from(ans);communityPosts=List<Map<String,dynamic>>.from(cp);communityComments=List<Map<String,dynamic>>.from(cc);agencyApplications=List<Map<String,dynamic>>.from(aa);agencyAdPrice=loadedAgencyAdPrice;agencyAdReports=adr;});
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
   finally{if(mounted)setState(()=>loading=false);}
  }
@@ -1313,6 +1316,45 @@ class _AdminScreenState extends State<AdminScreen>{
   catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
  }
  Future<void> changeRole(Map<String,dynamic> m,String role)async{try{await Supabase.instance.client.rpc('set_member_role',params:{'p_user_id':m['user_id'],'p_role':role});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+ Future<void> setSupportAssistant(Map<String,dynamic> member)async{
+  if(widget.role!='super_admin')return;
+  final enabled=member['is_support_assistant']!=true;
+  final reason=TextEditingController();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+   backgroundColor:_panel,
+   title:Text(enabled?tr('تعيين مساعد دعم','Grant Support Assistant'):tr('سحب صفة مساعد الدعم','Revoke Support Assistant')),
+   content:Column(mainAxisSize:MainAxisSize.min,children:[
+    Text((member['display_name']??'Member').toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),
+    TextField(controller:reason,maxLength:500,maxLines:3,decoration:InputDecoration(labelText:tr('سبب الإجراء (إلزامي)','Reason (required)'))),
+   ]),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تأكيد','Confirm')))],
+  ));
+  if(ok==true){
+   if(reason.text.trim().length<3){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('اكتب سبباً من 3 أحرف على الأقل.','Enter a reason with at least 3 characters.'))));}
+   else{try{await Supabase.instance.client.rpc('admin_set_support_assistant',params:{'p_user_id':member['user_id'],'p_enabled':enabled,'p_reason':reason.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  }
+  reason.dispose();
+ }
+ Future<void> setOfficialSupportRoom(Map<String,dynamic> room)async{
+  if(widget.role!='super_admin')return;
+  final enabled=room['is_support_room']!=true;
+  final reason=TextEditingController();
+  final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+   backgroundColor:_panel,
+   title:Text(enabled?tr('اعتماد غرفة دعم رسمية','Designate official support room'):tr('إزالة صفة غرفة الدعم','Remove support room status')),
+   content:Column(mainAxisSize:MainAxisSize.min,children:[
+    Text((room['name']??'').toString(),style:const TextStyle(color:_gold,fontWeight:FontWeight.w900)),
+    Text(tr('سيتم اعتماد الغرفة الموجودة نفسها، ولن يتم إنشاء غرفة ثانية للحساب.','The existing personal room is designated. No second room is created for this account.'),style:const TextStyle(color:_muted,fontSize:12)),
+    TextField(controller:reason,maxLength:500,maxLines:3,decoration:InputDecoration(labelText:tr('سبب الإجراء (إلزامي)','Reason (required)'))),
+   ]),
+   actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text(tr('إلغاء','Cancel'))),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text(tr('تأكيد','Confirm')))],
+  ));
+  if(ok==true){
+   if(reason.text.trim().length<3){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('اكتب سبباً من 3 أحرف على الأقل.','Enter a reason with at least 3 characters.'))));}
+   else{try{await Supabase.instance.client.rpc('admin_set_support_room',params:{'p_room_id':room['id'],'p_enabled':enabled,'p_reason':reason.text.trim()});await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
+  }
+  reason.dispose();
+ }
  Future<void> changeReport(Map<String,dynamic> r,String status)async{try{await Supabase.instance.client.from('user_reports').update({'status':status,'resolved_at':status=='resolved'||status=='dismissed'?DateTime.now().toUtc().toIso8601String():null}).eq('id',r['id']);await load();}catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}}
  Future<void> moderateCommunityContent(String type,Map<String,dynamic> item,String action)async{
   final reason=TextEditingController();
@@ -1619,12 +1661,12 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                         color: _panel,
                         child: ListTile(
                           title: Text((m['display_name'] ?? 'Member').toString()),
-                          subtitle: Text('ID: ' + (m['user_code'] ?? '').toString() + ' • ' + (m['role'] ?? 'member').toString(),
+                          subtitle: Text('ID: ' + (m['user_code'] ?? '').toString() + ' • ' + (m['role'] ?? 'member').toString() + (m['is_support_assistant']==true?' • '+tr('مساعد الدعم','Support Assistant'):''),
                               style: const TextStyle(color: _muted)),
                           trailing: canManage && (canPermission('members_manage')||canPermission('role_management'))
                               ? PopupMenuButton<String>(
                                   onSelected: (v) {
-                                    if (v == 'change_code') {
+                                    if (v == 'support_assistant') { setSupportAssistant(m); } else if (v == 'change_code') {
                                       changeMemberCode(m);
                                     } else if(v=='edit_name'){
                                       editMemberDisplayName(m);
@@ -1647,6 +1689,7 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                                     if(canPermission('role_management')) PopupMenuItem(value: 'support', child: Text(tr('دعم فني', 'Support'))),
                                     if (canPermission('role_management'))
                                       const PopupMenuItem(value: 'admin', child: Text('Admin')),
+                                    if (widget.role == 'super_admin') PopupMenuItem(value: 'support_assistant', child: Text(m['is_support_assistant']==true?tr('سحب صفة مساعد الدعم','Revoke Support Assistant'):tr('تعيين مساعد الدعم','Grant Support Assistant'))),
                                     if (widget.role == 'super_admin')
                                       PopupMenuItem(value: 'credit', child: Text(tr('إضافة رصيد', 'Credit wallet'))),
                                     if (widget.role == 'super_admin')
@@ -1672,7 +1715,7 @@ Future<void> grantVip(Map<String,dynamic> member)async{
                           subtitle: Text((r['room_code']??'').toString()+' • '+(r['status'] ?? '').toString() + ' • ' + (r['mic_count'] ?? 8).toString() + ' mics',
                               style: const TextStyle(color: _muted)),
                           trailing: canManage
-                              ? Row(mainAxisSize:MainAxisSize.min,children:[IconButton(onPressed:()=>editRoom(r),icon:const Icon(Icons.edit,color:_gold)),PopupMenuButton<String>(
+                              ? Row(mainAxisSize:MainAxisSize.min,children:[if(widget.role=='super_admin')IconButton(onPressed:()=>setOfficialSupportRoom(r),icon:Icon(r['is_support_room']==true?Icons.support_agent_rounded:Icons.support_agent_outlined,color:r['is_support_room']==true?const Color(0xFF8BE9D2):_gold),tooltip:tr('تبديل صفة غرفة الدعم','Toggle support room')),IconButton(onPressed:()=>editRoom(r),icon:const Icon(Icons.edit,color:_gold)),PopupMenuButton<String>(
                                   onSelected: (v) {
                                     if (v == 'delete') {
                                       deleteRoom(r);
