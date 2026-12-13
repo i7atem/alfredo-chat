@@ -28,7 +28,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
   late final AnimationController _tabController;
   late final Animation<double> _tabFade;
   late final Animation<Offset> _tabSlide;
-  List<Map<String,dynamic>> people=[],conversations=[],rooms=[];
+  List<Map<String,dynamic>> people=[],conversations=[],rooms=[],recentRooms=[];
   Map<String,dynamic>? profile; Map<String,dynamic> progress={}; String role='member'; int followers=0,followingCount=0; Map<String,dynamic>? accountRestriction; bool maintenanceMode=false; String maintenanceAnnouncement=''; List<Map<String,dynamic>> publicAnnouncements=[];
   String tr(String a,String b)=>en?b:a;
   @override void initState(){
@@ -74,6 +74,21 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
       final directory=await data.fetchDirectory();
       final recentChats=await data.fetchConversations();
       final roomRows=await data.fetchRooms();
+      final recentVisits=await data.fetchRecentRoomVisits();
+      final roomById=<String,Map<String,dynamic>>{
+        for(final room in roomRows) room['id'].toString():room,
+      };
+      final recentRoomRows=<Map<String,dynamic>>[];
+      for(final visit in recentVisits){
+        final room=roomById[visit['room_id']?.toString()];
+        if(room!=null){
+          recentRoomRows.add({
+            ...room,
+            'last_visited_at':visit['last_visited_at'],
+            'visit_count':visit['visit_count'],
+          });
+        }
+      }
       final ownProfile=await Supabase.instance.client.from('profiles').select('user_code,display_name,bio,avatar_url,cover_url,country_iso,date_of_birth,created_at,theme_mode,app_language,support_level,vip_level,profile_frame').eq('id',data.userId).single();
       final ownProgress=await data.fetchMyProgress();
       final followerRows=await Supabase.instance.client.from('user_follows').select('follower_id').eq('followed_id',data.userId);
@@ -82,6 +97,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
         people=directory;
         conversations=recentChats;
         rooms=roomRows;
+        recentRooms=recentRoomRows;
         profile=Map<String,dynamic>.from(ownProfile);
         progress=ownProgress;
         followers=(followerRows as List).length;
@@ -210,6 +226,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     if(!_openingRoomIds.add(roomId))return;
     try{
       await data.joinRoom(roomId,accessCode:code);
+      await data.recordRoomVisit(roomId);
       final fresh=await data.fetchRooms();
       Map<String,dynamic>? updated;
       for(final candidate in fresh){if(candidate['id']?.toString()==roomId){updated=candidate;break;}}
@@ -346,6 +363,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     profile:profile??const <String,dynamic>{},
     progress:progress,
     rooms:rooms,
+    recentRooms:recentRooms,
     people:people,
     loading:loading,
     onOpenRooms:openRooms,
