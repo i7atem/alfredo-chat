@@ -18,15 +18,26 @@ class AppDataService {
     final roomFilter = recentRoomIds.isEmpty
         ? 'status.eq.open,owner_id.eq.$userId'
         : 'status.eq.open,owner_id.eq.$userId,id.in.(${recentRoomIds.join(',')})';
-    final rows = await _db.from('rooms').select('id,room_code,owner_id,name,description,category,mic_count,status,is_public,background_key,cover_url,is_locked,mic_locked,welcome_message,announcement,entrance_effect,mic_frame,created_at').or(roomFilter).order('created_at', ascending: false);
+    final rows = await _db.from('rooms').select('id,room_code,owner_id,name,description,category,mic_count,status,is_public,is_support_room,background_key,cover_url,is_locked,mic_locked,welcome_message,announcement,entrance_effect,mic_frame,created_at').or(roomFilter).order('created_at', ascending: false);
     final rooms = List<Map<String, dynamic>>.from(rows);
     if (rooms.isEmpty) return rooms;
     final ids = rooms.map((r) => r['id'] as String).toList();
     final members = await _db.from('room_members').select('room_id,user_id,member_role,staff_role,seat_number,is_muted,admin_muted,can_chat,joined_at').inFilter('room_id', ids);
     final userIds = <String>{...rooms.map((r) => r['owner_id'] as String), ...members.map((m) => m['user_id'] as String)}.toList();
     final people = await _db.from('member_directory').select('user_id,display_name,avatar_url,user_code,support_level,country_iso,bio').inFilter('user_id', userIds);
+    final supportAssistantIds = <String>{};
+    try {
+      final assistants = await _db.from('support_assistants').select('user_id').eq('is_active', true);
+      supportAssistantIds.addAll(assistants.map((row) => row['user_id'].toString()));
+    } catch (_) {
+      // Support badges remain hidden if the optional support directory is unavailable.
+    }
     final byId = <String, Map<String, dynamic>>{
-      for (final p in people) p['user_id'] as String: Map<String, dynamic>.from(p),
+      for (final p in people)
+        p['user_id'] as String: {
+          ...Map<String, dynamic>.from(p),
+          'is_support_assistant': supportAssistantIds.contains(p['user_id'].toString()),
+        },
     };
     final profileRows = await _db.from('profiles').select('id,vip_level,profile_frame').inFilter('id', userIds);
     for (final p in profileRows) {
