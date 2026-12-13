@@ -436,6 +436,10 @@ class _RoomsScreenState extends State<RoomsScreen> {
                   ),
                   const SizedBox(width:6),
                   _roomStatusPill(Icons.category_rounded,categoryLabel,Colors.white),
+                  if(r['is_support_room']==true) ...[
+                    const SizedBox(width:6),
+                    _roomStatusPill(Icons.support_agent_rounded,tr('دعم رسمي','Official support'),const Color(0xFF8BE9D2)),
+                  ],
                   if((r['room_code']??'').toString().isNotEmpty) ...[const SizedBox(width:6),_roomStatusPill(Icons.tag_rounded,(r['room_code']??'').toString(),_gold)],
                   const Spacer(),
                   if(own)PopupMenuButton<String>(
