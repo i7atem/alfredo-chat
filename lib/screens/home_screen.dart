@@ -412,6 +412,7 @@ class _HomeScreenState extends State<HomeScreen> with SingleTickerProviderStateM
     onAgency:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>AgencyCenterScreen(english:en))),
     onGames:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>GamesHubScreen(english:en,onOpenRooms:openRooms))),
     onStore:()async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>StoreScreen(english:en)));if(mounted)await loadAll();},
+    onProgressHub:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CommunityProgressScreen(english:en,progress:progress,followers:followers,following:followingCount))),
   );
 
 }
@@ -558,6 +559,127 @@ class _FriendsHubScreenState extends State<FriendsHubScreen>{
     ),
     child:Text(label,textAlign:TextAlign.center,style:TextStyle(color:selected?const Color(0xFF24160A):Colors.white70,fontWeight:FontWeight.w900,fontSize:12)),
   ));
+}
+
+class CommunityProgressScreen extends StatelessWidget {
+  const CommunityProgressScreen({super.key,required this.english,required this.progress,required this.followers,required this.following});
+  final bool english;
+  final Map<String,dynamic> progress;
+  final int followers,following;
+
+  String tr(String ar,String en)=>english?en:ar;
+
+  @override
+  Widget build(BuildContext context){
+    final vip=(progress['vip_level'] as num?)?.toInt()??1;
+    final support=(progress['support_level'] as num?)?.toInt()??1;
+    final vipPoints=(progress['vip_points'] as num?)?.toInt()??0;
+    final supportPoints=(progress['support_points'] as num?)?.toInt()??0;
+    return Directionality(
+      textDirection:english?TextDirection.ltr:TextDirection.rtl,
+      child:DefaultTabController(
+        length:2,
+        child:Scaffold(
+          backgroundColor:const Color(0xFF090316),
+          appBar:AppBar(
+            backgroundColor:const Color(0xFF130629),
+            foregroundColor:Colors.white,
+            title:Text(tr('الإنجازات والفعاليات','Achievements & events'),style:const TextStyle(fontWeight:FontWeight.w900)),
+            bottom:TabBar(
+              indicatorColor:const Color(0xFFFFD978),
+              labelColor:const Color(0xFFFFD978),
+              unselectedLabelColor:Colors.white60,
+              tabs:[
+                Tab(icon:const Icon(Icons.emoji_events_rounded),text:tr('الإنجازات والترتيب','Achievements & ranks')),
+                Tab(icon:const Icon(Icons.event_available_rounded),text:tr('المهام والفعاليات','Tasks & events')),
+              ],
+            ),
+          ),
+          body:Container(
+            decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF2E1065),Color(0xFF130629),Color(0xFF090316)])),
+            child:TabBarView(children:[
+              ListView(
+                padding:const EdgeInsets.all(16),
+                children:[
+                  Text(tr('تقدمك في Alfredo','Your Alfredo progress'),style:const TextStyle(color:Color(0xFFFFD978),fontSize:17,fontWeight:FontWeight.w900)),
+                  const SizedBox(height:10),
+                  GridView.count(
+                    shrinkWrap:true,
+                    physics:const NeverScrollableScrollPhysics(),
+                    crossAxisCount:2,
+                    mainAxisSpacing:10,
+                    crossAxisSpacing:10,
+                    childAspectRatio:1.35,
+                    children:[
+                      _progressCard(Icons.workspace_premium_rounded,'VIP',vip.toString(),tr('مستواك الحالي','Current level'),const Color(0xFFFFD978)),
+                      _progressCard(Icons.support_agent_rounded,tr('الدعم','Support'),support.toString(),tr('مستواك الحالي','Current level'),const Color(0xFFB78AFF)),
+                      _progressCard(Icons.stars_rounded,tr('نقاط VIP','VIP points'),vipPoints.toString(),tr('نقاطك المسجلة','Points recorded'),const Color(0xFF78D6C6)),
+                      _progressCard(Icons.diamond_rounded,tr('نقاط الدعم','Support points'),supportPoints.toString(),tr('نقاطك المسجلة','Points recorded'),const Color(0xFFFF9B75)),
+                      _progressCard(Icons.groups_rounded,tr('المتابعون','Followers'),followers.toString(),tr('حسابات تتابعك','People following you'),const Color(0xFFB78AFF)),
+                      _progressCard(Icons.person_add_alt_1_rounded,tr('أتابع','Following'),following.toString(),tr('حسابات تتابعها','People you follow'),const Color(0xFF78D6C6)),
+                    ],
+                  ),
+                  const SizedBox(height:16),
+                  _pendingPanel(
+                    icon:Icons.leaderboard_rounded,
+                    title:tr('الترتيب العام','Global ranking'),
+                    body:tr('واجهة الترتيب جاهزة. ترتيب الأعضاء سيظهر بعد اعتماد معيار المفاضلة وربطه ببيانات التطبيق.','The ranking interface is ready. Member rankings will appear after the ranking criteria are finalized and connected to app data.'),
+                  ),
+                  const SizedBox(height:10),
+                  _pendingPanel(
+                    icon:Icons.military_tech_rounded,
+                    title:tr('الشارات والإنجازات','Badges & achievements'),
+                    body:tr('ستظهر هنا الإنجازات المعتمدة وشروط الحصول عليها، بدون احتساب أوسمة أو مكافآت غير معتمدة.','Approved achievements and their unlock rules will appear here, without inventing badges or rewards.'),
+                  ),
+                ],
+              ),
+              ListView(
+                padding:const EdgeInsets.all(16),
+                children:[
+                  _pendingPanel(
+                    icon:Icons.calendar_month_rounded,
+                    title:tr('الفعاليات','Events'),
+                    body:tr('ستظهر هنا الفعاليات والإعلانات المجدولة ومواعيد بدايتها ونهايتها.','Scheduled events and announcements will appear here with their start and end times.'),
+                  ),
+                  const SizedBox(height:10),
+                  _pendingPanel(
+                    icon:Icons.task_alt_rounded,
+                    title:tr('المهام اليومية','Daily tasks'),
+                    body:tr('واجهة المهام جاهزة للربط. تفاصيل المهام والمكافآت تنتظر اعتماد قواعدها قبل عرضها.','The tasks interface is ready to connect. Task details and rewards will be shown after their rules are approved.'),
+                  ),
+                ],
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _progressCard(IconData icon,String title,String value,String caption,Color accent)=>Container(
+    padding:const EdgeInsets.all(13),
+    decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(18),border:Border.all(color:accent.withOpacity(.42))),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisAlignment:MainAxisAlignment.center,children:[
+      Row(children:[Icon(icon,color:accent,size:19),const SizedBox(width:7),Expanded(child:Text(title,style:const TextStyle(color:Colors.white70,fontSize:10,fontWeight:FontWeight.w800),maxLines:1,overflow:TextOverflow.ellipsis))]),
+      const SizedBox(height:7),
+      Text(value,style:TextStyle(color:accent,fontSize:25,fontWeight:FontWeight.w900)),
+      Text(caption,style:const TextStyle(color:Colors.white54,fontSize:9)),
+    ]),
+  );
+
+  Widget _pendingPanel({required IconData icon,required String title,required String body})=>Container(
+    padding:const EdgeInsets.all(15),
+    decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x667C3AED))),
+    child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Container(width:42,height:42,decoration:BoxDecoration(color:const Color(0xFFB78AFF).withOpacity(.13),borderRadius:BorderRadius.circular(13)),child:Icon(icon,color:const Color(0xFFFFD978))),
+      const SizedBox(width:11),
+      Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[Expanded(child:Text(title,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:13))),Container(padding:const EdgeInsets.symmetric(horizontal:8,vertical:4),decoration:BoxDecoration(color:const Color(0xFFFFD978).withOpacity(.13),borderRadius:BorderRadius.circular(20)),child:Text(tr('قيد الربط','Pending setup'),style:const TextStyle(color:Color(0xFFFFD978),fontSize:8,fontWeight:FontWeight.w900)))]),
+        const SizedBox(height:6),
+        Text(body,style:const TextStyle(color:Colors.white60,fontSize:10,height:1.5)),
+      ])),
+    ]),
+  );
 }
 
 class GamesHubScreen extends StatelessWidget {
