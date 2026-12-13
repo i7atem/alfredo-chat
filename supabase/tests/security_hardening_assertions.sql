@@ -45,6 +45,16 @@ BEGIN
     RAISE EXCEPTION 'Security check failed: anon has direct data access to public tables';
   END IF;
 
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.role_table_grants
+    WHERE table_schema = 'public'
+      AND grantee IN ('anon', 'authenticated')
+      AND privilege_type IN ('TRUNCATE', 'REFERENCES', 'TRIGGER')
+  ) THEN
+    RAISE EXCEPTION 'Security check failed: API roles retain unnecessary table privileges';
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_trigger
     WHERE tgrelid = 'public.wallet_transactions'::regclass
