@@ -150,10 +150,10 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
   @override
   Widget build(BuildContext context) {
     final allRooms = shownRooms;
-    final popularRooms = List<Map<String, dynamic>>.from(allRooms)
+    final popularRooms = List<Map<String, dynamic>>.from(allRooms.where((room) => room['status']?.toString() == 'open'))
       ..sort((a, b) => ((b['interaction_score'] as num?)?.toInt() ?? ((b['member_count'] as num?)?.toInt() ?? 0))
         .compareTo((a['interaction_score'] as num?)?.toInt() ?? ((a['member_count'] as num?)?.toInt() ?? 0)));
-    final newRooms = List<Map<String, dynamic>>.from(allRooms)
+    final newRooms = List<Map<String, dynamic>>.from(allRooms.where((room) => room['status']?.toString() == 'open'))
       ..sort((a, b) => (DateTime.tryParse(b['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0))
         .compareTo(DateTime.tryParse(a['created_at']?.toString() ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0)));
     final countryRooms = selectedCountryCode == 'ALL' ? allRooms : allRooms.where((r) => ((r['owner'] as Map?)?['country_iso'] ?? r['country_iso'] ?? '').toString().toUpperCase() == selectedCountryCode).toList();
