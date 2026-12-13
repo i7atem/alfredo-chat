@@ -1220,8 +1220,9 @@ class _AdminScreenState extends State<AdminScreen>{
    final rows=List<Map<String,dynamic>>.from(await Supabase.instance.client.rpc('admin_find_member_by_code',params:{'p_user_code':code}));
    if(rows.isEmpty){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(tr('ما لقينا عضواً بهذا ID.','No member found with this ID.'))));return;}
    final m=rows.first;
-   final assistants=await Supabase.instance.client.from('support_assistants').select('user_id').eq('user_id',m['user_id']).eq('is_active',true);
-   final enriched={...m,'is_support_assistant':assistants.isNotEmpty};
+   final levels=List<Map<String,dynamic>>.from(await Supabase.instance.client.rpc('admin_get_member_levels',params:{'p_user_ids':[m['user_id']]}));
+   final level=levels.isEmpty?<String,dynamic>{}:levels.first;
+   final enriched={...m,'support_level':level['support_level']??m['support_level']??1,'vip_level':level['vip_level']??m['vip_level']??1,'is_support_assistant':level['is_support_assistant']==true};
    if(mounted)setState(()=>members=[enriched]);
   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(e.toString())));}
  }
@@ -1233,14 +1234,13 @@ class _AdminScreenState extends State<AdminScreen>{
    final allowed=(String key)=>widget.role=='super_admin'||(widget.role=='admin'&&permissionMap[key]!=false);
    final matrix=widget.role=='super_admin'?List<Map<String,dynamic>>.from(await db.rpc('admin_list_permission_assignments')):<Map<String,dynamic>>[];
    final rows=(allowed('members_manage')||widget.role=='support')?await db.rpc('admin_list_members'):<Map<String,dynamic>>[];
-   final supportAssistantRows=await db.from('support_assistants').select('user_id').eq('is_active',true);
-   final supportAssistantIds=supportAssistantRows.map((x)=>x['user_id'].toString()).toSet();
    final listedMemberIds=List<Map<String,dynamic>>.from(rows).map((m)=>m['user_id'].toString()).toList();
-   final supportLevels=listedMemberIds.isEmpty?<Map<String,dynamic>>[]:List<Map<String,dynamic>>.from(await db.from('member_directory').select('user_id,support_level').inFilter('user_id',listedMemberIds));
-   final supportLevelById={for(final x in supportLevels)x['user_id'].toString():x['support_level']??1};
-   final vipRows=listedMemberIds.isEmpty?<Map<String,dynamic>>[]:List<Map<String,dynamic>>.from(await db.from('profiles').select('id,vip_level').inFilter('id',listedMemberIds));
-   final vipLevelById={for(final x in vipRows)x['id'].toString():x['vip_level']??1};
-   final membersWithSupportBadges=List<Map<String,dynamic>>.from(rows).map((m)=>{...m,'support_level':supportLevelById[m['user_id'].toString()]??1,'vip_level':vipLevelById[m['user_id'].toString()]??1,'is_support_assistant':supportAssistantIds.contains(m['user_id'].toString())}).toList();
+   final memberLevelRows=listedMemberIds.isEmpty?<Map<String,dynamic>>[]:List<Map<String,dynamic>>.from(await db.rpc('admin_get_member_levels',params:{'p_user_ids':listedMemberIds}));
+   final memberLevelsById={for(final x in memberLevelRows)x['user_id'].toString():x};
+   final membersWithSupportBadges=List<Map<String,dynamic>>.from(rows).map((m){
+    final level=memberLevelsById[m['user_id'].toString()]??<String,dynamic>{};
+    return {...m,'support_level':level['support_level']??1,'vip_level':level['vip_level']??1,'is_support_assistant':level['is_support_assistant']==true};
+   }).toList();
    final r=(allowed('reports_manage')||widget.role=='support')?await db.from('user_reports').select('id,reporter_id,target_user_id,reason,status,created_at').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
    final rs=allowed('rooms_manage')?await db.from('rooms').select('id,room_code,name,description,owner_id,status,mic_count,is_public,is_support_room').order('created_at',ascending:false).limit(100):<Map<String,dynamic>>[];
    final gs=allowed('gifts_manage')?await db.from('gifts').select('id,name,coin_price,is_active,is_seasonal,starts_at,ends_at,rarity,animation_key').order('sort_order'):<Map<String,dynamic>>[];
