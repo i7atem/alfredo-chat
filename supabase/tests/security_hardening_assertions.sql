@@ -35,6 +35,16 @@ BEGIN
     RAISE EXCEPTION 'Security check failed: direct chat row updates are still granted';
   END IF;
 
+
+  IF EXISTS (
+    SELECT 1 FROM information_schema.role_table_grants
+    WHERE table_schema = 'public'
+      AND grantee = 'anon'
+      AND privilege_type IN ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
+  ) THEN
+    RAISE EXCEPTION 'Security check failed: anon has direct data access to public tables';
+  END IF;
+
   IF NOT EXISTS (
     SELECT 1 FROM pg_trigger
     WHERE tgrelid = 'public.wallet_transactions'::regclass
