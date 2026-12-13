@@ -720,40 +720,66 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
   Widget _topBar() {
     final avatar = widget.profile['avatar_url']?.toString();
     final coins = widget.progress['wallet_balance'] ?? widget.progress['coins'] ?? widget.progress['coin_balance'] ?? '—';
-    return Row(children: [
-      _roundAction(Icons.home_rounded, HomeVisualTokens.gold, () => setState(() => selectedHomeTab = 0)),
-      const SizedBox(width: 7),
-      _roundAction(Icons.search_rounded, HomeVisualTokens.violet, widget.onSearch),
-      const SizedBox(width: 9),
-      Expanded(child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.auto_awesome_rounded, color: HomeVisualTokens.gold, size: 15),
-            const SizedBox(width: 5),
-            Text('Alfredo Chat', style: TextStyle(
-              color: HomeVisualTokens.gold, fontSize: 17, fontWeight: FontWeight.w900,
-              letterSpacing: .25, shadows: [Shadow(color: HomeVisualTokens.gold.withOpacity(.28), blurRadius: 12)],
-            )),
-          ]),
-          const SizedBox(height: 2),
-          Text('${tr('أهلاً،','Welcome, ')}${widget.account}', maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600)),
-        ],
-      )),
-      const SizedBox(width: 5),
-      _roundAction(Icons.notifications_none_rounded, HomeVisualTokens.gold, widget.onNotifications),
-      const SizedBox(width: 5),
-      _roundAction(Icons.language_rounded, HomeVisualTokens.gold, widget.onLanguage),
-      const SizedBox(width: 6),
-      _coinPill(coins.toString()),
-      const SizedBox(width: 8),
-      GestureDetector(
-        onTap: widget.onProfile,
-        onLongPress: kDebugMode ? () => setState(() => demoMode = !demoMode) : null,
-        child: _avatar(avatar, widget.account, 44, online: true, seed: widget.profile['user_code']?.toString() ?? widget.account),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+      decoration: BoxDecoration(
+        color: light ? Colors.white.withOpacity(.82) : const Color(0xC2170A2E),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: light
+              ? const Color(0xFFD9C79F)
+              : HomeVisualTokens.gold.withOpacity(.42),
+          width: 1,
+        ),
+        boxShadow: light
+            ? const []
+            : [
+                BoxShadow(
+                  color: HomeVisualTokens.violet.withOpacity(.16),
+                  blurRadius: 20,
+                  offset: const Offset(0, 7),
+                ),
+                BoxShadow(
+                  color: HomeVisualTokens.gold.withOpacity(.05),
+                  blurRadius: 12,
+                ),
+              ],
       ),
-    ]);
+      child: Row(children: [
+        _roundAction(Icons.home_rounded, HomeVisualTokens.gold, () => setState(() => selectedHomeTab = 0)),
+        const SizedBox(width: 7),
+        _roundAction(Icons.search_rounded, HomeVisualTokens.violet, widget.onSearch),
+        const SizedBox(width: 9),
+        Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.auto_awesome_rounded, color: HomeVisualTokens.gold, size: 15),
+              const SizedBox(width: 5),
+              Text('Alfredo Chat', style: TextStyle(
+                color: HomeVisualTokens.gold, fontSize: 17, fontWeight: FontWeight.w900,
+                letterSpacing: .25, shadows: [Shadow(color: HomeVisualTokens.gold.withOpacity(.28), blurRadius: 12)],
+              )),
+            ]),
+            const SizedBox(height: 2),
+            Text('${tr('أهلاً،','Welcome, ')}${widget.account}', maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: muted, fontSize: 10, fontWeight: FontWeight.w600)),
+          ],
+        )),
+        const SizedBox(width: 5),
+        _roundAction(Icons.notifications_none_rounded, HomeVisualTokens.gold, widget.onNotifications),
+        const SizedBox(width: 5),
+        _roundAction(Icons.language_rounded, HomeVisualTokens.gold, widget.onLanguage),
+        const SizedBox(width: 6),
+        _coinPill(coins.toString()),
+        const SizedBox(width: 8),
+        GestureDetector(
+          onTap: widget.onProfile,
+          onLongPress: kDebugMode ? () => setState(() => demoMode = !demoMode) : null,
+          child: _avatar(avatar, widget.account, 44, online: true, seed: widget.profile['user_code']?.toString() ?? widget.account),
+        ),
+      ]),
+    );
   }
 
   Widget _vipBanner() => GestureDetector(
