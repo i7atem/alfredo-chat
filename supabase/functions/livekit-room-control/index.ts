@@ -37,9 +37,23 @@ Deno.serve(async (req: Request) => {
     const roomId = String(body.room_id ?? "");
     const action = String(body.action ?? "");
     const targetUserId = String(body.user_id ?? "");
-    const allowed = ["mute", "unmute", "remove_mic", "kick", "assign_mic", "mic_lock", "mic_unlock"];
+    const allowed = ["mute", "unmute", "remove_mic", "kick", "assign_mic", "mic_lock", "mic_unlock", "sync_permissions"];
     if (!roomId || !allowed.includes(action)) return Response.json({ error: "Invalid moderation request" }, { status: 400, headers: cors });
-    if (action === "mic_lock" || action === "mic_unlock") {
+    if (action === "sync_permissions") {
+      const { data: roomAccess, error: roomAccessError } = await userClient
+        .from("rooms").select("id,owner_id").eq("id", roomId).maybeSingle();
+      if (roomAccessError || !roomAccess) {
+        return Response.json({ error: "Room access required" }, { status: 403, headers: cors });
+      }
+      if (roomAccess.owner_id !== authData.user.id) {
+        const { data: membership, error: membershipError } = await userClient
+          .from("room_members").select("user_id")
+          .eq("room_id", roomId).eq("user_id", authData.user.id).maybeSingle();
+        if (membershipError || !membership) {
+          return Response.json({ error: "Join the room before syncing permissions" }, { status: 403, headers: cors });
+        }
+      }
+    } else if (action === "mic_lock" || action === "mic_unlock") {
       const { error } = await userClient.rpc("set_room_mic_lock_moderator_only", { p_room_id: roomId, p_locked: action === "mic_lock" });
       if (error) return Response.json({ error: error.message }, { status: 403, headers: cors });
     } else {
