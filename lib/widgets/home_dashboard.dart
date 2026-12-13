@@ -676,13 +676,15 @@ class _HomeDashboardState extends State<HomeDashboard> with SingleTickerProvider
         const SizedBox(width: 9),
         _countryChip('🇸🇦', tr('السعودية','Saudi Arabia'), selectedCountryCode=='SA', () => setState(() { selectedCountryCode='SA'; selectedCountryName=tr('السعودية','Saudi Arabia'); selectedCountryFlag='🇸🇦'; })),
         const SizedBox(width: 9),
+        _countryChip('🇾🇪', tr('اليمن','Yemen'), selectedCountryCode=='YE', () => setState(() { selectedCountryCode='YE'; selectedCountryName=tr('اليمن','Yemen'); selectedCountryFlag='🇾🇪'; })),
+        const SizedBox(width: 9),
         _countryChip('🇰🇼', tr('الكويت','Kuwait'), selectedCountryCode=='KW', () => setState(() { selectedCountryCode='KW'; selectedCountryName=tr('الكويت','Kuwait'); selectedCountryFlag='🇰🇼'; })),
         const SizedBox(width: 9),
         _countryChip('🇦🇪', tr('الإمارات','UAE'), selectedCountryCode=='AE', () => setState(() { selectedCountryCode='AE'; selectedCountryName=tr('الإمارات','UAE'); selectedCountryFlag='🇦🇪'; })),
         const SizedBox(width: 9),
         _countryChip('🇪🇬', tr('مصر','Egypt'), selectedCountryCode=='EG', () => setState(() { selectedCountryCode='EG'; selectedCountryName=tr('مصر','Egypt'); selectedCountryFlag='🇪🇬'; })),
         const SizedBox(width: 9),
-        _countryChip('🌐', tr('دول أكثر','More'), selectedCountryCode != 'ALL' && !['IQ','SA','KW','AE','EG'].contains(selectedCountryCode), () => showCountryPicker(
+        _countryChip('🌐', tr('دول أكثر','More'), selectedCountryCode != 'ALL' && !['IQ','SA','YE','KW','AE','EG'].contains(selectedCountryCode), () => showCountryPicker(
           context: context, showPhoneCode: false,
           countryListTheme: CountryListThemeData(
             backgroundColor: HomeVisualTokens.surface,
