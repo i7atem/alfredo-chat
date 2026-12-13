@@ -2933,7 +2933,47 @@ class _VipScreenState extends State<VipScreen>{
   void preview(Map<String,dynamic> r,bool unlocked){showModalBottomSheet(context:context,backgroundColor:Colors.transparent,barrierColor:Colors.black.withOpacity(.72),shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(26))),builder:(ctx)=>Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[Text(r['name'].toString(),style:const TextStyle(color:gold,fontSize:20,fontWeight:FontWeight.bold)),const SizedBox(height:14),SizedBox(width:190,child:art(r)),const SizedBox(height:12),Text(r['desc'].toString(),textAlign:TextAlign.center,style:const TextStyle(color:Colors.white70)),Text(unlocked?tr('مفتوح ضمن مستواك','Unlocked at your level'):tr('يفتح عند SVIP '+selected.toString(),'Unlocks at SVIP '+selected.toString()),style:const TextStyle(color:gold)),TextButton(onPressed:()=>Navigator.pop(ctx),child:Text(tr('إغلاق','Close'),style:const TextStyle(color:gold)))]))));}
  @override Widget build(BuildContext context){
  final current=((progress['vip_level']??1) as num).toInt().clamp(1,10),points=((progress['vip_points']??0) as num).toInt(),active=progress['vip_subscription_active']==true;
- if(widget.showSupport)return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(appBar:AppBar(title:Text(tr('مستوى الدعم','Support level'))),body:ListView(children:[ListTile(title:Text('Level '+(progress['support_level']??1).toString())),...List.generate(100,(i)=>ListTile(leading:const Icon(Icons.diamond,color:gold),title:Text(tr('مستوى الدعم ','Support level ')+(i+1).toString()),subtitle:Text((i*2500).toString()+' 💎')))])));
+ if(widget.showSupport)return Directionality(
+  textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,
+  child:Scaffold(
+   backgroundColor:black,
+   appBar:AppBar(backgroundColor:const Color(0xFF130629),foregroundColor:gold,title:Text(tr('مستوى الدعم','Support level'))),
+   body:Container(
+    decoration:const BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF2E1065),Color(0xFF130629),black])),
+    child:loading
+     ?const Center(child:CircularProgressIndicator(color:gold))
+     :ListView(padding:const EdgeInsets.all(18),children:[
+      Container(
+       padding:const EdgeInsets.all(20),
+       decoration:BoxDecoration(
+        gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF54208B),Color(0xFF210B42),Color(0xFF10051F)]),
+        borderRadius:BorderRadius.circular(22),border:Border.all(color:gold.withOpacity(.65)),
+        boxShadow:[BoxShadow(color:_purple.withOpacity(.22),blurRadius:22,offset:const Offset(0,8))],
+       ),
+       child:Column(children:[
+        const Icon(Icons.support_agent_rounded,color:gold,size:42),
+        const SizedBox(height:12),
+        Text(tr('مستواك الحالي','Your current level'),style:const TextStyle(color:Colors.white70,fontSize:12)),
+        const SizedBox(height:5),
+        Text((progress['support_level']??1).toString(),style:const TextStyle(color:gold,fontSize:42,fontWeight:FontWeight.w900)),
+        const SizedBox(height:10),
+        Container(height:1,color:Colors.white24),
+        const SizedBox(height:10),
+        Text(tr('نقاط الدعم','Support points'),style:const TextStyle(color:Colors.white60,fontSize:11)),
+        const SizedBox(height:4),
+        Text((progress['support_points']??0).toString(),style:const TextStyle(color:Colors.white,fontSize:22,fontWeight:FontWeight.w800)),
+       ]),
+      ),
+      const SizedBox(height:14),
+      Container(
+       padding:const EdgeInsets.all(15),
+       decoration:BoxDecoration(color:const Color(0xD9170A2E),borderRadius:BorderRadius.circular(18),border:Border.all(color:const Color(0x667C3AED))),
+       child:Text(tr('يعرض هذا القسم مستواك ونقاطك الحالية فقط. تفاصيل احتساب المستويات والمكافآت تظهر عند اعتماد نظامها.','This section shows your current level and points. Level thresholds and rewards will be shown when their rules are finalized.'),style:const TextStyle(color:Colors.white70,fontSize:11,height:1.5)),
+      ),
+     ]),
+   ),
+  ),
+ );
  return Directionality(textDirection:widget.english?TextDirection.ltr:TextDirection.rtl,child:Scaffold(backgroundColor:black,appBar:AppBar(backgroundColor:const Color(0xFF130629),foregroundColor:gold,title:Text(tr('نادي VIP الملكي','Royal VIP Club'))),body:loading?const Center(child:CircularProgressIndicator(color:gold)):Stack(children:[const Positioned.fill(child:DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(begin:Alignment.topCenter,end:Alignment.bottomCenter,colors:[Color(0xFF2E1065),Color(0xFF130629),black])))),ListView(padding:const EdgeInsets.all(16),children:[
  Center(child:Text('SVIP',style:TextStyle(color:gold,fontSize:28,fontWeight:FontWeight.w900,letterSpacing:3))),const SizedBox(height:12),
  levelArtwork(selected),
