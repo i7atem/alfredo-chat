@@ -8,3 +8,5 @@ GRANT EXECUTE ON FUNCTION private.request_agency_membership(uuid) TO authenticat
 ALTER FUNCTION public.create_direct_conversation(uuid) SECURITY INVOKER;
 ALTER FUNCTION public.join_room_with_code(uuid, text) SECURITY INVOKER;
 ALTER FUNCTION public.request_agency_membership(uuid) SECURITY INVOKER;
+
+-- Release validation: rebuild the APK after the security wrapper migration.
