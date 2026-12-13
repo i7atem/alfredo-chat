@@ -1113,6 +1113,11 @@ class _VoiceRoomScreenState extends State<VoiceRoomScreen>{
         await Supabase.instance.client.rpc('set_agency_team_role',params:{
           'p_agency_id':agencyId,'p_target_user_id':targetUserId,'p_role':selected,
         });
+        try{
+          await Supabase.instance.client.functions.invoke('livekit-room-control',body:{
+            'room_id':widget.room['id'],'action':'sync_permissions',
+          });
+        }catch(e){debugPrint('Agency rank LiveKit sync: $e');}
         notice(tr('تم تحديث رتبة الوكالة مباشرة.','Agency rank updated immediately.'));
       }else{
         await Supabase.instance.client.rpc('invite_agency_team_role',params:{
