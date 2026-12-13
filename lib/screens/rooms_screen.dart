@@ -131,6 +131,7 @@ class _RoomsScreenState extends State<RoomsScreen> {
         if (code.isEmpty) { notice(tr('أدخل رمز الغرفة أولاً.','Enter the room code first.'),isError:true); return; }
       }
       await data.joinRoom(roomId, accessCode: code);
+      await data.recordRoomVisit(roomId);
       final fresh = await data.fetchRooms();
       Map<String,dynamic>? updated;
       for (final item in fresh) { if (item['id']?.toString() == roomId) { updated = item; break; } }
